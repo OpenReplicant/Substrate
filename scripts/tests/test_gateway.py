@@ -5,6 +5,7 @@ It should:
 - hold Morphogen's judged runs to the local models, and give no caller Anthropic (no Anthropic key in the config)
 - refuse calls without a key, keep no message content, and carry no secret (only env.NAME references or derived keys)
 - give no caller a key when GATEWAY_KEY_SECRET is unset
+- hold the dual-process harness to its decider and NIM (S-219)
 
     python3 scripts/tests/test_gateway.py
 """
@@ -58,6 +59,16 @@ def main():
     check("no message content is logged", client["disable_content_logging"] is True)
     text = json.dumps(cfg)
     check("no secret value is in the file", not any(v in text for v in ("or-secret-value", "db-secret-value", "s" * 32)))
+    dp = gateway.render({**env, "LLM_FAST_MODEL": "fast.gguf", "DECIDER_MODEL": "decider.gguf", "NVIDIA_API_KEY": "nv-secret-value"})
+    dk = {k["name"]: k for k in dp["governance"]["virtual_keys"]}["s1pair:decide"]
+    allowed = {p["provider"]: p["allowed_models"] for p in dk["provider_configs"]}
+    check("the harness reaches its decider and NIM only, the decider by its one model name (S-219)",
+          allowed == {"openai": ["local/decider.gguf"], "nim": ["regex:.*"]}, allowed)
+    check("the decider is the openai provider at the compose service decider, NIM keeps its key in .env",
+          dp["providers"]["openai"]["network_config"]["base_url"] == "http://decider:8080"
+          and dp["providers"]["nim"]["keys"][0]["value"] == "env.NVIDIA_API_KEY"
+          and "nv-secret-value" not in json.dumps(dp))
+    check("the harness's key is read from .env (a container cannot derive one)", dk["value"] == "env.S1PAIR_GATEWAY_KEY")
     bare = gateway.render({k: v for k, v in env.items() if k != "GATEWAY_KEY_SECRET"})
     check("no keys without GATEWAY_KEY_SECRET", bare["governance"]["virtual_keys"] == [])
     print(f"{sum(checks)}/{len(checks)} checks passed")

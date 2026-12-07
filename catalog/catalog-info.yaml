@@ -22,6 +22,7 @@ spec:
   - ./api-ui-http.yaml
   - ./component-anthropic.yaml
   - ./component-caddy.yaml
+  - ./component-decider.yaml
   - ./component-desktop.yaml
   - ./component-environment.yaml
   - ./component-channel.yaml
@@ -36,6 +37,7 @@ spec:
   - ./component-mcp-kernel.yaml
   - ./component-mcp-router.yaml
   - ./component-ollama.yaml
+  - ./component-s1pair.yaml
   - ./component-ui.yaml
   - ./group-owner.yaml
   - ./resource-db.yaml

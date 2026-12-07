@@ -34,7 +34,8 @@ NAMES = ("POSTGRES_PASSWORD", "DB_PORT", "OPENROUTER_API_KEY", "OLLAMA_URL", "GA
          "GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_DB_PASSWORD", "GATEWAY_METER_PASSWORD", "GATEWAY_KEY_SECRET",
          "GATEWAY_PORT", "ANTHROPIC_MODELS", "COMPANION_MODELS",
          "LLM_MODEL", "LLM_FAST_MODEL", "KERNEL_URL", "KK_AUTHENTICATOR_PASSWORD", "MCP_ROUTER_DB_PASSWORD",
-         "MCP_CONNECTOR_DB_PASSWORD", "MCP_DESKTOP_DB_PASSWORD", "MCP_CHANNEL_DB_PASSWORD")
+         "MCP_CONNECTOR_DB_PASSWORD", "MCP_DESKTOP_DB_PASSWORD", "MCP_CHANNEL_DB_PASSWORD", "NVIDIA_API_KEY",
+         "NIM_MODELS", "DECIDER_MODEL")
 
 
 def settings() -> dict[str, str]:
@@ -54,9 +55,11 @@ def caller_key(secret: str, caller: str) -> str:
 # the GPU; both stay here. Morphogen's judged runs (S-193) reach the local models only, counted by its meter. The old
 # assistant's callers (the companion, the voice head, the worker, the components judge) were retired in S-194; the
 # Anthropic provider stays for a caller on a Claude login, held to ANTHROPIC_MODELS, though none has one now.
-CALLERS = {"store:embed": ("ollama",), "morphogen:judge": ("local", "fast")}
-LOCAL = ("ollama", "local", "fast")
-FIXED_KEYS = {"store:embed": "STORE_EMBED_KEY"}   # keys read from .env by the gateway and the caller
+# The dual-process harness (s1pair, its `serve` service; ../Dual-Process Harness plan §7c): its decision model on this
+# machine (`openai`, see render) and NVIDIA NIM for System 2 (the owner, 2026-12-06: NIM's free models for test runs).
+CALLERS = {"store:embed": ("ollama",), "morphogen:judge": ("local", "fast"), "s1pair:decide": ("openai", "nim")}
+LOCAL = ("ollama", "local", "fast", "openai")
+FIXED_KEYS = {"store:embed": "STORE_EMBED_KEY", "s1pair:decide": "S1PAIR_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
 
 
 def callers() -> list[str]:
@@ -91,11 +94,30 @@ def render(env: dict[str, str]) -> dict:
                                "allow_private_network": True},
             "custom_provider_config": {"base_provider_type": "openai",
                                        "allowed_requests": {"chat_completion": True, "chat_completion_stream": True}}}
+    # the decision model (compose service decider, llama.cpp's /v1/systemone). Bifrost forwards a non-OpenAI route
+    # only through a built-in provider's passthrough (/openai_passthrough/v1/systemone; a custom provider has none:
+    # checked 2026-12-06), so the decider is the `openai` provider here. It has no key; no OpenAI key is configured.
+    if env.get("DECIDER_MODEL"):
+        providers["openai"] = {
+            "keys": [{"name": "decider", "value": "no-key", "models": ["*"], "weight": 1.0}],
+            "network_config": {"base_url": "http://decider:8080", "default_request_timeout_in_seconds": 120,
+                               "allow_private_network": True}}
+    # NVIDIA NIM (build.nvidia.com), OpenAI-compatible; the owner's key, free models for test runs
+    if env.get("NVIDIA_API_KEY"):
+        providers["nim"] = {
+            "keys": [{"name": "nim", "value": "env.NVIDIA_API_KEY", "models": ["*"], "weight": 1.0}],
+            "network_config": {"base_url": "https://integrate.api.nvidia.com", "default_request_timeout_in_seconds": 300},
+            "custom_provider_config": {"base_provider_type": "openai",
+                                       "allowed_requests": {"chat_completion": True, "chat_completion_stream": True}}}
     # Anthropic with no key of its own: only calls carrying a Claude login can use it
     providers["anthropic"] = {"keys": []}
     allowed = {"local": ["*"], "fast": ["*"], "anthropic": [m.strip() for m in (env.get("ANTHROPIC_MODELS") or env.get("COMPANION_MODELS") or "regex:claude-haiku.*").split(",") if m.strip()],
                "openrouter": [m.strip() for m in (env.get("GATEWAY_OPENROUTER_MODELS") or "regex:.*:free").split(",") if m.strip()],
-               "ollama": ["regex:.*"]}
+               "ollama": ["regex:.*"],
+               # a key's allowed models take names or regex:, not "*" (checked 2026-12-06); the decider is named by
+               # the id its caller sends, local/<GGUF file name>
+               "openai": [f"local/{env.get('DECIDER_MODEL') or ''}"],
+               "nim": [m.strip() for m in (env.get("NIM_MODELS") or "regex:.*").split(",") if m.strip()]}
     secret = env.get("GATEWAY_KEY_SECRET") or ""
     # OpenRouter's free tier limits the account (20 calls a minute, 1000 a day: the owner, 2026-11-11, S-87) and
     # answers 429 past it, which handlers take as the gateway's refusal and retry; a cap per caller is optional

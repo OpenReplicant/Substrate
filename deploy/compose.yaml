@@ -59,6 +59,8 @@ services:
       GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?set in .env}
       GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set in .env}
       STORE_EMBED_KEY: ${STORE_EMBED_KEY:?set in .env}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      S1PAIR_GATEWAY_KEY: ${S1PAIR_GATEWAY_KEY:-}
     volumes:
       - ../.state/gateway/config.json:/app/data/config.json:ro   # over the tmpfs: its stores are in Postgres
     ports:
@@ -352,7 +354,66 @@ services:
       interval: 5s
       retries: 60
 
+  # The decision model (the dual-process harness's System 1): a GGUF on llama.cpp's /v1/systemone (upstream since
+  # b11361), on the GPU. Reached only through the gateway, as its `openai` provider (scripts/gateway.py). Profile
+  # `decider`; one GPU model at a time on an 8 GB card, so it is not started beside llm-fast. Empty DECIDER_MODEL:
+  # not started.
+  decider:
+    profiles: [decider]
+    image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "[ -n \"$$DECIDER_MODEL\" ] || { echo 'DECIDER_MODEL is empty: no decider'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$DECIDER_MODEL\" --host 0.0.0.0 --port 8080 $$DECIDER_ARGS"]
+    environment:
+      DECIDER_MODEL: ${DECIDER_MODEL:-}
+      DECIDER_ARGS: ${DECIDER_ARGS:--ngl 99 -c 8192 -np 1 -b 4096 -ub 4096}
+    devices:
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+    volumes:
+      - ${DECIDER_MODELS_DIR:-/nonexistent}:/models:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$DECIDER_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 60
+
+  # The dual-process harness as a service (s1pair `serve`, its own image; ../Dual-Process Harness plan §7c): one
+  # calibrated decision per request, POST /v1/s1/decide and /v1/s1/outcome. It decides and never acts; the caller
+  # does, or a person behind a gate. Every model call goes through the gateway under its own key (s1pair:decide):
+  # System 1 is the decider, System 2 is NIM. Traces and labelled decisions in the volume s1pair-data. Profile s1pair.
+  s1pair:
+    profiles: [s1pair]
+    image: ${S1PAIR_IMAGE:-localhost/s1pair:dev}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "[ -f /inputs/ontology.json ] && export S1PAIR_DOCLABEL_ONTOLOGY=/inputs/ontology.json; exec s1pair serve --skill skills/doclabel --arm pair_step --s1-wire systemone --s1-model http://decider:8080 --s2-model \"$$S1PAIR_S2_MODEL\" --calibration auto --host 0.0.0.0 --port 8095 --out /data/serve"]
+    environment:
+      S1PAIR_GATEWAY_URL: http://gateway:8080
+      S1PAIR_GATEWAY_KEY: ${S1PAIR_GATEWAY_KEY:-}
+      S1PAIR_DECIDER_MODEL: local/${DECIDER_MODEL:-}
+      S1PAIR_S2_MODEL: ${S1PAIR_S2_MODEL:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
+    volumes:
+      - s1pair-data:/data
+      - ${S1PAIR_DOCLABEL_DIR:-../.state/s1pair/inputs}:/inputs:ro   # empty: the bundled sample ontology
+    ports:
+      - "127.0.0.1:${S1PAIR_PORT:-8095}:8095"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/health', timeout=3)"]
+      interval: 10s
+      retries: 30
+    depends_on:
+      gateway: {condition: service_started}
+
 volumes:
+  s1pair-data:
   kernel-artifacts:
     name: ${KERNEL_ARTIFACTS_VOLUME:-substrate_kernel-artifacts}   # the kernel's artifact store: catalog files as they were read
   ollama-models:
