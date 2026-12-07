@@ -7,7 +7,7 @@
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: d945a9c38605922c7ef3fe65e2ec45a0ec52a7ae   # 2026-11-24 main after #104 (the demo engagement, plugin 0.9.0); the plugin's pin (.claude/settings.json, S-217)
+  checked: 7447696354edfd6f1bf0472b1d2886dba2dd1623   # 2026-12-07 main after #126 (per-case verdicts #125, evidence file #126); the plugin pin, S-220
 # The Knowledge Kernel, Substrate's store (S-153, S-154): its image is built from this clone (scripts/build.sh kernel) and
 # the tests of the store on the kernel run in it; its published image (ghcr.io/openreplicant/kernel:main) is pulled (S-167).
 kernel:

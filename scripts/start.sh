@@ -1,0 +1,44 @@
+#!/bin/sh
+# Start blank, from a conversation (S-220): the model gateway and the decision model, then mapkit's agent over a
+# fresh root, with the dual-process harness (s1pair MCP server and its system1-skills plugin) and Morphogen's plugin
+# (the judge, pinned at 7447696). The agent decides what to do from what you say: map, grow skills, improve them.
+#
+#   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
+set -eu
+. "$(dirname "$0")/lib.sh"
+root=$(realpath -m "${1:-$HOME/substrate-agent}")
+[ $# -gt 0 ] && shift
+harness=$(realpath "$ROOT/../Dual-Process Harness")
+mapkit=$(realpath "$ROOT/../mapkit")
+morphogen="$ROOT/.state/morphogen-7447696"
+mkdir -p "$root/memory/skills"
+
+# the gateway and the decider (the rest of the stack is not needed for this loop)
+if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1; then
+  compose up -d db gateway decider
+fi
+[ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive 7447696 | tar -x -C "$morphogen"; }
+
+# the agent's extra servers and plugins (mapkit agent-servers.json); it holds the gateway key: mode 600, never shown
+umask 077
+KEY=$(env_value S1PAIR_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
+S2=$(env_value S1PAIR_S2_MODEL) H="$harness" R="$root" M="$morphogen" python3 - "$root/agent-servers.json" <<'PY'
+import json, os, sys
+e = os.environ
+cfg = {"mcpServers": {"s1pair": {
+          "command": f"{e['H']}/.venv/bin/s1pair",
+          "args": ["mcp", "--skills", f"{e['R']}/memory/skills", "--state", f"{e['R']}/memory/.s1pair"],
+          "env": {"S1PAIR_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",
+                  "S1PAIR_GATEWAY_KEY": e["KEY"], "S1PAIR_DECIDER_MODEL": f"local/{e['MODEL']}",
+                  **({"S1PAIR_S2_MODEL": e["S2"]} if e.get("S2") else {})}},
+                      # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
+                      "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"]}},
+       "allow": {"s1pair": ["skills", "skill", "decide"],
+                 # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
+                 "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
+       "plugins": [f"{e['H']}/plugin", e["M"]]}
+with open(sys.argv[1], "w") as f:
+    json.dump(cfg, f, indent=1)
+PY
+echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
+exec "$mapkit/mapkit.py" agent "$root" "$@"
