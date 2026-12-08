@@ -13,8 +13,10 @@ graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-1
 morphogen="$ROOT/.state/morphogen-7447696"
 mkdir -p "$root/memory/skills"
 
-# the gateway and the decider (the rest of the stack is not needed for this loop)
-if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1; then
+# the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
+# when they run, so only when one does not answer
+if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
+   ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; then
   compose up -d db gateway decider
 fi
 [ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive 7447696 | tar -x -C "$morphogen"; }
@@ -33,12 +35,13 @@ cfg = {"mcpServers": {"s1pair": {
                   **({"S1PAIR_S2_MODEL": e["S2"]} if e.get("S2") else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"]}},
-       "allow": {"s1pair": ["skills", "skill", "decide"],
+       "allow": {"s1pair": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
        "plugins": [f"{e['H']}/plugin", e["M"]]}
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
+export S1PAIR_SKILLS="$root/memory/skills" S1PAIR_STATE="$root/memory/.s1pair"   # for the harness's prompt hook
 echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
 exec "$graphboard/graphboard.py" agent "$root" "$@"
