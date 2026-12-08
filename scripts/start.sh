@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start blank, from a conversation (S-220): the model gateway and the decision model, then mapkit's agent over a
+# Start blank, from a conversation (S-220): the model gateway and the decision model, then graphboard's agent over a
 # fresh root, with the dual-process harness (s1pair MCP server and its system1-skills plugin) and Morphogen's plugin
 # (the judge, pinned at 7447696). The agent decides what to do from what you say: map, grow skills, improve them.
 #
@@ -9,7 +9,7 @@ set -eu
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
 [ $# -gt 0 ] && shift
 harness=$(realpath "$ROOT/../Dual-Process Harness")
-mapkit=$(realpath "$ROOT/../mapkit")
+graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-12-07, S-221)
 morphogen="$ROOT/.state/morphogen-7447696"
 mkdir -p "$root/memory/skills"
 
@@ -19,7 +19,7 @@ if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/healt
 fi
 [ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive 7447696 | tar -x -C "$morphogen"; }
 
-# the agent's extra servers and plugins (mapkit agent-servers.json); it holds the gateway key: mode 600, never shown
+# the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value S1PAIR_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
 S2=$(env_value S1PAIR_S2_MODEL) H="$harness" R="$root" M="$morphogen" python3 - "$root/agent-servers.json" <<'PY'
@@ -41,4 +41,4 @@ with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
 echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
-exec "$mapkit/mapkit.py" agent "$root" "$@"
+exec "$graphboard/graphboard.py" agent "$root" "$@"
