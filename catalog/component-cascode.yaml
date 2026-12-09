@@ -2,13 +2,13 @@
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: s1pair
+  name: cascode
   title: 'The dual-process harness: decision service'
   description: One calibrated decision per request (POST /v1/s1/decide, /v1/s1/outcome); decides and never acts. System 1 is the decider, System 2 is NIM, both through the gateway (S-223).
   annotations:
-    substrate.dev/licence: Apache-2.0 (s1pair, the owner's; image built locally from its Containerfile)
-    substrate.dev/image: localhost/s1pair:dev
-    substrate.dev/compose-service: s1pair
+    substrate.dev/licence: Apache-2.0 (cascode, the owner's; image built locally from its Containerfile)
+    substrate.dev/image: localhost/cascode:dev
+    substrate.dev/compose-service: cascode
     substrate.dev/decision: S-223
 spec:
   type: service

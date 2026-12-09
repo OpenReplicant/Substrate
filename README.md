@@ -4,7 +4,7 @@ Substrate composes three projects into one agent stack that starts blank from a 
 
 - **graphboard**: the agent's front, Claude Code over a map, with memory (`../graphboard`).
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed
-  (`../Dual-Process Harness`; its package and CLI are still named `s1pair`).
+  (`../Dual-Process Harness`; its package and CLI are still named `cascode`).
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin, pinned in `repos.yaml`).
 
 Around them, one container stack (`deploy/compose.yaml`): the **model gateway** (Bifrost; every model call carries

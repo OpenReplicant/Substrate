@@ -1,6 +1,6 @@
 # Substrate
 
-The composition of graphboard (the front), Cascode (the dual-process harness, still `s1pair` in code) and Morphogen
+The composition of graphboard (the front), Cascode (the dual-process harness, still `cascode` in code) and Morphogen
 (the judge), with a model gateway, a decision model and the harness's service (S-224, S-228). Read `README.md`, then
 the last rows of `DECISIONS.md` (append-only; add a row for every default you set, with the owner's words).
 

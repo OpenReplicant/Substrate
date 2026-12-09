@@ -44,11 +44,11 @@ def caller_key(secret: str, caller: str) -> str:
 
 
 # Every caller, and the only providers each may use. After S-228 the stack is the gateway, the decider and the
-# harness: the harness (s1pair:decide) reaches its decider (`openai`, see render) and NVIDIA NIM for System 2 (the
+# harness: the harness (cascode:decide) reaches its decider (`openai`, see render) and NVIDIA NIM for System 2 (the
 # owner, 2026-12-06: NIM's free models for test runs); Morphogen's judged runs (S-193) the same, counted by its meter.
-CALLERS = {"morphogen:judge": ("openai", "nim"), "s1pair:decide": ("openai", "nim")}
+CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim")}
 LOCAL = ("openai",)
-FIXED_KEYS = {"s1pair:decide": "S1PAIR_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
+FIXED_KEYS = {"cascode:decide": "CASCODE_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
 
 
 def callers() -> list[str]:

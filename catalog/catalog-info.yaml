@@ -11,6 +11,6 @@ spec:
   - ./api-model-chat.yaml
   - ./component-decider.yaml
   - ./component-gateway.yaml
-  - ./component-s1pair.yaml
+  - ./component-cascode.yaml
   - ./group-owner.yaml
   - ./system-substrate.yaml

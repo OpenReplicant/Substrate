@@ -25,7 +25,7 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set in .env}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
-      S1PAIR_GATEWAY_KEY: ${S1PAIR_GATEWAY_KEY:-}
+      CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
     volumes:
       - ../.state/gateway/config.json:/app/data/config.json:ro
       - gateway-logs:/app/logs
@@ -62,27 +62,27 @@ services:
       interval: 5s
       retries: 60
 
-  # The dual-process harness as a service (s1pair `serve`, its own image; ../Dual-Process Harness plan §7c): one
+  # The dual-process harness as a service (cascode `serve`, its own image; ../Dual-Process Harness plan §7c): one
   # calibrated decision per request, POST /v1/s1/decide and /v1/s1/outcome. It decides and never acts; the caller
-  # does, or a person behind a gate. Every model call goes through the gateway under its own key (s1pair:decide):
-  # System 1 is the decider, System 2 is NIM. Traces and labelled decisions in the volume s1pair-data. Profile s1pair.
-  s1pair:
-    profiles: [s1pair]
-    image: ${S1PAIR_IMAGE:-localhost/s1pair:dev}
+  # does, or a person behind a gate. Every model call goes through the gateway under its own key (cascode:decide):
+  # System 1 is the decider, System 2 is NIM. Traces and labelled decisions in the volume cascode-data. Profile cascode.
+  cascode:
+    profiles: [cascode]
+    image: ${CASCODE_IMAGE:-localhost/cascode:dev}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
-    entrypoint: ["sh", "-c", "[ -f /inputs/ontology.json ] && export S1PAIR_DOCLABEL_ONTOLOGY=/inputs/ontology.json; exec s1pair serve --skill skills/doclabel --arm pair_step --s1-wire systemone --s1-model http://decider:8080 --s2-model \"$$S1PAIR_S2_MODEL\" --calibration auto --host 0.0.0.0 --port 8095 --out /data/serve"]
+    entrypoint: ["sh", "-c", "[ -f /inputs/ontology.json ] && export CASCODE_DOCLABEL_ONTOLOGY=/inputs/ontology.json; exec cascode serve --skill skills/doclabel --arm pair_step --s1-wire systemone --s1-model http://decider:8080 --s2-model \"$$CASCODE_S2_MODEL\" --calibration auto --host 0.0.0.0 --port 8095 --out /data/serve"]
     environment:
-      S1PAIR_GATEWAY_URL: http://gateway:8080
-      S1PAIR_GATEWAY_KEY: ${S1PAIR_GATEWAY_KEY:-}
-      S1PAIR_DECIDER_MODEL: local/${DECIDER_MODEL:-}
-      S1PAIR_S2_MODEL: ${S1PAIR_S2_MODEL:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
+      CASCODE_GATEWAY_URL: http://gateway:8080
+      CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
+      CASCODE_DECIDER_MODEL: local/${DECIDER_MODEL:-}
+      CASCODE_S2_MODEL: ${CASCODE_S2_MODEL:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
     volumes:
-      - s1pair-data:/data
-      - ${S1PAIR_DOCLABEL_DIR:-../.state/s1pair/inputs}:/inputs:ro   # empty: the bundled sample ontology
+      - cascode-data:/data
+      - ${CASCODE_DOCLABEL_DIR:-../.state/cascode/inputs}:/inputs:ro   # empty: the bundled sample ontology
     ports:
-      - "127.0.0.1:${S1PAIR_PORT:-8095}:8095"
+      - "127.0.0.1:${CASCODE_PORT:-8095}:8095"
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/health', timeout=3)"]
       interval: 10s
@@ -91,5 +91,5 @@ services:
       gateway: {condition: service_started}
 
 volumes:
-  s1pair-data:
+  cascode-data:
   gateway-logs:
