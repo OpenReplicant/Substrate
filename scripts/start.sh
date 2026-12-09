@@ -62,4 +62,6 @@ with open(sys.argv[1], "w") as f:
 PY
 export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
+# graphboard imports the pure-Python calibration maths of the pinned harness (cascode.calibration.fit: no other dependency)
+export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 exec "$graphboard/graphboard.py" agent "$root" "$@"
