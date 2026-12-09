@@ -4,12 +4,12 @@ kind: Component
 metadata:
   name: decider
   title: 'llama.cpp: the decision model'
-  description: The dual-process harness's System 1, a GGUF on llama.cpp's /v1/systemone, on the GPU; reached through the gateway as its openai provider (S-219).
+  description: The dual-process harness's System 1, a GGUF on llama.cpp's /v1/systemone, on the GPU; reached through the gateway as its openai provider (S-223).
   annotations:
-    substrate.dev/licence: MIT (llama.cpp); the model's own (downloaded by the owner, never bundled; not yet checked, S-219)
+    substrate.dev/licence: MIT (llama.cpp); the model's own (downloaded by the owner, never bundled; not yet checked, S-223)
     substrate.dev/image: ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627
     substrate.dev/compose-service: decider
-    substrate.dev/decision: S-219
+    substrate.dev/decision: S-223
 spec:
   type: service
   lifecycle: experimental

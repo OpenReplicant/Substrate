@@ -5,7 +5,7 @@ It should:
 - hold Morphogen's judged runs to the local models, and give no caller Anthropic (no Anthropic key in the config)
 - refuse calls without a key, keep no message content, and carry no secret (only env.NAME references or derived keys)
 - give no caller a key when GATEWAY_KEY_SECRET is unset
-- hold the dual-process harness to its decider and NIM (S-219)
+- hold the dual-process harness to its decider and NIM (S-223)
 
     python3 scripts/tests/test_gateway.py
 """
@@ -62,7 +62,7 @@ def main():
     dp = gateway.render({**env, "LLM_FAST_MODEL": "fast.gguf", "DECIDER_MODEL": "decider.gguf", "NVIDIA_API_KEY": "nv-secret-value"})
     dk = {k["name"]: k for k in dp["governance"]["virtual_keys"]}["s1pair:decide"]
     allowed = {p["provider"]: p["allowed_models"] for p in dk["provider_configs"]}
-    check("the harness reaches its decider and NIM only, the decider by its one model name (S-219)",
+    check("the harness reaches its decider and NIM only, the decider by its one model name (S-223)",
           allowed == {"openai": ["local/decider.gguf"], "nim": ["regex:.*"]}, allowed)
     check("the decider is the openai provider at the compose service decider, NIM keeps its key in .env",
           dp["providers"]["openai"]["network_config"]["base_url"] == "http://decider:8080"

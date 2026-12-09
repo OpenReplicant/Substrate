@@ -1,7 +1,7 @@
 #!/bin/sh
-# Start blank, from a conversation (S-220): the model gateway and the decision model, then graphboard's agent over a
+# Start blank, from a conversation (S-224): the model gateway and the decision model, then graphboard's agent over a
 # fresh root, with the dual-process harness (s1pair MCP server and its system1-skills plugin) and Morphogen's plugin
-# (the judge, pinned at 7447696). The agent decides what to do from what you say: map, grow skills, improve them.
+# (the judge, at the commit repos.yaml pins). The agent decides what to do from what you say: map, grow skills, improve them.
 #
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
 set -eu
@@ -9,8 +9,9 @@ set -eu
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
 [ $# -gt 0 ] && shift
 harness=$(realpath "$ROOT/../Dual-Process Harness")
-graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-12-07, S-221)
-morphogen="$ROOT/.state/morphogen-7447696"
+graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-12-07, S-225)
+mpin=$(awk '/^morphogen:/{m=1} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")   # S-226: the pin lives in repos.yaml
+morphogen="$ROOT/.state/morphogen-$(echo "$mpin" | cut -c1-7)"
 mkdir -p "$root/memory/skills"
 
 # the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
@@ -19,7 +20,7 @@ if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/healt
    ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; then
   compose up -d db gateway decider
 fi
-[ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive 7447696 | tar -x -C "$morphogen"; }
+[ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive "$mpin" | tar -x -C "$morphogen"; }
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
