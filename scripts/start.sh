@@ -70,6 +70,15 @@ cfg = {"mcpServers": {"cascode": {
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
+# The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
+# written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
+# AGENT_MODEL in .env changes the model (as the gateway names it: nim/<id>); delete the root's graphboard.yaml to use your login.
+if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
+  _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL)
+  printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
+    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-lightning-30b-a3b}" > "$root/graphboard.yaml"
+fi
+GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
 # graphboard imports the pure-Python calibration maths of the pinned harness (cascode.calibration.fit: no other dependency)

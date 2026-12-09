@@ -46,9 +46,19 @@ def caller_key(secret: str, caller: str) -> str:
 # Every caller, and the only providers each may use. After S-228 the stack is the gateway, the decider and the
 # harness: the harness (cascode:decide) reaches its decider (`openai`, see render) and NVIDIA NIM for System 2 (the
 # owner, 2026-12-06: NIM's free models for test runs); Morphogen's judged runs (S-193) the same, counted by its meter.
-CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim")}
+# the agent you talk to (graphboard's Claude Code session, S-231) is a caller too: NIM only, never the Claude login
+CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim"), "dogfood:claude-code": ("nim",)}
 LOCAL = ("openai",)
 FIXED_KEYS = {"cascode:decide": "CASCODE_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
+
+
+def caller_value(env: dict[str, str], name: str) -> str:
+    """The key `name` is called with: the one .env names (FIXED_KEYS), else the one derived from the secret."""
+    if name in FIXED_KEYS:
+        out = subprocess.run(["sh", "-c", '. "$(dirname "$0")/lib.sh"; env_value "$1"', str(ROOT / "scripts/gateway.sh"), FIXED_KEYS[name]],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        return out
+    return caller_key(env["GATEWAY_KEY_SECRET"], name)
 
 
 def callers() -> list[str]:
@@ -166,6 +176,12 @@ def main() -> None:
         print(json.dumps(meter_open(settings(), sys.argv[2])))
     elif cmd == "meter-close":
         print(json.dumps(meter_close(settings(), sys.argv[2])))
+    elif cmd == "key":                 # a caller's key, for the process that runs as it (start.sh exports it; never printed to a terminal)
+        env = settings()
+        name = sys.argv[2]
+        if name not in CALLERS:
+            sys.exit(f"no caller {name!r}; known: {', '.join(callers())}")
+        print(f"{caller_value(env, name)}")
     elif cmd == "keys":
         print("\n".join(callers()))
     elif cmd == "render":
