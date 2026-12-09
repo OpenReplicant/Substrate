@@ -1,0 +1,6 @@
+# Postgres for graphboard's engine (S-231): upstream Postgres 17 with pgvector, nothing else. pg_trgm ships in the
+# image's contrib and is CREATEd by whatever uses it. pgGraph, pgContext and AGE are added here only once a measurement
+# says the base is not enough (Cascode s1-specs/fast-path-operations.md, docs/integrations/graphboard-boundary.md); each
+# is one more stage, pinned by digest, as the retired kernel image did (git tag v0.1.0-preview.1).
+# Pinned by the digest podman resolved for the tag on 2026-12-09.
+FROM docker.io/pgvector/pgvector:0.8.7-pg17-bookworm@sha256:0a547a6067fdea4eec4cfb0887c4ddae2e91b1932cecc071541c14ee318312ce
