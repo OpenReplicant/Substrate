@@ -20,3 +20,9 @@ graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: general-graph-map
   checked: e1dea904249fc35afee0b82bae8f9916a0280d5d   # 2026-12-08: the throwaway demo run's loop; tests pass
+# Cascode, the dual-process harness (S-224, S-229). scripts/start.sh still runs ../Dual-Process Harness, so this pin
+# records what was checked and is not yet what runs.
+cascode:
+  url: https://github.com/OpenReplicant/Cascode
+  branch: main
+  checked: 2d8cb818c04eef04c817ecb9b7a123efcddeaa2e   # 2026-12-08: the rename to Cascode; 388 tests pass
