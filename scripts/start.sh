@@ -20,8 +20,18 @@ pinned() {
   if [ ! -f "$_dir/.exported" ]; then
     [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$_url" "$ROOT/repos/$1" >&2
     git -C "$ROOT/repos/$1" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/$1" fetch -q origin >&2
-    rm -rf "$_dir"; mkdir -p "$_dir"
-    git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
+    if [ "$1" = graphboard ]; then
+      # its agent makes its workspace as a git worktree of the code it runs from (graphboard agent.py), so this one is a
+      # checkout of the pin, not an archive; its own git status must be clean
+      git -C "$ROOT/repos/$1" worktree prune
+      [ ! -d "$_dir" ] || git -C "$ROOT/repos/$1" worktree remove --force "$_dir" 2>/dev/null || rm -rf "$_dir"
+      git -C "$ROOT/repos/$1" worktree add -q --detach "$_dir" "$_pin" >&2
+      _ex=$(git -C "$_dir" rev-parse --path-format=absolute --git-path info/exclude)
+      mkdir -p "$(dirname "$_ex")"; echo .exported >> "$_ex"; : > "$_dir/.exported"
+    else
+      rm -rf "$_dir"; mkdir -p "$_dir"
+      git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
+    fi
   fi
   echo "$_dir"
 }
