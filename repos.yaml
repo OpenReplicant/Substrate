@@ -7,10 +7,22 @@
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: d945a9c38605922c7ef3fe65e2ec45a0ec52a7ae   # 2026-11-24 main after #104 (the demo engagement, plugin 0.9.0); the plugin's pin (.claude/settings.json, S-217)
+  checked: 4c52f6c55494c4eabdd04576d904e06e63e424a4   # 2026-12-08 main after #138: the improve loop (8g), events (8u), the worker; S-226
 # The Knowledge Kernel, Substrate's store (S-153, S-154): its image is built from this clone (scripts/build.sh kernel) and
 # the tests of the store on the kernel run in it; its published image (ghcr.io/openreplicant/kernel:main) is pulled (S-167).
 kernel:
   url: https://github.com/OpenReplicant/kernel
   branch: main
   checked: e4ed8e28356a9cc8e5a2a268a637ecd0ade76251   # 2026-11-24 main after #140 (#138, D-128: every MCP tool says whether it writes); the image's revision; all suites pass, its 14 read-only tools free in the router (S-218)
+# graphboard, the knowledge store and the agent's front (S-224, S-225). scripts/start.sh still runs ../graphboard,
+# so this pin records what was checked and is not yet what runs.
+graphboard:
+  url: https://github.com/OpenReplicant/Graphboard
+  branch: general-graph-map
+  checked: e1dea904249fc35afee0b82bae8f9916a0280d5d   # 2026-12-08: the throwaway demo run's loop; tests pass
+# Cascode, the dual-process harness (S-224, S-229). scripts/start.sh still runs ../Dual-Process Harness, so this pin
+# records what was checked and is not yet what runs.
+cascode:
+  url: https://github.com/OpenReplicant/Cascode
+  branch: main
+  checked: 2d8cb818c04eef04c817ecb9b7a123efcddeaa2e   # 2026-12-08: the rename to Cascode; 388 tests pass

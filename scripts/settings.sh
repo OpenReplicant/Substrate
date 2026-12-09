@@ -1,6 +1,6 @@
 #!/bin/sh
 # .env from .env.example (new settings appended), and every generated secret in deploy/secrets.txt made once,
-# in the secrets slot. Run by scripts/bootstrap.sh (compose needs the secrets even to build) and scripts/up.sh.
+# in the secrets slot. Run once after copying .env.example to .env.
 # Safe to run again: it only fills what is missing.
 #
 #   scripts/settings.sh
@@ -17,7 +17,7 @@ lines = open(path).read().splitlines()
 have = {l.partition("=")[0] for l in lines if "=" in l and not l.startswith("#")}
 added = [l for l in open(example).read().splitlines() if "=" in l and not l.startswith("#") and l.partition("=")[0] not in have]
 if added:
-    lines += ["", "# added from .env.example by scripts/up.sh"] + added
+    lines += ["", "# added from .env.example by scripts/settings.sh"] + added
     print("  added new settings: " + ", ".join(l.partition("=")[0] for l in added))
 open(path, "w").write("\n".join(lines) + "\n")
 EOF

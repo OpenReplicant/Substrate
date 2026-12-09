@@ -1,0 +1,48 @@
+#!/bin/sh
+# Start blank, from a conversation (S-224): the model gateway and the decision model, then graphboard's agent over a
+# fresh root, with the dual-process harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin
+# (the judge, at the commit repos.yaml pins). The agent decides what to do from what you say: map, grow skills, improve them.
+#
+#   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
+set -eu
+. "$(dirname "$0")/lib.sh"
+root=$(realpath -m "${1:-$HOME/substrate-agent}")
+[ $# -gt 0 ] && shift
+harness=$(realpath "$ROOT/../Dual-Process Harness")
+graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-12-07, S-225)
+mpin=$(awk '/^morphogen:/{m=1} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")   # S-226: the pin lives in repos.yaml
+morphogen="$ROOT/.state/morphogen-$(echo "$mpin" | cut -c1-7)"
+mkdir -p "$root/memory/skills"
+
+# the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
+# when they run, so only when one does not answer
+if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
+   ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; then
+  python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
+fi
+[ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive "$mpin" | tar -x -C "$morphogen"; }
+
+# the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
+umask 077
+KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
+S2=$(env_value CASCODE_S2_MODEL) H="$harness" R="$root" M="$morphogen" python3 - "$root/agent-servers.json" <<'PY'
+import json, os, sys
+e = os.environ
+cfg = {"mcpServers": {"cascode": {
+          "command": f"{e['H']}/.venv/bin/cascode",
+          "args": ["mcp", "--skills", f"{e['R']}/memory/skills", "--state", f"{e['R']}/memory/.cascode"],
+          "env": {"CASCODE_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",
+                  "CASCODE_GATEWAY_KEY": e["KEY"], "CASCODE_DECIDER_MODEL": f"local/{e['MODEL']}",
+                  **({"CASCODE_S2_MODEL": e["S2"]} if e.get("S2") else {})}},
+                      # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
+                      "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"]}},
+       "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
+                 # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
+                 "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
+       "plugins": [f"{e['H']}/plugin", e["M"]]}
+with open(sys.argv[1], "w") as f:
+    json.dump(cfg, f, indent=1)
+PY
+export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
+echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
+exec "$graphboard/graphboard.py" agent "$root" "$@"
