@@ -77,7 +77,7 @@ services:
       CASCODE_GATEWAY_URL: http://gateway:8080
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       CASCODE_DECIDER_MODEL: local/${DECIDER_MODEL:-}
-      CASCODE_S2_MODEL: ${CASCODE_S2_MODEL:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
+      CASCODE_S2_MODEL: ${SYSTEM2_MODEL:-${CASCODE_S2_MODEL:-nim/z-ai/glm-5.3-flash}}
     volumes:
       - cascode-data:/data
       - ${CASCODE_DOCLABEL_DIR:-../.state/cascode/inputs}:/inputs:ro   # empty: the bundled sample ontology

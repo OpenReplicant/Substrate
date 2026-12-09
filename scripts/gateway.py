@@ -28,7 +28,7 @@ OUT = ROOT / ".state/gateway/config.json"
 
 
 NAMES = ("OPENROUTER_API_KEY", "GATEWAY_OPENROUTER_MODELS", "GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_KEY_SECRET",
-         "GATEWAY_ADMIN_PASSWORD", "GATEWAY_PORT", "ANTHROPIC_MODELS", "NVIDIA_API_KEY", "NIM_MODELS", "DECIDER_MODEL")
+         "GATEWAY_ADMIN_PASSWORD", "GATEWAY_PORT", "ANTHROPIC_MODELS", "NVIDIA_API_KEY", "NIM_MODELS", "DECIDER_MODEL", "JUDGE_MODELS")
 
 
 def settings() -> dict[str, str]:
@@ -96,6 +96,9 @@ def render(env: dict[str, str]) -> dict:
     # OpenRouter's free tier limits the account (20 calls a minute, 1000 a day: the owner, 2026-11-11, S-87) and
     # answers 429 past it, which handlers take as the gateway's refusal and retry; a cap per caller is optional
     per_hour = int(env.get("GATEWAY_REQUESTS_PER_HOUR") or 0)
+    # the models a judged run may call on NIM (JUDGE_MODELS, comma separated; empty: the same as everyone). The judge itself
+    # uses no model; this bounds what the cells it runs can spend, counted by its meter
+    judge_nim = [m.strip().removeprefix("nim/") for m in (env.get("JUDGE_MODELS") or "").split(",") if m.strip()]
     return {
         "source_of_truth": "config.json",
         # every call logged, without its content; a call needs a key; the call id a caller sends is kept with it
@@ -117,7 +120,7 @@ def render(env: dict[str, str]) -> dict:
                 "description": f"{c}'s calls, counted by the gateway",
                 # the hourly cap guards a provider's quota; a caller held to local models has none to guard
                 **({} if set(CALLERS.get(c, providers)) <= set(LOCAL) or not per_hour else {"rate_limit_id": "rl-" + c.replace(":", "-")}),
-                "provider_configs": [{"provider": p, "allowed_models": allowed[p], "key_ids": ["*"]} for p in providers
+                "provider_configs": [{"provider": p, "allowed_models": judge_nim if (c == JUDGE_CALLER and p == "nim" and judge_nim) else allowed[p], "key_ids": ["*"]} for p in providers
                                      if p in CALLERS.get(c, providers)],
             } for c in callers()] if secret else [],
         },

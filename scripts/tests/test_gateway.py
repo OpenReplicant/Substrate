@@ -37,6 +37,14 @@ def main():
           cfg["config_store"]["type"] == cfg["logs_store"]["type"] == "sqlite"
           and cfg["logs_store"]["config"]["path"].startswith("/app/logs/"), (cfg["config_store"], cfg["logs_store"]))
     bk = {k["name"]: k for k in gateway.render({**env, "DECIDER_MODEL": "d.gguf", "NVIDIA_API_KEY": "n"})["governance"]["virtual_keys"]}
+    provs = lambda key: {p["provider"]: p["allowed_models"] for p in key["provider_configs"]}
+    check("the agent you talk to reaches NIM only, never the decider or Anthropic (S-231)",
+          list(provs(bk["dogfood:claude-code"])) == ["nim"], provs(bk["dogfood:claude-code"]))
+    jk = {k["name"]: k for k in gateway.render({**env, "NVIDIA_API_KEY": "n", "DECIDER_MODEL": "d.gguf",
+                                                "JUDGE_MODELS": "z-ai/glm-5.3-flash, nim/thinkingmachines/inkling-2-mini"})["governance"]["virtual_keys"]}
+    check("JUDGE_MODELS bounds what judged runs may call on NIM, and no one else (S-231)",
+          provs(jk["morphogen:judge"])["nim"] == ["z-ai/glm-5.3-flash", "thinkingmachines/inkling-2-mini"]
+          and provs(jk["dogfood:claude-code"])["nim"] == provs(bk["cascode:decide"])["nim"], provs(jk["morphogen:judge"]))
     check("Morphogen's judged runs reach the decider and NIM (S-228)",
           {p["provider"] for p in bk["morphogen:judge"]["provider_configs"]} == {"openai", "nim"}, bk["morphogen:judge"]["provider_configs"])
     check("its key is derived from GATEWAY_KEY_SECRET, not stored", bk["morphogen:judge"]["value"].startswith("sk-bf-"))

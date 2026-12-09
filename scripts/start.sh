@@ -72,11 +72,12 @@ with open(sys.argv[1], "w") as f:
 PY
 # The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
 # written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
-# AGENT_MODEL in .env changes the model (as the gateway names it: nim/<id>); delete the root's graphboard.yaml to use your login.
+# AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml to use your login.
 if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
-  _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL)
-  printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
-    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-lightning-30b-a3b}" > "$root/graphboard.yaml"
+  _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL); _small=$(env_value AGENT_SMALL_MODEL)
+  printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n%s  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
+    "${_port:-8090}" "${_model:-nim/z-ai/glm-5.3-flash}" "${_small:+  small: $_small
+}" > "$root/graphboard.yaml"
 fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
