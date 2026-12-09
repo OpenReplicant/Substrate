@@ -75,5 +75,24 @@ def main():
     sys.exit(0 if all(checks) else 1)
 
 
+
+def meter_through_api():
+    """S-227: meter-close asks Bifrost's logs API for the judge key's calls carrying the run's tag; no database."""
+    seen = []
+
+    def stats(env, q):
+        seen.append(q)
+        return {"total_requests": 4, "prompt_tokens": 40, "completion_tokens": 8, "success_rate": 75, "average_latency": 10.0}
+
+    m = gateway.meter_close({}, "run-7", settle=0, quiet=2, stats=stats)
+    check("the meter asks the gateway's API for the judge key and the run's tag (S-227)",
+          seen[0] == {"virtual_key_ids": "vk-morphogen-judge", "metadata_x-wb-run": "run-7"}, seen[:1])
+    check("the meter's counts", m == {"calls": 4, "errors": 1, "prompt_tokens": 40, "completion_tokens": 8, "tokens": 48,
+                                      "latency_ms": 40.0}, m)
+    check("a run is told the header to send its tag in",
+          gateway.meter_open({"GATEWAY_KEY_SECRET": "s"}, "run-7")["env"]["GATEWAY_RUN_HEADER"] == "x-wb-run")
+
+
 if __name__ == "__main__":
     main()
+

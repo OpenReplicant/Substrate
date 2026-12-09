@@ -6,7 +6,7 @@
     bin/in-tools python3 scripts/gateway.py init   # its database and logins, in the tools container (up.sh runs it)
     bin/in-tools python3 scripts/gateway.py prune  # drop limits from its store that config.json no longer has (up.sh)
     bin/in-tools python3 scripts/gateway.py meter CALL_ID...   # what the meter's login sees of these calls
-    bin/in-tools python3 scripts/gateway.py meter-open|meter-close RUN_ID   # Morphogen's meter: a judged run's key and tag, then its counts (S-193)
+    python3 scripts/gateway.py meter-open|meter-close RUN_ID   # Morphogen's meter: a judged run's key and tag, then its counts through the gateway's API (S-193, S-227)
 
 Providers are the ones this machine has: OpenRouter when OPENROUTER_API_KEY is set (free models only, unless
 GATEWAY_OPENROUTER_MODELS says otherwise), Ollama when OLLAMA_URL is set. Every call is logged by the gateway in its
@@ -31,7 +31,7 @@ OUT = ROOT / ".state/gateway/config.json"
 
 
 NAMES = ("POSTGRES_PASSWORD", "DB_PORT", "OPENROUTER_API_KEY", "OLLAMA_URL", "GATEWAY_OPENROUTER_MODELS",
-         "GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_DB_PASSWORD", "GATEWAY_METER_PASSWORD", "GATEWAY_KEY_SECRET",
+         "GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_DB_PASSWORD", "GATEWAY_METER_PASSWORD", "GATEWAY_KEY_SECRET", "GATEWAY_ADMIN_PASSWORD",
          "GATEWAY_PORT", "ANTHROPIC_MODELS", "COMPANION_MODELS",
          "LLM_MODEL", "LLM_FAST_MODEL", "KERNEL_URL", "KK_AUTHENTICATOR_PASSWORD", "MCP_ROUTER_DB_PASSWORD",
          "MCP_CONNECTOR_DB_PASSWORD", "MCP_DESKTOP_DB_PASSWORD", "MCP_CHANNEL_DB_PASSWORD", "NVIDIA_API_KEY",
@@ -126,7 +126,7 @@ def render(env: dict[str, str]) -> dict:
         "source_of_truth": "config.json",
         # every call logged, without its content; a call needs a key; the call id a caller sends is kept with it
         "client": {"enable_logging": True, "disable_content_logging": True, "enforce_auth_on_inference": True,
-                   "logging_headers": ["x-wb-call"], "log_retention_days": 365},
+                   "logging_headers": ["x-wb-call", "x-wb-run"], "log_retention_days": 365},
         "providers": providers,
         "config_store": {"enabled": True, "type": "postgres", "config": pg(env)},
         "logs_store": {"enabled": True, "type": "postgres", "config": pg(env)},
@@ -220,33 +220,44 @@ JUDGE_CALLER = "morphogen:judge"
 
 def meter_open(env: dict[str, str], run_id: str) -> dict:
     """Morphogen's meter contract (plan step 2, S-193): what one judged run calls the gateway with: the judge's key
-    (derived, local models only) and a tag it sends as x-wb-call, '<tag>-<n>', so its calls can be told apart."""
-    return {"env": {"GATEWAY_KEY": caller_key(env["GATEWAY_KEY_SECRET"], JUDGE_CALLER), "GATEWAY_CALL_TAG": run_id}}
+    (derived, local models only) and its tag, which the run sends on every call as the header x-wb-run (S-227)."""
+    return {"env": {"GATEWAY_KEY": caller_key(env["GATEWAY_KEY_SECRET"], JUDGE_CALLER), "GATEWAY_CALL_TAG": run_id,
+                    "GATEWAY_RUN_HEADER": "x-wb-run"}}
 
 
-def meter_close(env: dict[str, str], run_id: str, settle: float = 1.0, quiet: int = 3) -> dict:
-    """That run's counts from the gateway's own record, read by the meter's login once the count stops moving: the
+def gateway_stats(env: dict[str, str], query: dict[str, str]) -> dict:
+    """Bifrost's own logs API (GET /api/logs/stats, v2.3.2: filters virtual_key_ids, start_time, metadata_<header>),
+    as its admin: the meter goes through the gateway's interface, not its store, so the store can be any (S-227)."""
+    import urllib.parse
+    import urllib.request
+    url = f"http://127.0.0.1:{env.get('GATEWAY_PORT') or 8090}/api/logs/stats?" + urllib.parse.urlencode(query)
+    req = urllib.request.Request(url, headers={"Authorization": "Basic " + base64.b64encode(
+        f"admin:{env['GATEWAY_ADMIN_PASSWORD']}".encode()).decode()})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+
+
+def meter_close(env: dict[str, str], run_id: str, settle: float = 1.0, quiet: int = 3, stats=gateway_stats) -> dict:
+    """That run's counts from the gateway's own record, through its logs API (S-227; was a Postgres query). The
     gateway writes its log in batches after the replies (a run's last calls arrived up to seconds late, seen
-    2026-11-23), so it waits two seconds, then until `quiet` reads in a row agree. In the tools container (psycopg)."""
+    2026-11-23), so it waits two seconds, then until `quiet` reads in a row agree. Standard library only."""
     import time
-    import psycopg
-    url = f"postgresql://gateway_meter:{env['GATEWAY_METER_PASSWORD']}@127.0.0.1:{env.get('DB_PORT') or 5432}/gateway"
-    q = """select count(*), count(*) filter (where status <> 'success'), coalesce(sum(prompt_tokens), 0),
-                  coalesce(sum(completion_tokens), 0), coalesce(sum(latency), 0)
-             from logs where virtual_key_name = %s and metadata::jsonb->>'x-wb-call' like %s"""
-    time.sleep(2)
+    q = {"virtual_key_ids": "vk-" + JUDGE_CALLER.replace(":", "-"), "metadata_x-wb-run": run_id}
+    time.sleep(2 if settle else 0)
     last, same, deadline = None, 0, time.monotonic() + 30
-    with psycopg.connect(url, connect_timeout=5, autocommit=True) as c:
-        while time.monotonic() < deadline:
-            row = c.execute(q, (JUDGE_CALLER, run_id.replace("%", "") + "-%")).fetchone()
-            same = same + 1 if row == last else 1
-            last = row
-            if same >= quiet:
-                break
-            time.sleep(settle)
-    calls, errors, prompt, completion, latency = last
-    return {"calls": calls, "errors": errors, "prompt_tokens": int(prompt), "completion_tokens": int(completion),
-            "tokens": int(prompt) + int(completion), "latency_ms": float(latency)}
+    while time.monotonic() < deadline:
+        d = stats(env, q)
+        row = (d.get("total_requests", 0), d.get("prompt_tokens", 0), d.get("completion_tokens", 0),
+               d.get("success_rate", 100), d.get("average_latency", 0))
+        same = same + 1 if row == last else 1
+        last = row
+        if same >= quiet:
+            break
+        time.sleep(settle)
+    calls, prompt, completion, ok, avg = last
+    return {"calls": calls, "errors": round(calls * (100 - ok) / 100), "prompt_tokens": int(prompt),
+            "completion_tokens": int(completion), "tokens": int(prompt) + int(completion),
+            "latency_ms": float(avg) * calls}
 
 
 def main() -> None:
