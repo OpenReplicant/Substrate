@@ -8,11 +8,29 @@ set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
 [ $# -gt 0 ] && shift
-harness=$(realpath "$ROOT/../Dual-Process Harness")
-graphboard=$(realpath "$ROOT/../graphboard")   # formerly mapkit (renamed 2026-12-07, S-225)
-mpin=$(awk '/^morphogen:/{m=1} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")   # S-226: the pin lives in repos.yaml
-morphogen="$ROOT/.state/morphogen-$(echo "$mpin" | cut -c1-7)"
 mkdir -p "$root/memory/skills"
+
+# A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
+# the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
+pinned() {
+  _pin=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{u=$2} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")
+  _url=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{print $2; exit}' "$ROOT/repos.yaml")
+  [ -n "$_pin" ] || { echo "start.sh: no pin for $1 in repos.yaml" >&2; exit 1; }
+  _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
+  if [ ! -f "$_dir/.exported" ]; then
+    [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$_url" "$ROOT/repos/$1" >&2
+    git -C "$ROOT/repos/$1" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/$1" fetch -q origin >&2
+    rm -rf "$_dir"; mkdir -p "$_dir"
+    git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
+  fi
+  echo "$_dir"
+}
+morphogen=$(pinned morphogen)
+graphboard=$(pinned graphboard)
+harness=$(pinned cascode)
+# the harness needs its own environment (the MCP server and the skills reader), built once per pin
+[ -x "$harness/.venv/bin/cascode" ] || { uv venv -q --python 3.12 "$harness/.venv" &&
+  uv pip install -q --python "$harness/.venv/bin/python" "$harness[mcp,claude]"; } >&2
 
 # the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
 # when they run, so only when one does not answer
@@ -20,7 +38,6 @@ if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/healt
    ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; then
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
 fi
-[ -d "$morphogen/.claude-plugin" ] || { mkdir -p "$morphogen"; git -C "$ROOT/../Morphogen" archive "$mpin" | tar -x -C "$morphogen"; }
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077

@@ -14,15 +14,13 @@ kernel:
   url: https://github.com/OpenReplicant/kernel
   branch: main
   checked: e4ed8e28356a9cc8e5a2a268a637ecd0ade76251   # 2026-11-24 main after #140 (#138, D-128: every MCP tool says whether it writes); the image's revision; all suites pass, its 14 read-only tools free in the router (S-218)
-# graphboard, the knowledge store and the agent's front (S-224, S-225). scripts/start.sh still runs ../graphboard,
-# so this pin records what was checked and is not yet what runs.
+# graphboard, the knowledge store and the agent's front (S-224, S-225). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: general-graph-map
-  checked: e1dea904249fc35afee0b82bae8f9916a0280d5d   # 2026-12-08: the throwaway demo run's loop; tests pass
-# Cascode, the dual-process harness (S-224, S-229). scripts/start.sh still runs ../Dual-Process Harness, so this pin
-# records what was checked and is not yet what runs.
+  checked: d7e9b34fdc826451b29a79c02871edff00889910   # 2026-12-09 branch head after #1 (the Cascode rename, merged)
+# Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: 2d8cb818c04eef04c817ecb9b7a123efcddeaa2e   # 2026-12-08: the rename to Cascode; 388 tests pass
+  checked: 602589ee066cc8e0751be28e908d32daf1ce4666   # 2026-12-09 main; 388 tests pass
