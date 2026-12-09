@@ -27,30 +27,19 @@ def check(name, ok, detail=""):
 
 
 def main():
-    env = {"OPENROUTER_API_KEY": "or-secret-value", "OLLAMA_URL": "http://ollama:11434", "GATEWAY_KEY_SECRET": "s" * 32,
-           "GATEWAY_DB_PASSWORD": "db-secret-value"}
+    env = {"OPENROUTER_API_KEY": "or-secret-value", "GATEWAY_KEY_SECRET": "s" * 32}
     cfg = gateway.render(env)
     keys = {k["name"]: k for k in cfg["governance"]["virtual_keys"]}
     check("every caller has a key, and only they do", sorted(keys) == gateway.callers(), sorted(keys))
     check("keys are distinct", len({k["value"] for k in keys.values()}) == len(keys))
-    embed = keys["store:embed"]
-    check("the store's embeddings reach Ollama only", [p["provider"] for p in embed["provider_configs"]] == ["ollama"],
-          embed["provider_configs"])
-    check("its key is read from .env", embed["value"] == "env.STORE_EMBED_KEY", embed["value"])
-    check("the providers are configured", sorted(cfg["providers"]) == ["anthropic", "ollama", "openrouter"], sorted(cfg["providers"]))
-    local = gateway.render({**env, "LLM_MODEL": "model.gguf"})
-    lk = {k["name"]: k for k in local["governance"]["virtual_keys"]}
-    check("with a local model, it is a provider of its own", "local" in local["providers"]
-          and local["providers"]["local"]["network_config"]["base_url"] == "http://llm:8080")
-    check("Morphogen's judged runs reach local providers only (S-193)",
-          {p["provider"] for p in lk["morphogen:judge"]["provider_configs"]} <= set(gateway.LOCAL)
-          and "local" in {p["provider"] for p in lk["morphogen:judge"]["provider_configs"]}, lk["morphogen:judge"]["provider_configs"])
-    check("its key is derived from GATEWAY_KEY_SECRET, not stored", lk["morphogen:judge"]["value"].startswith("sk-bf-"))
-    both = gateway.render({**env, "LLM_MODEL": "model.gguf", "LLM_FAST_MODEL": "fast.gguf"})
-    bk = {k["name"]: k for k in both["governance"]["virtual_keys"]}
-    check("with a fast model too, it is provider fast, which Morphogen's runs reach (S-169)",
-          both["providers"]["fast"]["network_config"]["base_url"] == "http://llm-fast:8080"
-          and "fast" in {p["provider"] for p in bk["morphogen:judge"]["provider_configs"]})
+    check("the providers are configured", sorted(cfg["providers"]) == ["anthropic", "openrouter"], sorted(cfg["providers"]))
+    check("its stores are SQLite files, no database server (S-228)",
+          cfg["config_store"]["type"] == cfg["logs_store"]["type"] == "sqlite"
+          and cfg["logs_store"]["config"]["path"].startswith("/app/logs/"), (cfg["config_store"], cfg["logs_store"]))
+    bk = {k["name"]: k for k in gateway.render({**env, "DECIDER_MODEL": "d.gguf", "NVIDIA_API_KEY": "n"})["governance"]["virtual_keys"]}
+    check("Morphogen's judged runs reach the decider and NIM (S-228)",
+          {p["provider"] for p in bk["morphogen:judge"]["provider_configs"]} == {"openai", "nim"}, bk["morphogen:judge"]["provider_configs"])
+    check("its key is derived from GATEWAY_KEY_SECRET, not stored", bk["morphogen:judge"]["value"].startswith("sk-bf-"))
     check("no caller reaches Anthropic since the old assistant retired (S-194)",
           not any(p["provider"] == "anthropic" for k in bk.values() for p in k["provider_configs"]))
     check("Anthropic has no key of its own (only a caller's Claude login reaches it)", cfg["providers"]["anthropic"] == {"keys": []})
@@ -71,6 +60,8 @@ def main():
     check("the harness's key is read from .env (a container cannot derive one)", dk["value"] == "env.S1PAIR_GATEWAY_KEY")
     bare = gateway.render({k: v for k, v in env.items() if k != "GATEWAY_KEY_SECRET"})
     check("no keys without GATEWAY_KEY_SECRET", bare["governance"]["virtual_keys"] == [])
+    check("the gateway logs the run's tag", "x-wb-run" in cfg["client"]["logging_headers"], cfg["client"]["logging_headers"])
+    meter_through_api()
     print(f"{sum(checks)}/{len(checks)} checks passed")
     sys.exit(0 if all(checks) else 1)
 

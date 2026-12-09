@@ -1,7 +1,7 @@
 #!/bin/sh
 # A service's recent logs, by the runtime in .env.
 #
-#   scripts/logs.sh SERVICE     # db, gateway, ollama, kernel, ui, caddy, llm, llm-fast
+#   scripts/logs.sh SERVICE     # gateway, decider, s1pair
 set -eu
 . "$(dirname "$0")/lib.sh"
 
