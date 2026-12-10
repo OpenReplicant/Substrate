@@ -52,7 +52,7 @@ fi
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value CASCODE_S2_MODEL) H="$harness" R="$root" M="$morphogen" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -60,16 +60,19 @@ cfg = {"mcpServers": {"cascode": {
           "args": ["mcp", "--skills", f"{e['R']}/memory/skills", "--state", f"{e['R']}/memory/.cascode"],
           "env": {"CASCODE_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",
                   "CASCODE_GATEWAY_KEY": e["KEY"], "CASCODE_DECIDER_MODEL": f"local/{e['MODEL']}",
-                  **({"CASCODE_S2_MODEL": e["S2"]} if e.get("S2") else {})}},
+                  **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"]}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
-       "plugins": [f"{e['H']}/plugin", e["M"]]}
+       "plugins": [f"{e['H']}/plugin", e["M"], e["D"]]}
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
+# The dogfood instructions are a plugin (deploy/dogfood-plugin: a SessionStart hook prints them), because the agent's launch loads no
+# CLAUDE.md (checked 2026-12-09). friction.md is where the agent writes what got in the way; it is the user's to read, never overwritten.
+[ -f "$root/friction.md" ] || printf '# Friction\n\nOne dated line each: what was tried, what happened, what was expected.\n' > "$root/friction.md"
 # The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
 # written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
 # AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml to use your login.

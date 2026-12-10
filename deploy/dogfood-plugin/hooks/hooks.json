@@ -1,0 +1,8 @@
+{
+  "description": "dogfood: the agent's instructions at the start of every session",
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "cat \"${CLAUDE_PLUGIN_ROOT}/instructions.md\"", "timeout": 5}]}
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "dogfood",
+  "version": "0.1.0",
+  "description": "The dogfood agent's instructions (blank start, keep the user's options, write friction to friction.md), put into every session. A plugin because CLAUDE.md files are not loaded in the agent's launch (checked 2026-12-09).",
+  "license": "MIT"
+}
