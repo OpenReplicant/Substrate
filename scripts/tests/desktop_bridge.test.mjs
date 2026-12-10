@@ -1,7 +1,8 @@
 // D3: the host bridge's pure functions and the MCP client's SSE parsing, in node (no browser, no network).
 import assert from 'node:assert/strict';
 import { classify, viewUri, visibleToApp, cleanCsp, buildCsp, injectCsp, allowAttribute, safeLink, fromView,
-         cleanOrigin, cleanSandbox, judgeViewMessage } from '../../desktop/web/js/bridge-core.js';
+         cleanOrigin, cleanSandbox, judgeViewMessage, hostContext, styleVariables, STYLE_VARIABLES } from '../../desktop/web/js/bridge-core.js';
+import { layoutProblems, placeNewView, MIN_SIZE } from '../../desktop/web/js/layout.js';
 import { parseSse, McpClient } from '../../desktop/web/js/mcp-client.js';
 
 // JSON-RPC shape
@@ -106,4 +107,35 @@ assert.deepEqual(calls[0].ext, { 'io.modelcontextprotocol/ui': { mimeTypes: ['te
 assert.ok(calls[0].accept.includes('text/event-stream') && calls[0].sid === undefined);
 assert.equal(calls.filter(c => c.method === 'initialize').length, 2);          // re-initialised after the 404
 assert.equal(calls.at(-1).sid, 'S2'); assert.equal(calls.at(-1).ver, '2025-06-18');
+// the theme: the spec's 76 standard variables; only those, with plain values, reach a view in hostContext.styles
+assert.equal(STYLE_VARIABLES.length, 76);
+assert.equal(new Set(STYLE_VARIABLES).size, 76);
+const sv = styleVariables(k => ({ '--color-text-primary': ' #1f2328 ', '--font-sans': 'system-ui, sans-serif', '--color-background-primary': 'red;} body{x:y',
+                                 '--shadow-sm': '<b>', '--not-standard': '#000' }[k] || ''));
+assert.deepEqual(sv, { '--color-text-primary': '#1f2328', '--font-sans': 'system-ui, sans-serif' });
+const hc = hostContext({ theme: 'dark', dims: { width: 800, height: 600 }, styles: { variables: sv } });
+assert.equal(hc.theme, 'dark');
+assert.deepEqual(hc.containerDimensions, { width: 800, height: 600 });
+assert.deepEqual(hc.styles, { variables: sv });
+assert.equal(hostContext({ styles: { variables: {} } }).styles, undefined);
+
+// the layout: sound JSON is applied; tiny groups, floating windows and popouts are not
+const leaf = (views, size) => ({ type: 'leaf', data: { views, activeView: views[0], id: views[0] }, size });
+const panels = { a: { id: 'a' }, b: { id: 'b' } };
+const two = { grid: { root: { type: 'branch', data: [leaf(['a'], 700), leaf(['b'], 600)], size: 800 }, width: 1300, height: 800, orientation: 'HORIZONTAL' }, panels };
+assert.deepEqual(layoutProblems(two), []);
+const narrow = structuredClone(two); narrow.grid.root.data[1].size = MIN_SIZE.width - 1;
+assert.match(layoutProblems(narrow).join(), /too small/);
+const short = { grid: { root: { type: 'branch', data: [leaf(['a'], 700), leaf(['b'], 100)], size: 1300 }, width: 1300, height: 800, orientation: 'VERTICAL' }, panels };
+assert.match(layoutProblems(short).join(), /1300x100 is too small/);
+assert.match(layoutProblems({ ...two, floatingGroups: [{ data: { views: ['a'] }, position: { left: 0, top: 0, width: 300, height: 250 } }] }).join(), /floating window 0/);
+assert.deepEqual(layoutProblems({ ...two, floatingGroups: [{ data: { views: ['a'] }, position: { left: 0, top: 0, width: 640, height: 420 } }] }), []);
+assert.match(layoutProblems({ ...two, popoutGroups: [{}] }).join(), /popout/);
+assert.match(layoutProblems({ grid: { root: { type: 'branch', data: [leaf(['zz'], 700)] }, width: 700, height: 500, orientation: 'HORIZONTAL' }, panels }).join(), /not in panels/);
+for (const bad of [null, [], {}, { grid: {} }]) assert.ok(layoutProblems(bad).length, JSON.stringify(bad));
+// a new view fills the workspace, the second splits beside it, later ones are tabs in the active group
+assert.equal(placeNewView([], null), undefined);
+assert.deepEqual(placeNewView(['1'], '1'), { referenceGroup: '1', direction: 'right' });
+assert.deepEqual(placeNewView(['1', '2'], '1'), { referenceGroup: '1', direction: 'within' });
+assert.deepEqual(placeNewView(['1', '2'], null), { referenceGroup: '2', direction: 'within' });
 console.log('desktop_bridge.test: ok');

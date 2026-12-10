@@ -6,7 +6,7 @@
 #
 #   scripts/desktop.sh [ROOT]          # ROOT: as start.sh (default ~/substrate-agent); products run from the commits repos.yaml pins
 #   DESKTOP_DEV=1 scripts/desktop.sh   # each product from its sibling folder (../Dual-Process Harness, ../graphboard, ../Morphogen),
-#                                      # for while the pins predate the products' --http commits
+#                                      # (work on a product before its pin moves)
 #   DESKTOP_FIXTURE=1 ...              # also desktop/dev/fixture_server.py, a server with one ui:// view
 #   DESKTOP_NO_CADDY=1 ...             # servers only (a test driving them some other way)
 # Ports (.env or the environment): DESKTOP_PORT 8100, DESKTOP_SANDBOX_PORT 8101, DESKTOP_{CASCODE,GRAPHBOARD,MORPHOGEN,FIXTURE}_PORT 8801-8804.
@@ -69,10 +69,10 @@ if [ -n "${DESKTOP_FIXTURE:-}" ]; then
 fi
 
 # what Caddy serves besides desktop/web: the sandbox origin and the servers (the entries of desktop/web/servers.json, plus the fixture)
-python3 - "$gen" "$P_BOX" "$servers" <<'PY'
+python3 - "$gen" "$P_BOX" "$servers" "$root" <<'PY'
 import json, sys
-gen, box, servers = sys.argv[1], sys.argv[2], sys.argv[3].split()
-json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}"}, open(f"{gen}/config.json", "w"))
+gen, box, servers, root = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4]
+json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root}, open(f"{gen}/config.json", "w"))
 titles = {"cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
 json.dump([{"name": n, "title": titles.get(n, n), "url": f"/mcp/{n}/mcp"} for n in (s.split(":")[0] for s in servers)], open(f"{gen}/servers.json", "w"))
 PY
