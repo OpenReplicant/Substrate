@@ -83,8 +83,7 @@ with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
 # The dogfood instructions are a plugin (deploy/dogfood-plugin: a SessionStart hook prints them), because the agent's launch loads no
-# CLAUDE.md (checked 2026-12-09). friction.md is where the agent writes what got in the way; it is the user's to read, never overwritten.
-[ -f "$root/friction.md" ] || printf '# Friction\n\nOne dated line each: what was tried, what happened, what was expected.\n' > "$root/friction.md"
+# CLAUDE.md (checked 2026-12-09). Friction goes in the agent's memory notes (the root folder is write-protected by graphboard; S-235).
 # The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
 # written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
 # AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml to use your login.
