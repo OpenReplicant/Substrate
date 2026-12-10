@@ -19,6 +19,20 @@ harness's **decision service**.
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes.
 
+## The desktop
+
+    scripts/desktop.sh [ROOT]        # the products' MCP servers on loopback, then Caddy; prints http://127.0.0.1:8100/
+    DESKTOP_DEV=1 scripts/desktop.sh # each product from its sibling folder, while the pins predate their `--http` commits
+
+A web desktop that hosts every product's views (`desktop/`, `docs/desktop-plan.md`). It is an MCP Apps host: each view is an
+HTML `ui://` resource that a product's own MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view
+standard), so it also works in any other MCP Apps host, and each product stays a standalone product. The launcher lists
+every server's views; one opens in a Dockview window as a sandboxed iframe on a second origin, and a view reaches its server
+only through the host, which relays the call under the same gates as an agent's. Clicking a launcher entry runs the view's
+linked tool only when it is read-only and takes no arguments. One Caddy origin serves the page and proxies `/mcp/<product>/`;
+the window layout is a JSON document. `desktop/README.md` has the details; `scripts/tests/desktop_e2e.sh` is the browser check
+(containers; not part of `test.sh`).
+
 ## The rest
 
 - `scripts/gateway.py`: the gateway's config, rendered from `.env`; Morphogen's meter (`meter-open|meter-close`).

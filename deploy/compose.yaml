@@ -90,6 +90,31 @@ services:
     depends_on:
       gateway: {condition: service_started}
 
+  # The desktop's web server (D4; docs/desktop-plan.md): one origin for the desktop and the products' MCP servers, a second
+  # for the MCP Apps sandbox proxy. deploy/caddy/Caddyfile. On the host's network, so it reaches the servers that
+  # scripts/desktop.sh starts on 127.0.0.1 (a rootless container's host.containers.internal would not see a loopback-only
+  # listener) and binds loopback only itself. Profile desktop; scripts/desktop.sh starts it.
+  desktop:
+    profiles: [desktop]
+    image: ${DESKTOP_IMAGE:-docker.io/library/caddy:2.11.7-alpine}
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]   # the image's caddy binary carries that file capability; without it exec fails (operation not permitted)
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/data, /config]
+    environment:
+      DESKTOP_PORT: ${DESKTOP_PORT:-8100}
+      DESKTOP_SANDBOX_PORT: ${DESKTOP_SANDBOX_PORT:-8101}
+      DESKTOP_CASCODE_PORT: ${DESKTOP_CASCODE_PORT:-8801}
+      DESKTOP_GRAPHBOARD_PORT: ${DESKTOP_GRAPHBOARD_PORT:-8802}
+      DESKTOP_MORPHOGEN_PORT: ${DESKTOP_MORPHOGEN_PORT:-8803}
+      DESKTOP_FIXTURE_PORT: ${DESKTOP_FIXTURE_PORT:-8804}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../desktop/web:/srv/web:ro
+      - ../.state/desktop:/srv/gen:ro
+
 volumes:
   cascode-data:
   gateway-logs:

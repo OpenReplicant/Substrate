@@ -11,31 +11,7 @@ root=$(realpath -m "${1:-$HOME/substrate-agent}")
 [ $# -gt 0 ] && shift
 mkdir -p "$root/memory/skills"
 
-# A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
-# the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
-pinned() {
-  _pin=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{u=$2} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")
-  _url=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{print $2; exit}' "$ROOT/repos.yaml")
-  [ -n "$_pin" ] || { echo "start.sh: no pin for $1 in repos.yaml" >&2; exit 1; }
-  _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
-  if [ ! -f "$_dir/.exported" ]; then
-    [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$_url" "$ROOT/repos/$1" >&2
-    git -C "$ROOT/repos/$1" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/$1" fetch -q origin >&2
-    if [ "$1" = graphboard ]; then
-      # its agent makes its workspace as a git worktree of the code it runs from (graphboard agent.py), so this one is a
-      # checkout of the pin, not an archive; its own git status must be clean
-      git -C "$ROOT/repos/$1" worktree prune
-      [ ! -d "$_dir" ] || git -C "$ROOT/repos/$1" worktree remove --force "$_dir" 2>/dev/null || rm -rf "$_dir"
-      git -C "$ROOT/repos/$1" worktree add -q --detach "$_dir" "$_pin" >&2
-      _ex=$(git -C "$_dir" rev-parse --path-format=absolute --git-path info/exclude)
-      mkdir -p "$(dirname "$_ex")"; echo .exported >> "$_ex"; : > "$_dir/.exported"
-    else
-      rm -rf "$_dir"; mkdir -p "$_dir"
-      git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
-    fi
-  fi
-  echo "$_dir"
-}
+# pinned NAME (scripts/lib.sh) exports a part from the commit repos.yaml pins and prints its folder.
 morphogen=$(pinned morphogen)
 graphboard=$(pinned graphboard)
 harness=$(pinned cascode)
@@ -64,13 +40,7 @@ fi
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
 # commit on main, since the judge reads its rules from main and never from a working tree. The operator's held-out answers go in the
 # uncommitted morphogen.local.yaml there (git-ignored). Made once; the agent drafts cells on branches, the operator merges (S-234).
-sk="$root/memory/skills"
-if [ ! -d "$sk/.git" ]; then
-  printf 'morphogen.local.yaml\n' > "$sk/.gitignore"
-  git -C "$sk" init -q -b main
-  git -C "$sk" add .gitignore
-  git -C "$sk" -c user.name=substrate -c user.email=substrate@localhost commit -q -m "The skills folder: Morphogen's project (the judge reads its rules from main)"
-fi
+skills_repo "$root/memory/skills"
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077

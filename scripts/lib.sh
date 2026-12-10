@@ -72,3 +72,51 @@ say() { printf '\n== %s\n' "$*"; }
 # The runtime's verbs: rt_up, rt_down, rt_status, rt_logs SERVICE. compose is the one runtime (S-41);
 # another is a new file in scripts/runtime/.
 . "$ROOT/scripts/runtime/$RUNTIME.sh"
+
+# A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
+# the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
+pinned() {
+  _pin=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{u=$2} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")
+  _url=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{print $2; exit}' "$ROOT/repos.yaml")
+  [ -n "$_pin" ] || { echo "$0: no pin for $1 in repos.yaml" >&2; exit 1; }
+  _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
+  if [ ! -f "$_dir/.exported" ]; then
+    [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$_url" "$ROOT/repos/$1" >&2
+    git -C "$ROOT/repos/$1" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/$1" fetch -q origin >&2
+    if [ "$1" = graphboard ]; then
+      # its agent makes its workspace as a git worktree of the code it runs from (graphboard agent.py), so this one is a
+      # checkout of the pin, not an archive; its own git status must be clean
+      git -C "$ROOT/repos/$1" worktree prune
+      [ ! -d "$_dir" ] || git -C "$ROOT/repos/$1" worktree remove --force "$_dir" 2>/dev/null || rm -rf "$_dir"
+      git -C "$ROOT/repos/$1" worktree add -q --detach "$_dir" "$_pin" >&2
+      _ex=$(git -C "$_dir" rev-parse --path-format=absolute --git-path info/exclude)
+      mkdir -p "$(dirname "$_ex")"; echo .exported >> "$_ex"; : > "$_dir/.exported"
+    else
+      rm -rf "$_dir"; mkdir -p "$_dir"
+      git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
+    fi
+  fi
+  echo "$_dir"
+}
+
+# Morphogen judges what the agent grows, so the skills folder is Morphogen's project: a git repo with a first commit on
+# main, since the judge reads its rules from main and never from a working tree (S-234). Made once. skills_repo DIR
+skills_repo() {
+  mkdir -p "$1"
+  if [ ! -d "$1/.git" ]; then
+    printf 'morphogen.local.yaml\n' > "$1/.gitignore"
+    git -C "$1" init -q -b main
+    git -C "$1" add .gitignore
+    git -C "$1" -c user.name=substrate -c user.email=substrate@localhost commit -q -m "The skills folder: Morphogen's project (the judge reads its rules from main)"
+  fi
+}
+
+# The environment the harness's MCP server gets (the gateway, the decider, System 2), exported; the key is never shown.
+harness_env() {
+  _p=$(env_value GATEWAY_PORT || true); CASCODE_GATEWAY_URL="http://127.0.0.1:${_p:-8090}"
+  CASCODE_GATEWAY_KEY=$(env_value CASCODE_GATEWAY_KEY)
+  CASCODE_DECIDER_MODEL="local/$(env_value DECIDER_MODEL)"
+  _s2=$(env_value SYSTEM2_MODEL || true); [ -n "$_s2" ] || _s2=$(env_value CASCODE_S2_MODEL || true)
+  [ -z "$_s2" ] || export CASCODE_S2_MODEL="$_s2"
+  export CASCODE_GATEWAY_URL CASCODE_GATEWAY_KEY CASCODE_DECIDER_MODEL
+}

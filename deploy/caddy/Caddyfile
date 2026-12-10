@@ -1,0 +1,86 @@
+# The desktop's one origin and its sandbox origin (D4; docs/desktop-plan.md, desktop/README.md). Run by the `desktop`
+# service in deploy/compose.yaml on the host's network, so 127.0.0.1 here is the host: the products' MCP servers
+# (scripts/desktop.sh starts them with --http on loopback ports) are reached at 127.0.0.1:<port>.
+#
+# Two origins, because an MCP Apps web host must run views behind a sandbox proxy on another origin: the desktop on
+# DESKTOP_PORT, the sandbox proxy files on DESKTOP_SANDBOX_PORT. Both bind to loopback only.
+#   /srv/web  desktop/web (read-only)
+#   /srv/gen  .state/desktop: config.json (sandboxOrigin) and servers.json, written by scripts/desktop.sh
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# /mcp/<name>/* -> the product's MCP server at /*  (the SDK's endpoint is /mcp, so /mcp/cascode/mcp -> upstream /mcp).
+#  - header_up Host: the MCP SDK answers 421 to a Host that is not localhost (DNS-rebinding protection), so the
+#    upstream sees its own address, not the browser's.
+#  - flush_interval -1: Server-Sent Events are written through at once.
+(mcp) {
+	handle_path /mcp/{args[0]}/* {
+		reverse_proxy 127.0.0.1:{args[1]} {
+			header_up Host {upstream_hostport}
+			flush_interval -1
+		}
+	}
+}
+
+http://:{$DESKTOP_PORT} {
+	bind 127.0.0.1
+
+	header {
+		# What desktop/web needs and nothing more: no inline script or style, views only in frames from the sandbox origin.
+		# Same as desktop/dev/serve.py's.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:{$DESKTOP_SANDBOX_PORT}; object-src 'none'; base-uri 'none'; form-action 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+		-Server
+	}
+
+	import mcp cascode {$DESKTOP_CASCODE_PORT}
+	import mcp graphboard {$DESKTOP_GRAPHBOARD_PORT}
+	import mcp morphogen {$DESKTOP_MORPHOGEN_PORT}
+	import mcp fixture {$DESKTOP_FIXTURE_PORT}
+
+	handle /config.json {
+		root * /srv/gen
+		file_server
+	}
+	handle /servers.json {
+		root * /srv/gen
+		file_server
+	}
+	handle {
+		root * /srv/web
+		file_server
+	}
+}
+
+# The sandbox proxy origin: only the four files the proxy needs. No Content-Security-Policy header here: the proxy's
+# inner frame inherits a page CSP, which would stop a view's own scripts; each view's CSP is a <meta> the proxy sets
+# from the view's declared _meta.ui.csp.
+http://:{$DESKTOP_SANDBOX_PORT} {
+	bind 127.0.0.1
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+		-Server
+	}
+
+	@proxy path /sandbox.html /sandbox.js /sandbox.css /js/bridge-core.js
+	handle @proxy {
+		root * /srv/web
+		file_server
+	}
+	handle / {
+		rewrite * /sandbox.html
+		root * /srv/web
+		file_server
+	}
+	handle {
+		respond "not found" 404
+	}
+}

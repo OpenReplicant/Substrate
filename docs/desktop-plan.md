@@ -23,13 +23,14 @@ Shape:
 
 ## Desktop
 - [x] D1 Host notes: what an MCP Apps host must implement (from the spec and `mcp.server.apps`) -> `docs/mcp-apps-host-notes.md`
-- [ ] D2 Each product's MCP server can serve Streamable HTTP (`--http PORT`): Cascode, graphboard, Morphogen (a small change in each product, with a test)
+- [x] D2 Each product's MCP server can serve Streamable HTTP (`--http PORT`): Cascode, graphboard, Morphogen (a small change in each product, with a test)
 - [x] D3 `desktop/`: the Kernel shell ported into Substrate, Dockview windows, a launcher of `ui://` views, the host bridge; offline tests
-- [ ] D4 Caddy in compose: one origin, `/mcp/<product>` routes, a sandbox origin for views
-- [ ] D5 First MCP Apps: Cascode's skills and ledger (decisions, call rate); graphboard's board as a second
-- [ ] D6 `scripts/start.sh` (or `scripts/desktop.sh`) brings the desktop up; a Playwright check opens a view and calls a tool through it
-- [ ] D7 Docs: README section; DECISIONS row (the desktop moves here; MCP Apps is the view standard)
+- [x] D4 Caddy in compose: one origin, `/mcp/<product>` routes, a sandbox origin for views
+- [x] D5 First MCP Apps: Cascode's skills and ledger (decisions, call rate); graphboard's board as a second
+- [x] D6 `scripts/start.sh` (or `scripts/desktop.sh`) brings the desktop up; a Playwright check opens a view and calls a tool through it
+- [x] D7 Docs: README section; DECISIONS row (the desktop moves here; MCP Apps is the view standard)
 
 ## Found on the way
-- [ ] F1 Cascode: `new-skill` accepts the reserved action name `escalate` (cascode/core/actions.py:132) and writes the skill; `decide` then fails, and over MCP it shows only "Error executing tool decide" (the cause, ActionSpaceError, goes to stderr from cascode/mcp_server.py:213). Reject reserved names when writing; put the cause in the tool error. (After D2, which edits mcp_server.py.)
+- [x] F1 Cascode: `new-skill` accepts the reserved action name `escalate` (cascode/core/actions.py:132) and writes the skill; `decide` then fails, and over MCP it shows only "Error executing tool decide" (the cause, ActionSpaceError, goes to stderr from cascode/mcp_server.py:213). Reject reserved names when writing; put the cause in the tool error. (After D2, which edits mcp_server.py.)
 - [ ] F2 The decider container had exited 139 (segfault) about 3 hours before the smoke test; it loaded and answered fine on restart. Watch for it in the dogfood.
+- [x] F3 Caddy must set `header_up Host {upstream_hostport}` on /mcp routes: the MCP SDK rejects a non-localhost Host with 421 (DNS-rebinding protection). Sandbox files on a second hostname, no script-restricting CSP header on sandbox.html (D4).
