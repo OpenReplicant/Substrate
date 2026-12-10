@@ -4,6 +4,7 @@
 # (the judge, at the commit repos.yaml pins). The agent decides what to do from what you say: map, grow skills, improve them.
 #
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
+#   SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepare everything, start no container or agent, print what would run
 set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
@@ -42,10 +43,21 @@ harness=$(pinned cascode)
 [ -x "$harness/.venv/bin/cascode" ] || { uv venv -q --python 3.12 "$harness/.venv" &&
   uv pip install -q --python "$harness/.venv/bin/python" "$harness[mcp,claude]"; } >&2
 
+# graphboard's skills the agent gets, as a plugin of skills only: graphboard's own plugin would start its memory server and
+# hooks a second time (graphboard.py agent already runs them as the host). GRAPHBOARD_SKILLS names them (default: concepts).
+gskills="$graphboard.skills"
+rm -rf "$gskills"; mkdir -p "$gskills/.claude-plugin" "$gskills/skills"
+for s in ${GRAPHBOARD_SKILLS:-concepts}; do
+  [ -f "$graphboard/skills/$s/SKILL.md" ] || { echo "start.sh: graphboard at its pin has no skills/$s" >&2; exit 1; }
+  cp -R "$graphboard/skills/$s" "$gskills/skills/$s"
+done
+printf '{"name": "graphboard-skills", "description": "graphboard skills for the dogfood agent (copied from the pinned graphboard by start.sh)", "version": "0.0.0"}\n' \
+  > "$gskills/.claude-plugin/plugin.json"
+
 # the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
 # when they run, so only when one does not answer
-if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
-   ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; then
+if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
+   ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; }; then
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
 fi
 
@@ -63,7 +75,7 @@ fi
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -78,7 +90,7 @@ cfg = {"mcpServers": {"cascode": {
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
-       "plugins": [f"{e['H']}/plugin", e["M"], e["D"]]}
+       "plugins": [f"{e['H']}/plugin", e["M"], e["D"], e["G"]]}
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
@@ -95,7 +107,12 @@ if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)
 fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
+export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH
 echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
 # graphboard imports the pure-Python calibration maths of the pinned harness (cascode.calibration.fit: no other dependency)
 export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
+if [ -n "${SUBSTRATE_DRY:-}" ]; then
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("servers:", *d["mcpServers"]); print("plugins:", *d["plugins"], sep="\n  ")' "$root/agent-servers.json"
+  echo "would run: $graphboard/graphboard.py agent $root $*"; exit 0
+fi
 exec "$graphboard/graphboard.py" agent "$root" "$@"
