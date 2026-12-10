@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 python3 scripts/tests/test_gateway.py
 python3 -c "import json,sys; [json.load(open(f'deploy/dogfood-plugin/{p}')) for p in ('.claude-plugin/plugin.json','hooks/hooks.json')]; assert open('deploy/dogfood-plugin/instructions.md').read().strip()" 
 python3 scripts/tests/test_friction_note.py
+python3 -I scripts/tests/test_manager_trial.py
 sh scripts/tests/check_pins.sh
 sh -n scripts/start.sh scripts/lib.sh scripts/down.sh scripts/logs.sh
 echo "all tests passed"
