@@ -14,9 +14,14 @@ stack gets in the way, so what blocks you matters as much as what you make.
 4. **Skills**: a skill is written once and decided with many times, so a bad one costs every later decision. Write it from the user's
    words and the skill format only (no pasted conversation). Give the options the user named and no others, a clear rule for each,
    and the boundary cases. Show the user what you wrote.
+   **Where the text goes (checked 2026-12-09):** `cascode new_skill` writes the instructions twice in `system1.yaml`. The decider reads only
+   `x-cascode.instructions`; the copy under `observers` never reaches it. Change the first, and look at one real request before you trust a change.
 5. **Decisions**: System 1 (a decision model, never a chat model) decides; System 2 answers when it is unsure. You never act on a decision
    yourself. Record an outcome only when the user confirms it or a real check settles it, never on your own judgment.
-6. **Improvement**: you generate changes; only Morphogen's judge grades them. Never grade your own change, and never merge.
+6. **Improvement**: you generate changes; only Morphogen's judge grades them. Never grade your own change, and never merge. Do not fit a change to the
+   few cases you can see (it passes there and fails on the judge's set, as the first one did): write a rule that explains many cases, keep the edit
+   small, and never name or copy a case. Work on the search split, choose between candidates on the validation split, and leave the final split to
+   the operator (one verdict).
 7. **Models and keys**: the roles are set in the stack's `.env` (the agent, the small model, System 2, the judge's allowlist); do not
    change them. Never read or print `.env`, keys or tokens.
 
