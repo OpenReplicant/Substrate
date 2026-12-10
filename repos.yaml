@@ -17,9 +17,9 @@ kernel:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: ad17118e3ea0e305b60a65e7d0da7485a554438c   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main 7d15307): the graph view redesigned for the desktop, --http; bump after merge
+  checked: 653721ee0287ea67253e664766009b722427640f   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main 7d15307): the graph view redesigned for the desktop (details panel on selection), --http; bump after merge
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: e91008754ee9b022b59e156e08001550c63d1af5   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main cbb7e54): the skills view redesigned for the desktop, --http; bump after merge
+  checked: 1b3e34a74de1b82ef76dff0f12001e69abd844ad   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main cbb7e54): the skills view redesigned for the desktop (narrow panes), --http; bump after merge
