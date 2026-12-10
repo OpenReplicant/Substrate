@@ -17,10 +17,10 @@ kernel:
 # graphboard, the knowledge store and the agent's front (S-224, S-225). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  branch: general-graph-map
-  checked: d7e9b34fdc826451b29a79c02871edff00889910   # 2026-12-09 branch head after #1 (the Cascode rename, merged)
+  branch: main
+  checked: 9307e6d544df972eabe3ce493c60279e18a4f1fb   # 2026-12-10 main (local, not yet pushed): calibration from Cascode, small-model slot, lazy Cascode import, plugin, concepts skill; 117 tests
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: 602589ee066cc8e0751be28e908d32daf1ce4666   # 2026-12-09 main; 388 tests pass
+  checked: 9052a0d5f13d40514929ff21db7590906b95a8aa   # 2026-12-10 main (local, not yet pushed): x-cascode.instructions, portable plugin hook; 401 quick tests
