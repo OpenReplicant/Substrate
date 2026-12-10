@@ -49,6 +49,17 @@ if ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/healt
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
 fi
 
+# Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
+# commit on main, since the judge reads its rules from main and never from a working tree. The operator's held-out answers go in the
+# uncommitted morphogen.local.yaml there (git-ignored). Made once; the agent drafts cells on branches, the operator merges (S-234).
+sk="$root/memory/skills"
+if [ ! -d "$sk/.git" ]; then
+  printf 'morphogen.local.yaml\n' > "$sk/.gitignore"
+  git -C "$sk" init -q -b main
+  git -C "$sk" add .gitignore
+  git -C "$sk" -c user.name=substrate -c user.email=substrate@localhost commit -q -m "The skills folder: Morphogen's project (the judge reads its rules from main)"
+fi
+
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
@@ -62,7 +73,8 @@ cfg = {"mcpServers": {"cascode": {
                   "CASCODE_GATEWAY_KEY": e["KEY"], "CASCODE_DECIDER_MODEL": f"local/{e['MODEL']}",
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
-                      "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"]}},
+                      "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
+                                    "env": {"MORPHOGEN_PROJECT": f"{e['R']}/memory/skills"}}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
