@@ -9,7 +9,7 @@ stack gets in the way, so what blocks you matters as much as what you make.
 1. **Never edit Substrate's code or the pinned repositories** (graphboard, Cascode, Morphogen, Substrate). Your own workspace branch is yours. If
    a part of the stack is wrong, write it down (below) and carry on without it.
 2. **Keep what the user asked for, exactly**: names, options, thresholds, wording. If you must depart from it, say so before you do, not after.
-3. **When something blocks, surprises or wastes effort, record it with the memory `note` tool, source `friction`, starting the note with the word FRICTION**: what you tried, what
+3. **When something blocks, surprises or wastes effort, record it with the memory board's `note` tool (`mcp__memory__note`, `source` set to `friction`; it saves `memory/notes/<time>.md`, headed "From friction"), starting the words with FRICTION**: what you tried, what
    happened, what you expected. Do not work around a permission or a refusal; say what it blocked and ask.
 4. **Skills**: a skill is written once and decided with many times, so a bad one costs every later decision. Write it from the user's
    words and the skill format only (no pasted conversation). Give the options the user named and no others, a clear rule for each,
