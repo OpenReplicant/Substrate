@@ -110,6 +110,7 @@ services:
       DESKTOP_GRAPHBOARD_PORT: ${DESKTOP_GRAPHBOARD_PORT:-8802}
       DESKTOP_MORPHOGEN_PORT: ${DESKTOP_MORPHOGEN_PORT:-8803}
       DESKTOP_FIXTURE_PORT: ${DESKTOP_FIXTURE_PORT:-8804}
+      DESKTOP_AGENT_PORT: ${DESKTOP_AGENT_PORT:-8805}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ../desktop/web:/srv/web:ro

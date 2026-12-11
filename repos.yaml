@@ -1,15 +1,14 @@
-# The projects substrate assembles, cloned into repos/ as full clones you branch, fix and push from (S-11).
-# scripts/bootstrap.sh clones each on its default branch. Any git forge works (S-25): to clone from a Forgejo,
-# Gitea or GitLab mirror or fork instead, put the same keys with your url in repos.local.yaml (gitignored), e.g.
-#   morphogen:
-#     url: https://forge.example.org/me/morphogen
-# `checked` is the commit substrate was last checked against; scripts/check.sh says when a clone has moved past it.
+# The projects substrate assembles, pinned to the commit each part runs from (S-226, S-230). scripts/lib.sh `pinned`
+# exports a part's files at its pin from its clone in repos/ (cloned on first use from `url`; fetched when the pin is
+# not there yet). Any git forge works (S-25): point `url` at a Forgejo, Gitea or GitLab mirror or fork.
+# `checked` is that commit; scripts/tests/check_pins.sh (run by scripts/test.sh, STRICT_PINS=1 to fail on gaps) checks
+# each pin exists and still has what the dogfood instructions rely on.
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: 4c52f6c55494c4eabdd04576d904e06e63e424a4   # 2026-12-08 main after #138: the improve loop (8g), events (8u), the worker; S-226
-# The Knowledge Kernel, Substrate's store (S-153, S-154): its image is built from this clone (scripts/build.sh kernel) and
-# the tests of the store on the kernel run in it; its published image (ghcr.io/openreplicant/kernel:main) is pulled (S-167).
+  checked: ccd4d4b724be313b2ec8b047e047997b3bd4b1d8   # 2026-12-10 main after #139: morphogen-mcp --http (the desktop serves it); S-226
+# The Knowledge Kernel, Substrate's store until S-228 (2026-12-08) removed it; nothing runs it now. The pin records the
+# commit of the kernel-based stack (the tag v0.1.0-preview.1).
 kernel:
   url: https://github.com/OpenReplicant/kernel
   branch: main
@@ -18,9 +17,9 @@ kernel:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: 9307e6d544df972eabe3ce493c60279e18a4f1fb   # 2026-12-10 main (local, not yet pushed): calibration from Cascode, small-model slot, lazy Cascode import, plugin, concepts skill; 117 tests
+  checked: 653721ee0287ea67253e664766009b722427640f   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main 7d15307): the graph view redesigned for the desktop (details panel on selection), --http; bump after merge
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: 9052a0d5f13d40514929ff21db7590906b95a8aa   # 2026-12-10 main (local, not yet pushed): x-cascode.instructions, portable plugin hook; 401 quick tests
+  checked: 1b3e34a74de1b82ef76dff0f12001e69abd844ad   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main cbb7e54): the skills view redesigned for the desktop (narrow panes), --http; bump after merge

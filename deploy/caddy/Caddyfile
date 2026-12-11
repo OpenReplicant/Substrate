@@ -5,7 +5,7 @@
 # Two origins, because an MCP Apps web host must run views behind a sandbox proxy on another origin: the desktop on
 # DESKTOP_PORT, the sandbox proxy files on DESKTOP_SANDBOX_PORT. Both bind to loopback only.
 #   /srv/web  desktop/web (read-only)
-#   /srv/gen  .state/desktop: config.json (sandboxOrigin) and servers.json, written by scripts/desktop.sh
+#   /srv/gen  .state/desktop: config.json (sandboxOrigin, agentRoot) and servers.json, written by scripts/desktop.sh
 {
 	admin off
 	auto_https off
@@ -42,6 +42,7 @@ http://:{$DESKTOP_PORT} {
 	import mcp graphboard {$DESKTOP_GRAPHBOARD_PORT}
 	import mcp morphogen {$DESKTOP_MORPHOGEN_PORT}
 	import mcp fixture {$DESKTOP_FIXTURE_PORT}
+	import mcp agent {$DESKTOP_AGENT_PORT}
 
 	handle /config.json {
 		root * /srv/gen

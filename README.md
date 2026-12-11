@@ -35,16 +35,21 @@ Delete ROOT's `graphboard.yaml` to use your login.
 ## The desktop
 
     scripts/desktop.sh [ROOT]        # the products' MCP servers on loopback, then Caddy; prints http://127.0.0.1:8100/
-    DESKTOP_DEV=1 scripts/desktop.sh # each product from its sibling folder, while the pins predate their `--http` commits
+    DESKTOP_DEV=1 scripts/desktop.sh # each product from its sibling folder instead of the commit repos.yaml pins
 
-A web desktop that hosts every product's views (`desktop/`, `docs/desktop-plan.md`). It is an MCP Apps host: each view is an
-HTML `ui://` resource that a product's own MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view
-standard), so it also works in any other MCP Apps host, and each product stays a standalone product. The launcher lists
-every server's views; one opens in a Dockview window as a sandboxed iframe on a second origin, and a view reaches its server
-only through the host, which relays the call under the same gates as an agent's. Clicking a launcher entry runs the view's
-linked tool only when it is read-only and takes no arguments. One Caddy origin serves the page and proxies `/mcp/<product>/`;
-the window layout is a JSON document. `desktop/README.md` has the details; `scripts/tests/desktop_e2e.sh` is the browser check
-(containers; not part of `test.sh`).
+A web page that shows what the agent has: the skills it has learned to decide (Cascode), what it remembers (graphboard)
+and how changes to it are judged (Morphogen). It opens on a home screen with one card per product, its status and its
+views, and the agent's folder. A view opens docked and fills the page; a second one opens beside it, and further ones
+as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
+JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
+
+It is an MCP Apps host (`desktop/`, `docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
+MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view standard), so it also works in any other MCP
+Apps host, and each product stays a standalone product. A view runs as a sandboxed iframe on a second origin and reaches
+its server only through the host, which relays the call under the same gates as an agent's. Opening a view runs its
+linked tool only when it is read-only and takes no arguments. One Caddy origin serves the page and proxies
+`/mcp/<product>/`. `desktop/README.md` has the details; `scripts/tests/desktop_e2e.sh` is the browser check
+(containers; not part of `test.sh`; `E2E_SHOTS=DIR` also saves screenshots).
 
 ## The rest
 

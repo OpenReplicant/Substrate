@@ -23,7 +23,7 @@ servers = json.loads((web / "servers.json").read_text())
 assert isinstance(servers, list) and servers and all(
     set(s) >= {"name", "url"} and re.fullmatch(r"[a-z0-9-]+", s["name"]) and s["url"].startswith("/mcp/") for s in servers), servers
 assert len({s["name"] for s in servers}) == len(servers)
-assert set(json.loads((web / "config.json").read_text())) == {"sandboxOrigin"}
+assert set(json.loads((web / "config.json").read_text())) <= {"sandboxOrigin", "agentRoot"}
 
 
 class Page(HTMLParser):
@@ -73,4 +73,6 @@ if py is None:
 else:
     r = subprocess.run([py, "-I", str(root / "desktop/dev/check_fixture.py")], capture_output=True, text=True)
     assert r.returncode == 0 and "fixture: ok" in r.stdout, r.stdout + r.stderr
+    r = subprocess.run([py, "-I", str(root / "desktop/dev/check_agent_env.py")], capture_output=True, text=True)
+    assert r.returncode == 0 and "agent env: ok" in r.stdout, r.stdout + r.stderr
 print("test_desktop: ok")
