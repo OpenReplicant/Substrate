@@ -73,4 +73,6 @@ if py is None:
 else:
     r = subprocess.run([py, "-I", str(root / "desktop/dev/check_fixture.py")], capture_output=True, text=True)
     assert r.returncode == 0 and "fixture: ok" in r.stdout, r.stdout + r.stderr
+    r = subprocess.run([py, "-I", str(root / "desktop/dev/check_agent_env.py")], capture_output=True, text=True)
+    assert r.returncode == 0 and "agent env: ok" in r.stdout, r.stdout + r.stderr
 print("test_desktop: ok")

@@ -9,7 +9,9 @@
 #                                      # (work on a product before its pin moves)
 #   DESKTOP_FIXTURE=1 ...              # also desktop/dev/fixture_server.py, a server with one ui:// view
 #   DESKTOP_NO_CADDY=1 ...             # servers only (a test driving them some other way)
-# Ports (.env or the environment): DESKTOP_PORT 8100, DESKTOP_SANDBOX_PORT 8101, DESKTOP_{CASCODE,GRAPHBOARD,MORPHOGEN,FIXTURE}_PORT 8801-8804.
+#   DESKTOP_AGENT=stub ...             # the agent's environments (chat with the main agent, watch its sub-agents) from a labelled
+#                                      # local stub instead of the agent; DESKTOP_AGENT=off leaves them out (docs/environment-views.md)
+# Ports (.env or the environment): DESKTOP_PORT 8100, DESKTOP_SANDBOX_PORT 8101, DESKTOP_{CASCODE,GRAPHBOARD,MORPHOGEN,FIXTURE,AGENT}_PORT 8801-8805.
 # The gateway and the decider are not started here: views that call `decide` need them (scripts/start.sh starts them).
 set -eu
 . "$(dirname "$0")/lib.sh"
@@ -21,6 +23,7 @@ port() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 P_WEB=$(port DESKTOP_PORT 8100);               P_BOX=$(port DESKTOP_SANDBOX_PORT 8101)
 P_CAS=$(port DESKTOP_CASCODE_PORT 8801);       P_GB=$(port DESKTOP_GRAPHBOARD_PORT 8802)
 P_MOR=$(port DESKTOP_MORPHOGEN_PORT 8803);     P_FIX=$(port DESKTOP_FIXTURE_PORT 8804)
+P_AGT=$(port DESKTOP_AGENT_PORT 8805)
 
 if [ -n "${DESKTOP_DEV:-}" ]; then
   _sib=$(dirname "$ROOT")
@@ -62,6 +65,22 @@ gbmem=$(python3 "$graphboard/graphboard.py" memory "$root")
 start graphboard "$P_GB" uv run --quiet --script "$graphboard/mcp_server.py" "$gbmem" --http "127.0.0.1:$P_GB"
 MORPHOGEN_PROJECT="$root/memory/skills" start morphogen "$P_MOR" uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$P_MOR"
 servers="cascode:$P_CAS graphboard:$P_GB morphogen:$P_MOR"
+# The agent's environments: the main agent, as start.sh launches it (graphboard's agent over ROOT, with the root's
+# agent-servers.json and graphboard.yaml that start.sh writes), one headless turn per message from the chat view.
+case "${DESKTOP_AGENT:-agent}" in
+  off) ;;
+  stub) start agent "$P_AGT" "${cascode_bin%/cascode}/python" "$ROOT/desktop/env/agent_server.py" --stub --state "$gen/agent-stub" --port "$P_AGT"
+        servers="agent:$P_AGT $servers" ;;
+  *) export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode" CASCODE_BIN="$cascode_bin"   # as start.sh
+     export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
+     if grep -q 'gateway:' "$root/graphboard.yaml" 2>/dev/null; then   # the agent runs on the gateway's models (S-231): its key
+       GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY ||
+         echo "desktop.sh: no gateway key for the agent; its chat will fail until the gateway runs (scripts/start.sh)" >&2
+     fi
+     start agent "$P_AGT" "${cascode_bin%/cascode}/python" "$ROOT/desktop/env/agent_server.py" --root "$root" --graphboard "$graphboard" \
+       --state "$gen/agent-$(printf %s "$root" | cksum | cut -d' ' -f1)" --port "$P_AGT"
+     servers="agent:$P_AGT $servers" ;;
+esac
 if [ -n "${DESKTOP_FIXTURE:-}" ]; then
   _py="${DESKTOP_PYTHON:-$cascode_bin}"; _py="${_py%/cascode}/python"; [ -x "$_py" ] || _py=python3
   start fixture "$P_FIX" "$_py" "$ROOT/desktop/dev/fixture_server.py" --port "$P_FIX"
@@ -73,7 +92,7 @@ python3 - "$gen" "$P_BOX" "$servers" "$root" <<'PY'
 import json, sys
 gen, box, servers, root = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4]
 json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root}, open(f"{gen}/config.json", "w"))
-titles = {"cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
+titles = {"agent": "Agent", "cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
 json.dump([{"name": n, "title": titles.get(n, n), "url": f"/mcp/{n}/mcp"} for n in (s.split(":")[0] for s in servers)], open(f"{gen}/servers.json", "w"))
 PY
 
@@ -87,7 +106,7 @@ for s in $servers; do
 done
 
 if [ -z "${DESKTOP_NO_CADDY:-}" ]; then
-  export DESKTOP_PORT=$P_WEB DESKTOP_SANDBOX_PORT=$P_BOX DESKTOP_CASCODE_PORT=$P_CAS DESKTOP_GRAPHBOARD_PORT=$P_GB DESKTOP_MORPHOGEN_PORT=$P_MOR DESKTOP_FIXTURE_PORT=$P_FIX
+  export DESKTOP_PORT=$P_WEB DESKTOP_SANDBOX_PORT=$P_BOX DESKTOP_CASCODE_PORT=$P_CAS DESKTOP_GRAPHBOARD_PORT=$P_GB DESKTOP_MORPHOGEN_PORT=$P_MOR DESKTOP_FIXTURE_PORT=$P_FIX DESKTOP_AGENT_PORT=$P_AGT
   compose --profile desktop up -d --force-recreate desktop >&2
 fi
 echo "The desktop: http://127.0.0.1:$P_WEB/   (sandbox origin http://127.0.0.1:$P_BOX/; the agent's folder $root; logs $logs). Ctrl-C stops it."
