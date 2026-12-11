@@ -18,17 +18,19 @@ profile `decider`) and the harness's **decision service** (profile `cascode`, an
 
 Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) with compose; an NVIDIA GPU for the decider.
 
-    cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY (and DECIDER_MODELS_DIR, DECIDER_MODEL for the decider)
+    cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY, DECIDER_MODELS_DIR and DECIDER_MODEL
     scripts/settings.sh                       # generates the missing secrets
-    scripts/start.sh [ROOT]                   # the gateway (and the decider), then graphboard's agent in ROOT (default ~/substrate-agent)
+    scripts/start.sh [ROOT]                   # the gateway (and the decider), then graphboard's agent in ROOT
+
     SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepares everything, starts no container or agent, prints what would run
 
-Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. The skills live in
-`ROOT/memory/skills`, a git repo that is Morphogen's project (S-234); Morphogen's verdict tools stay manual.
+Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
+`~/substrate-agent`; the skills live in `ROOT/memory/skills`, a git repo that is Morphogen's project (S-234), and
+Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
 NIM models (`AGENT_MODEL`, default `nim/z-ai/glm-5.3-flash`, and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
-Delete ROOT's `graphboard.yaml` to use your login. Without a `DECIDER_MODEL` the decider is not started.
+Delete ROOT's `graphboard.yaml` to use your login.
 
 ## The desktop
 
