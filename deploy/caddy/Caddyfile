@@ -42,6 +42,7 @@ http://:{$DESKTOP_PORT} {
 	import mcp graphboard {$DESKTOP_GRAPHBOARD_PORT}
 	import mcp morphogen {$DESKTOP_MORPHOGEN_PORT}
 	import mcp fixture {$DESKTOP_FIXTURE_PORT}
+	import mcp agent {$DESKTOP_AGENT_PORT}
 
 	handle /config.json {
 		root * /srv/gen

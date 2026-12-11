@@ -16,7 +16,7 @@ image=${E2E_IMAGE:-localhost/substrate-trial-browser:1.64.1}
 scratch=${E2E_ROOT:-}   # a scratch folder (default: a new temporary one, removed at the end)
 [ -n "$scratch" ] || { scratch=$(mktemp -d "${TMPDIR:-/tmp}/substrate-desktop-e2e.XXXXXX"); rmscratch=1; }
 out="$scratch/desktop.out"; mkdir -p "$scratch"
-DESKTOP_DEV=${DESKTOP_DEV-1} DESKTOP_FIXTURE=1 sh "$ROOT/scripts/desktop.sh" "$scratch/root" >"$out" 2>&1 &
+DESKTOP_DEV=${DESKTOP_DEV-1} DESKTOP_FIXTURE=1 DESKTOP_AGENT=${DESKTOP_AGENT-stub} sh "$ROOT/scripts/desktop.sh" "$scratch/root" >"$out" 2>&1 &
 pid=$!
 stop() { trap - EXIT INT TERM; kill -TERM "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; [ -z "${rmscratch:-}" ] || rm -rf "$scratch"; }
 trap stop EXIT INT TERM

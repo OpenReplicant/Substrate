@@ -4,6 +4,7 @@ import { classify, viewUri, visibleToApp, cleanCsp, buildCsp, injectCsp, allowAt
          cleanOrigin, cleanSandbox, judgeViewMessage, hostContext, styleVariables, STYLE_VARIABLES } from '../../desktop/web/js/bridge-core.js';
 import { layoutProblems, placeNewView, MIN_SIZE } from '../../desktop/web/js/layout.js';
 import { parseSse, McpClient } from '../../desktop/web/js/mcp-client.js';
+import { offersEnvironments, environmentsFrom, ordered, statusText } from '../../desktop/web/js/environments.js';
 
 // JSON-RPC shape
 assert.equal(classify({ jsonrpc: '2.0', id: 1, method: 'ping' }), 'request');
@@ -138,4 +139,24 @@ assert.equal(placeNewView([], null), undefined);
 assert.deepEqual(placeNewView(['1'], '1'), { referenceGroup: '1', direction: 'right' });
 assert.deepEqual(placeNewView(['1', '2'], '1'), { referenceGroup: '1', direction: 'within' });
 assert.deepEqual(placeNewView(['1', '2'], null), { referenceGroup: '2', direction: 'within' });
+
+// environments: only a read-only `environments` tool makes a server an environment server; its entries are checked
+assert.equal(offersEnvironments([{ name: 'environments', annotations: { readOnlyHint: true } }]), true);
+assert.equal(offersEnvironments([{ name: 'environments' }]), false);
+assert.equal(offersEnvironments([{ name: 'environments', annotations: { readOnlyHint: false } }]), false);
+const envText = obj => ({ content: [{ type: 'text', text: JSON.stringify(obj) }] });
+const got = environmentsFrom(envText({ environments: [
+  { id: 'agent/t1', title: 'Look around', kind: 'subagent', parent: 'agent', status: 'working', view: 'ui://agent/chat.html', can: { message: true } },
+  { id: 'agent', title: 'Main agent', kind: 'agent', status: 'idle', view: 'ui://agent/chat.html', can: { observe: true, message: true, stop: true }, onclick: 'x' },
+  { id: 'evil', title: 'x', kind: 'agent', view: 'https://evil/' },
+  { id: 'odd', title: 'x', kind: 'robot', view: 'ui://a/b.html' },
+  'nope'] }));
+assert.deepEqual(got.map(e => [e.id, e.depth]), [['agent', 0], ['agent/t1', 1]]);
+assert.equal(got[0].onclick, undefined);
+assert.deepEqual(got[0].can, { observe: true, message: true, stop: true });
+assert.equal(got[1].can.message, true);   // passed on as the server says; the server's gate decides
+assert.deepEqual(environmentsFrom({ content: [{ type: 'text', text: 'not json' }] }), []);
+assert.deepEqual(environmentsFrom(null), []);
+assert.deepEqual(ordered([{ id: 'b', parent: 'a' }, { id: 'c', parent: 'gone' }, { id: 'a', parent: null }]).map(e => e.id), ['c', 'a', 'b']);
+assert.equal(statusText({ status: 'working' }), 'Working');
 console.log('desktop_bridge.test: ok');
