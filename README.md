@@ -25,7 +25,7 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
     SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepares everything, starts no container or agent, prints what would run
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
-`~/substrate-agent`; the skills live in `ROOT/memory/skills`, a git repo that is Morphogen's project (S-234), and
+`~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
 Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
 
 The agent `start.sh` launches today is graphboard's (Claude Code with its boards and the parts' MCP servers). The plan
