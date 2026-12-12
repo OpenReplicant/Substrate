@@ -6,6 +6,9 @@ Substrate composes three projects into one agent stack that starts blank from a 
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed.
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin and MCP server).
 
+**How they fit, in plain language:** [`docs/composition.md`](docs/composition.md): who proposes a change, who judges it,
+what is yours to decide, and how the judge and the benchmarks get better.
+
 Each runs from the commit `repos.yaml` pins, never from a sibling folder (S-230): it is cloned into `repos/NAME` when
 missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets its own Python 3.12 `.venv` there).
 
