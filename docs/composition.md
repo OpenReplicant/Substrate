@@ -59,7 +59,10 @@ and **the person**. Everything else is a candidate.
 
 ## For the owner to decide
 
-- Whether this replaces S-220 (a)'s "Morphogen as the judge" with "Morphogen as MAPE-K with a segregated judge".
-- Whether `event.v1` belongs in Morphogen's contract (pending as branch `live-events`, not pushed) or in a
-  shared place all three read.
+- ~~Whether this replaces S-220 (a)'s "Morphogen as the judge" with "Morphogen as MAPE-K with a segregated judge".~~
+  Settled by S-242 (2026-12-12): every agent runs the same loop at every level, and Morphogen is the judge plus
+  practice scoring, not a planner. Proposers (the person, an agent, a specialist, an optimizer) make candidates; only
+  the judge's verdict lets one in.
+- Where `event.v1`'s schema lives: S-242 makes it one format every level writes and reads, not Morphogen's alone.
+- The form optimizers ship in: a library behind a command contract, or an agent wrapping one (S-242 (e)).
 - Where design-time blueprints live: in graphboard's maps as entities with their own lifecycle value (Backstage's are free-form; Morphogen already gives `candidate` a meaning), or in their own files.
