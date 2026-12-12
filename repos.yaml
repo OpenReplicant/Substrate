@@ -6,7 +6,7 @@
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: ccd4d4b724be313b2ec8b047e047997b3bd4b1d8   # 2026-12-10 main after #139: morphogen-mcp --http (the desktop serves it); S-226
+  checked: fd3b3510c88744a87e21c6d0b65ef4171e2a4b6a   # 2026-12-11 main after #140 (README only since #139: morphogen-mcp --http, the desktop serves it); S-226
 # The Knowledge Kernel, Substrate's store until S-228 (2026-12-08) removed it; nothing runs it now. The pin records the
 # commit of the kernel-based stack (the tag v0.1.0-preview.1).
 kernel:
@@ -17,9 +17,9 @@ kernel:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: 653721ee0287ea67253e664766009b722427640f   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main 7d15307): the graph view redesigned for the desktop (details panel on selection), --http; bump after merge
+  checked: 067fe0253b131202b6883554ae0e69aad4ddbab4   # 2026-12-11 main after #3 (#2 merged the desktop redesign: the graph view with a details panel on selection, --http; #3 the README)
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: 1b3e34a74de1b82ef76dff0f12001e69abd844ad   # 2026-12-10 branch claude/desktop-redesign-oynwiv (its pull request, on main cbb7e54): the skills view redesigned for the desktop (narrow panes), --http; bump after merge
+  checked: a248cba282f3c6e7360cb174de66c9a3db3bbedf   # 2026-12-11 main after #1 (the desktop redesign: the skills view for narrow panes, --http; 4b32d8a the view tells the host its height again)

@@ -1,6 +1,6 @@
 # Environment views in the desktop (proposal (d), first cut)
 
-Status: **proposal**, with a first working version on branch `claude/environment-views`. Source: Cascode's
+Status: **proposal**, with a first working version on main (merged in #38, 2026-12-11). Source: Cascode's
 `s1-specs/plan.md`, "Proposals 2026-12-10" (d) "Environment views"; the contract itself is in Cascode's
 `s1-specs/environment-views.md`, where the plan says it belongs. Nothing here changes a recorded decision: views stay
 MCP Apps `ui://` resources (S-236), named by what they show with the product as a badge (S-237), and opening a view runs
