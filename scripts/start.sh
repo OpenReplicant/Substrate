@@ -66,7 +66,8 @@ cfg = {"mcpServers": {"cascode": {
        "dirs": [e["SK"]],
        "tools": [f"Read(/{e['SK']}/**)", f"Edit(/{e['SK']}/**)", f"Write(/{e['SK']}/**)",
                  f"Bash(git -C {e['SK']} status*)", f"Bash(git -C {e['SK']} log*)", f"Bash(git -C {e['SK']} diff*)",
-                 f"Bash(git -C {e['SK']} switch*)", f"Bash(git -C {e['SK']} add*)", f"Bash(git -C {e['SK']} commit*)",
+                 f"Bash(git -C {e['SK']} switch*)", f"Bash(git -C {e['SK']} checkout*)", f"Bash(git -C {e['SK']} branch*)",
+                 f"Bash(git -C {e['SK']} show*)", f"Bash(git -C {e['SK']} add*)", f"Bash(git -C {e['SK']} commit*)",
                  f"Bash(ls {e['SK']}*)"]}
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
