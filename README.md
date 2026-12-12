@@ -60,7 +60,7 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
 - `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, cascode).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin. Its `kernel` pin is history: nothing runs it.
-- `catalog/`: Substrate's parts as Backstage entities. `scripts/trials/manager/`: a labelled routing-decision trial.
+- `scripts/trials/manager/`: a labelled routing-decision trial.
 - `DECISIONS.md`: every default and why (append-only). The kernel-based stack is in git history and the tag
   `v0.1.0-preview.1`.
 

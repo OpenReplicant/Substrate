@@ -1,4 +1,4 @@
-"""The manager-prompt cell's workload and scorer for Morphogen's judge (S-224; catalog/component-manager-prompt.yaml).
+"""The manager-prompt cell's workload and scorer for Morphogen's judge (S-224).
 
     python3 -I scripts/trials/manager/cell.py run     # `run`: every held-out scenario once, in a fresh Haiku session each;
                                                       # reads $MORPHOGEN_INPUTS/cases.json (no labels); one JSON line per scenario
