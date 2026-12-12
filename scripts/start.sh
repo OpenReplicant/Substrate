@@ -45,7 +45,7 @@ skills_repo "$skills"
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" SK="$skills" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -56,7 +56,10 @@ cfg = {"mcpServers": {"cascode": {
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
-                                    "env": {"MORPHOGEN_PROJECT": e["SK"]}}},
+                                    "env": {"MORPHOGEN_PROJECT": e["SK"],
+                                            # the operator's file outside the agent's folders (S-243): a forged one in the
+                                            # skills folder is never read (Morphogen #142); the scorer finds the harness
+                                            "MORPHOGEN_LOCAL": f"{e['OP']}/morphogen.local.yaml", "CASCODE_HOME": e["H"]}}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},

@@ -63,7 +63,7 @@ start cascode "$P_CAS" "$cascode_bin" mcp --skills "$skills" --state "$root/memo
 # graphboard's memory board is the agent's (graphboard.py memory ROOT makes it if need be)
 gbmem=$(python3 "$graphboard/graphboard.py" memory "$root")
 start graphboard "$P_GB" uv run --quiet --script "$graphboard/mcp_server.py" "$gbmem" --http "127.0.0.1:$P_GB"
-MORPHOGEN_PROJECT="$skills" start morphogen "$P_MOR" uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$P_MOR"
+MORPHOGEN_PROJECT="$skills" MORPHOGEN_LOCAL="$(operator_dir "$root")/morphogen.local.yaml" CASCODE_HOME="$harness" start morphogen "$P_MOR" uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$P_MOR"
 servers="cascode:$P_CAS graphboard:$P_GB morphogen:$P_MOR"
 # The agent's environments: the main agent, as start.sh launches it (graphboard's agent over ROOT, with the root's
 # agent-servers.json and graphboard.yaml that start.sh writes), one headless turn per message from the chat view.

@@ -110,6 +110,12 @@ skills_dir() {
   fi
   echo "$1/skills"
 }
+# The operator's folder for an agent root: ROOT.operator, beside the root and outside every folder the agent may read or
+# write. It holds morphogen.local.yaml (MORPHOGEN_LOCAL) and the held-out answers it names (S-243). operator_dir ROOT
+operator_dir() {
+  mkdir -p "$1.operator" && chmod 700 "$1.operator"
+  echo "$1.operator"
+}
 skills_repo() {
   mkdir -p "$1"
   if [ ! -d "$1/.git" ]; then
