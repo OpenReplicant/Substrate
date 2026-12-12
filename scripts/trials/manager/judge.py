@@ -1,7 +1,7 @@
 """The verdict on the held-out scenarios: the baseline prompt and a candidate, paired by scenario, `--rounds` runs each
 (S-224). It is the cell's `run` and `score` (cell.py) with the same frozen scorer, run for both prompts in alternating
 order, and a paired bootstrap over scenarios; it does not replace Morphogen's judge (README, "The judge"), whose sign test
-needs more rounds than this budget buys, but applies the cell's rules (catalog/component-manager-prompt.yaml).
+needs more rounds than this budget buys, but applies the cell's rules, stated below.
 
 Rule, fixed before any held-out run: KEEP the candidate only if
   (a) mean routing accuracy gain >= 5 points and the paired 95% interval over scenarios lies wholly above 0,
