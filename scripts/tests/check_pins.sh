@@ -18,7 +18,7 @@ clone() {
 pin() { awk -v n="$1:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml"; }
 
 # 1. every pin resolves
-for name in morphogen kernel graphboard cascode; do
+for name in morphogen graphboard cascode; do
   case $name in cascode) sib="Dual-Process Harness";; morphogen) sib=Morphogen;; *) sib=$name;; esac
   sha=$(pin $name)
   [ -n "$sha" ] || { warn "$name: no pin in repos.yaml"; continue; }

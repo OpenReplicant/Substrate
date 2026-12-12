@@ -1,11 +1,13 @@
 # Substrate
 
-The composition of graphboard (the front), Cascode (the dual-process harness, still `cascode` in code) and Morphogen
-(the judge), with a model gateway, a decision model and the harness's service (S-224, S-228). Read `README.md`, then
+The composition of graphboard (the map and memory), Cascode (the dual-process harness, `cascode` in code) and Morphogen
+(the judge), with a model gateway, a decision model, the harness's service and a desktop of the products' views (S-224,
+S-228, S-236). The agent you talk to is to be a manager in Substrate that loads graphboard's skills and tools (S-239);
+until it exists, `start.sh` launches graphboard's agent. Read `README.md`, then
 the last rows of `DECISIONS.md` (append-only; add a row for every default you set, with the owner's words).
 
-The Knowledge Kernel, the desktop, the MCP router, the environment, the UI, Postgres and the local chat models were
-removed on 2026-12-08 (S-228); they are in git history and the tag `v0.1.0-preview.1`. Do not bring them back.
+Roll forward: git history and `DECISIONS.md` say how we got here, but they are not a reason to keep or restore an
+old part. Postgres (graphboard's store, S-231) and the desktop (an MCP Apps host, S-236) are current.
 
 ## Rules
 

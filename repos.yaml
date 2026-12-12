@@ -7,13 +7,7 @@ morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
   checked: fd3b3510c88744a87e21c6d0b65ef4171e2a4b6a   # 2026-12-11 main after #140 (README only since #139: morphogen-mcp --http, the desktop serves it); S-226
-# The Knowledge Kernel, Substrate's store until S-228 (2026-12-08) removed it; nothing runs it now. The pin records the
-# commit of the kernel-based stack (the tag v0.1.0-preview.1).
-kernel:
-  url: https://github.com/OpenReplicant/kernel
-  branch: main
-  checked: e4ed8e28356a9cc8e5a2a268a637ecd0ade76251   # 2026-11-24 main after #140 (#138, D-128: every MCP tool says whether it writes); the image's revision; all suites pass, its 14 read-only tools free in the router (S-218)
-# graphboard, the knowledge store and the agent's front (S-224, S-225). scripts/start.sh runs this commit (S-230).
+# graphboard, the map and memory (S-224, S-225, S-239). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
