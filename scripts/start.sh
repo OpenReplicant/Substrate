@@ -83,7 +83,7 @@ PY
 if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
   _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL); _small=$(env_value AGENT_SMALL_MODEL)
   printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n%s  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
-    "${_port:-8090}" "${_model:-nim/z-ai/glm-5.3-flash}" "${_small:+  small: $_small
+    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}" "${_small:+  small: $_small
 }" > "$root/graphboard.yaml"
 fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
