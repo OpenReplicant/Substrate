@@ -4,6 +4,10 @@ A proposal to correct, not a decision: nothing here is in DECISIONS.md. It refin
 "the judge": the owner said on 2026-12-08 that Morphogen was planned as a full MAPE-K system with a segregated
 judge, and that Substrate is the package showing how to wire everything as one stack, managing several agents.
 
+Later, and where it differs it wins: the manager is the front door, in Substrate, with graphboard as skills and tools it
+loads (S-239); Substrate's Backstage catalog is retired, and Backstage stays a vocabulary and export in graphboard and the
+format Morphogen reads for now (S-238).
+
 ## The idea
 
 Any worker needs a map or a blueprint, or it works in the dark and wastes effort. In MAPE-K (Monitor, Analyse,
@@ -21,7 +25,7 @@ checks "intended against observed" (its `structure.py`).
 
 | MAPE-K | Part | Owns | Reads | Writes |
 |---|---|---|---|---|
-| **K: map and blueprint** | graphboard (formerly mapkit) | domain ontologies, scans, ingestion, live interaction; the generic world model | evidence, events, anything it ingests | Backstage entity files (systems, components, APIs; cells drafted for a person to mark) |
+| **K: map and blueprint** | graphboard | domain ontologies, scans, ingestion, live interaction; the generic world model | evidence, events, anything it ingests | Backstage entity files (systems, components, APIs; cells drafted for a person to mark) |
 | **M, A, P, E around a cell, plus the Judge** | Morphogen | the Improver (optimizers, workers; live events proposed, its PLAN 8u), the Adversary (planned), a deterministic Judge as its own user | the catalog, events | evidence records |
 | **Fast decisions inside an agent** | the Dual-Process Harness with the System 1 skills standard | skills that compile themselves behind the Judge; a candidate to fill slots such as the event router | its skills, its environment | events (`event.v1`, proposed); skills in the standard's layout |
 | **The wiring** | Substrate | pins (`repos.yaml`), compose, the gateway, local models, start scripts | the parts' pins | nothing of its own logic |

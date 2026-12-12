@@ -2,7 +2,7 @@
 
 Substrate composes three projects into one agent stack that starts blank from a conversation (S-224, S-228):
 
-- **graphboard**: the agent's front, Claude Code over a map, with memory.
+- **graphboard**: the map and memory: typed graphs whose items cite their sources, with the skills and tools to work them.
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed.
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin and MCP server).
 
@@ -27,6 +27,10 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/memory/skills`, a git repo that is Morphogen's project (S-234), and
 Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
+
+The agent `start.sh` launches today is graphboard's (Claude Code with its boards and the parts' MCP servers). The plan
+is a manager in Substrate as the one you talk to, loading graphboard's skills and tools, with no separate graphboard
+agent (S-239; `docs/research/manager-agent-prior-art.md`). It is not built yet.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
 NIM models (`AGENT_MODEL`, default `nim/z-ai/glm-5.3-flash`, and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
@@ -59,9 +63,8 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   warning there; `STRICT_PINS=1` makes it a failure.
 - `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, cascode).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
-- `repos.yaml`: every part pinned to a commit; a swap is one pin. Its `kernel` pin is history: nothing runs it.
+- `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.
-- `DECISIONS.md`: every default and why (append-only). The kernel-based stack is in git history and the tag
-  `v0.1.0-preview.1`.
+- `DECISIONS.md`: every default and why (append-only).
 
 Apache-2.0 licensed (`LICENSE`).
