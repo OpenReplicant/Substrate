@@ -1,6 +1,6 @@
 #!/bin/sh
 # The desktop (D4/D6; desktop/README.md): the three products' MCP servers over Streamable HTTP on loopback ports, started the way
-# start.sh configures them for the agent (the same ROOT's memory/skills, memory/.cascode, MORPHOGEN_PROJECT), then Caddy
+# start.sh configures them for the agent (the same ROOT's skills, memory/.cascode, MORPHOGEN_PROJECT), then Caddy
 # (deploy/caddy/Caddyfile) serving desktop/web on one origin with /mcp/<product>/ proxied to them, and the sandbox origin.
 # Ctrl-C stops the servers and Caddy.
 #
@@ -17,7 +17,7 @@ set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
 mkdir -p "$root/memory"
-skills_repo "$root/memory/skills"
+skills=$(skills_dir "$root"); skills_repo "$skills"
 
 port() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 P_WEB=$(port DESKTOP_PORT 8100);               P_BOX=$(port DESKTOP_SANDBOX_PORT 8101)
@@ -59,11 +59,11 @@ start() {   # start NAME PORT COMMAND... : in the background, its output in .sta
 harness_env
 cascode_bin="$harness/.venv/bin/cascode"
 [ -x "$cascode_bin" ] || { echo "desktop.sh: $cascode_bin is missing (the harness's environment: uv pip install -e '.[mcp,claude]' there)" >&2; exit 1; }
-start cascode "$P_CAS" "$cascode_bin" mcp --skills "$root/memory/skills" --state "$root/memory/.cascode" --http "127.0.0.1:$P_CAS"
+start cascode "$P_CAS" "$cascode_bin" mcp --skills "$skills" --state "$root/memory/.cascode" --http "127.0.0.1:$P_CAS"
 # graphboard's memory board is the agent's (graphboard.py memory ROOT makes it if need be)
 gbmem=$(python3 "$graphboard/graphboard.py" memory "$root")
 start graphboard "$P_GB" uv run --quiet --script "$graphboard/mcp_server.py" "$gbmem" --http "127.0.0.1:$P_GB"
-MORPHOGEN_PROJECT="$root/memory/skills" start morphogen "$P_MOR" uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$P_MOR"
+MORPHOGEN_PROJECT="$skills" start morphogen "$P_MOR" uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$P_MOR"
 servers="cascode:$P_CAS graphboard:$P_GB morphogen:$P_MOR"
 # The agent's environments: the main agent, as start.sh launches it (graphboard's agent over ROOT, with the root's
 # agent-servers.json and graphboard.yaml that start.sh writes), one headless turn per message from the chat view.
@@ -71,7 +71,7 @@ case "${DESKTOP_AGENT:-agent}" in
   off) ;;
   stub) start agent "$P_AGT" "${cascode_bin%/cascode}/python" "$ROOT/desktop/env/agent_server.py" --stub --state "$gen/agent-stub" --port "$P_AGT"
         servers="agent:$P_AGT $servers" ;;
-  *) export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode" CASCODE_BIN="$cascode_bin"   # as start.sh
+  *) export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode" CASCODE_BIN="$cascode_bin"   # as start.sh
      export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
      if grep -q 'gateway:' "$root/graphboard.yaml" 2>/dev/null; then   # the agent runs on the gateway's models (S-231): its key
        GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY ||

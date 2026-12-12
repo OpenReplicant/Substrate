@@ -46,8 +46,10 @@ def caller_key(secret: str, caller: str) -> str:
 # Every caller, and the only providers each may use. After S-228 the stack is the gateway, the decider and the
 # harness: the harness (cascode:decide) reaches its decider (`openai`, see render) and NVIDIA NIM for System 2 (the
 # owner, 2026-12-06: NIM's free models for test runs); Morphogen's judged runs (S-193) the same, counted by its meter.
-# the agent you talk to (graphboard's Claude Code session, S-231) is a caller too: NIM only, never the Claude login
-CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim"), "dogfood:claude-code": ("nim",)}
+# the agent you talk to (graphboard's Claude Code session, S-231) is a caller too: NIM only, never the Claude login;
+# graphboard's benchmarks (LongMemEval, S-241) answer and judge on NIM's free models, counted apart from the agent
+CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim"), "dogfood:claude-code": ("nim",),
+           "graphboard:bench": ("nim",)}
 LOCAL = ("openai",)
 FIXED_KEYS = {"cascode:decide": "CASCODE_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
 

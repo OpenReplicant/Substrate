@@ -101,6 +101,15 @@ pinned() {
 
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project: a git repo with a first commit on
 # main, since the judge reads its rules from main and never from a working tree (S-234). Made once. skills_repo DIR
+# The skills folder of an agent root: ROOT/skills, beside the memory board and not inside it, since the board's folder is
+# write-protected (it changes only through its server) and the agent must branch and commit there (S-241). A root made
+# before keeps its skills: memory/skills is moved once. skills_dir ROOT
+skills_dir() {
+  if [ -d "$1/memory/skills" ] && [ ! -e "$1/skills" ]; then
+    mv "$1/memory/skills" "$1/skills" && echo "skills: moved $1/memory/skills to $1/skills (S-241)" >&2
+  fi
+  echo "$1/skills"
+}
 skills_repo() {
   mkdir -p "$1"
   if [ ! -d "$1/.git" ]; then

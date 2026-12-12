@@ -9,7 +9,7 @@ set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
 [ $# -gt 0 ] && shift
-mkdir -p "$root/memory/skills"
+skills=$(skills_dir "$root"); mkdir -p "$skills"
 
 # pinned NAME (scripts/lib.sh) exports a part from the commit repos.yaml pins and prints its folder.
 morphogen=$(pinned morphogen)
@@ -40,27 +40,34 @@ fi
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
 # commit on main, since the judge reads its rules from main and never from a working tree. The operator's held-out answers go in the
 # uncommitted morphogen.local.yaml there (git-ignored). Made once; the agent drafts cells on branches, the operator merges (S-234).
-skills_repo "$root/memory/skills"
+skills_repo "$skills"
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" SK="$skills" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
           "command": f"{e['H']}/.venv/bin/cascode",
-          "args": ["mcp", "--skills", f"{e['R']}/memory/skills", "--state", f"{e['R']}/memory/.cascode"],
+          "args": ["mcp", "--skills", e["SK"], "--state", f"{e['R']}/memory/.cascode"],
           "env": {"CASCODE_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",
                   "CASCODE_GATEWAY_KEY": e["KEY"], "CASCODE_DECIDER_MODEL": f"local/{e['MODEL']}",
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
-                                    "env": {"MORPHOGEN_PROJECT": f"{e['R']}/memory/skills"}}},
+                                    "env": {"MORPHOGEN_PROJECT": e["SK"]}}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
                  # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
-       "plugins": [f"{e['H']}/plugin", e["M"], e["D"], e["G"]]}
+       "plugins": [f"{e['H']}/plugin", e["M"], e["D"], e["G"]],
+       # the skills folder is the agent's to change: it drafts a candidate on a branch and commits it for the judge (S-241);
+       # merging to main stays the operator's. Read by graphboard's agent.py (dirs, tools) from its commit 2026-12-12 on.
+       "dirs": [e["SK"]],
+       "tools": [f"Read(/{e['SK']}/**)", f"Edit(/{e['SK']}/**)", f"Write(/{e['SK']}/**)",
+                 f"Bash(git -C {e['SK']} status*)", f"Bash(git -C {e['SK']} log*)", f"Bash(git -C {e['SK']} diff*)",
+                 f"Bash(git -C {e['SK']} switch*)", f"Bash(git -C {e['SK']} add*)", f"Bash(git -C {e['SK']} commit*)",
+                 f"Bash(ls {e['SK']}*)"]}
 with open(sys.argv[1], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
@@ -76,9 +83,9 @@ if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)
 }" > "$root/graphboard.yaml"
 fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
-export CASCODE_SKILLS="$root/memory/skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
+export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH
-echo "Starting the agent in $root (skills in memory/skills). Say what you want; it starts blank."
+echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
 # graphboard imports the pure-Python calibration maths of the pinned harness (cascode.calibration.fit: no other dependency)
 export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
