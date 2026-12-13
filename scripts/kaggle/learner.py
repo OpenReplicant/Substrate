@@ -5,7 +5,8 @@
 Measures the learner's two skills at a graphboard commit (default: repos.yaml's pin) on WORDS, a words file for
 graphboard's bench/terms.py. The notebook (`run.py`, with JOB filled in) runs as a private notebook
 KAGGLE_USERNAME/substrate-learner-bench; it gets the words, never ANSWERS, which are scored here with that commit's
-bench/terms_score.py. Prints one JSON line: term, match, decided, cases, and System 1's share of each skill's steps.
+bench/terms_score.py. Prints one JSON line: term, match, decided and cases on the practice set (the packs' own words) and on the
+held-out words, and System 1's share of each skill's steps.
 Output in LEARNER_HOME/../bench/NAME (default ~/.local/share/substrate/bench/NAME), not in this repository.
 
 Needs on Kaggle, private to the account: the dataset KAGGLE_USERNAME/substrate-keys (nvidia_api_key, System 2's key),
@@ -101,14 +102,19 @@ def main():
     out = os.path.join(dest, "out")
     if not os.path.exists(os.path.join(out, "picks.out")):
         raise SystemExit(f"no picks: see the logs in {dest}")
-    with tempfile.TemporaryDirectory() as d:   # that commit's scorer
-        subprocess.run(["git", "clone", "-q", "https://github.com/OpenReplicant/Graphboard", d], check=True)
-        git("checkout", "-q", graphboard, cwd=d)
+    def scored(scorer, answers):
         with open(os.path.join(out, "picks.out")) as f:
-            scored = json.loads(subprocess.run([sys.executable, "-I", f"{d}/bench/terms_score.py", "--answers",
-                                                a.answers], stdin=f, capture_output=True, text=True,
-                                               check=True).stdout)
-    summary = {k: v for k, v in scored.items() if k != "per_case"}
+            got = json.loads(subprocess.run(["uv", "run", "--quiet", "--script", scorer, "--answers", answers],
+                                            stdin=f, capture_output=True, text=True, check=True).stdout)
+        return {k: v for k, v in got.items() if k != "per_case"}
+
+    with tempfile.TemporaryDirectory() as d:   # that commit's scorer; the packs' own words are the practice set
+        subprocess.run(["git", "clone", "-q", "https://github.com/OpenReplicant/Graphboard", f"{d}/g"], check=True)
+        git("checkout", "-q", graphboard, cwd=f"{d}/g")
+        scorer = f"{d}/g/bench/terms_score.py"
+        subprocess.run(["uv", "run", "--quiet", "--script", scorer, "--export-packs", f"{d}/practice"], check=True,
+                       capture_output=True)
+        summary = {"practice": scored(scorer, f"{d}/practice/answers.yaml"), "heldout": scored(scorer, a.answers)}
     print(json.dumps({"name": a.name, "graphboard": graphboard, **summary, "s1_share": share(out), "output": dest}))
 
 
