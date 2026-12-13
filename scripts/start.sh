@@ -91,6 +91,8 @@ _cognee=$(env_value COGNEE_URL || true)
 if [ -n "$_cognee" ] && [ -f "$root/graphboard.yaml" ] && ! grep -q '^recall:' "$root/graphboard.yaml"; then
   printf 'recall:\n  cognee: %s\n' "$_cognee" >> "$root/graphboard.yaml"
 fi
+# Cognee's access control is on (S-250): graphboard's recall sends COGNEE_API_KEY (memory.sh makes it on its first start)
+if [ -n "$_cognee" ]; then COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); export COGNEE_API_KEY; fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH

@@ -2,7 +2,9 @@
 # Cognee, the memory engine (S-246, S-247), at the commit repos.yaml pins, with graphboard's plugins (graphboard_cognee:
 # the NuExtract extractor under the quote rule, POST /graphboard/v1/index). Cognee's own stores (SQLite, LanceDB,
 # Ladybug) under COGNEE_HOME; no Postgres. Its two models run in containers on the GPU (deploy/compose.yaml, profile
-# memory: extractor and embedder); Cognee makes no other model call, so it needs no gateway key.
+# memory: extractor and embedder); Cognee makes no other model call, so it needs no gateway key. Access control is on
+# (S-250): each dataset (each board) has its own graph and vector store, and every call carries COGNEE_API_KEY
+# (X-Api-Key), which this script makes on the first start, logged in as Cognee's default user with COGNEE_PASSWORD.
 #
 #   scripts/memory.sh                # start the models, then Cognee on 127.0.0.1:COGNEE_PORT (8096), in the foreground
 #   scripts/memory.sh --no-models    # Cognee only (the models already run elsewhere, as in a trial)
@@ -42,8 +44,10 @@ if [ ! -f "$venv/.installed" ]; then
   : > "$venv/.installed"
 fi
 
-# Cognee's settings, rewritten each start. No secret is in them (the two models are local and take no key; the key
-# fields only have to be set), but the file stays private like every .env.
+# Cognee's settings, rewritten each start. The one secret is the default user's password (COGNEE_PASSWORD); the two
+# models are local and take no key (the key fields only have to be set). Keys are kept hashed (HASH_API_KEY).
+password=$(env_value COGNEE_PASSWORD || true)
+[ -n "$password" ] || { echo "$0: COGNEE_PASSWORD is empty; run scripts/settings.sh" >&2; exit 1; }
 umask 077
 # The server holds 16384 (compose embedder): Cognee counts with TikToken when it cannot load Qwen's tokenizer, and a
 # chunk it counts as 8192 came to 8303 on the server (trial, 2026-12-12)
@@ -54,7 +58,9 @@ HF_HUB_DISABLE_IMPLICIT_TOKEN=1
 SYSTEM_ROOT_DIRECTORY=$home/system
 DATA_ROOT_DIRECTORY=$home/data
 COGNEE_LOGS_DIR=$home/logs
-ENABLE_BACKEND_ACCESS_CONTROL=false
+ENABLE_BACKEND_ACCESS_CONTROL=true
+DEFAULT_USER_PASSWORD=$password
+HASH_API_KEY=true
 CACHING=false
 GRAPH_DATABASE_PROVIDER=ladybug
 # Graph extraction is graphboard_cognee's NuExtract task; Cognee's LLM settings point at the same server for its
@@ -86,6 +92,23 @@ if [ "$models" = 1 ]; then
       sleep 2
     done
   done
+fi
+# The API key, once: after the server answers, log in and make one, kept in the secrets slot as COGNEE_API_KEY. In the
+# background, because the server runs in the foreground below.
+if [ -z "$(env_value COGNEE_API_KEY || true)" ]; then
+  (
+    url=http://127.0.0.1:$port; i=0
+    until curl -sf -o /dev/null "$url/health"; do i=$((i + 1)); [ "$i" -lt 300 ] || exit 1; sleep 2; done
+    printf '%s' "$password" | python3 -c '
+import json, sys, urllib.parse, urllib.request
+url, password = sys.argv[1], sys.stdin.read()
+form = urllib.parse.urlencode({"username": "default_user@example.com", "password": password}).encode()
+token = json.load(urllib.request.urlopen(url + "/api/v1/auth/login", form))["access_token"]
+made = urllib.request.Request(url + "/api/v1/auth/api-keys", json.dumps({"name": "substrate"}).encode(),
+                              {"Authorization": "Bearer " + token, "content-type": "application/json"})
+sys.stdout.write(json.load(urllib.request.urlopen(made))["key"])' "$url" | sec_put COGNEE_API_KEY &&
+      echo "$0: made COGNEE_API_KEY (Cognee's key for this stack)" >&2
+  ) &
 fi
 cd "$home"
 PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 \

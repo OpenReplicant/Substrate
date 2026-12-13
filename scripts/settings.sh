@@ -28,7 +28,7 @@ sec_start
 made=""
 while read -r name kind _; do
   case "$name" in ''|'#'*) continue ;; esac
-  [ "$kind" = provided ] && continue
+  case "$kind" in provided|made) continue ;; esac
   [ -n "$(env_value "$name")" ] && continue
   python3 -c "
 import secrets, sys
