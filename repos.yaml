@@ -11,7 +11,7 @@ morphogen:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: ccbd8c15de2cfc99e884f81502591daf6f24d1e7   # 2026-12-12 main after #11 (graphboard_cognee: boards in Cognee; catalogs of ontologies; skills/learner, S-253..S-258)
+  checked: 0d11234d20f31f81fd2c832ec190c4e5e7b539b9   # 2026-12-13 main after #12 (the learner's s2_audit outcomes; held-out words bench, S-259)
 # Cognee, the memory engine (S-246, S-247), run with graphboard's plugins by scripts/memory.sh; its venv comes from its
 # own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
 cognee:
