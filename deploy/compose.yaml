@@ -76,7 +76,7 @@ services:
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EXTRACTOR_MODEL\" --host 0.0.0.0 --port 8080 $$EXTRACTOR_ARGS"]
     environment:
       EXTRACTOR_MODEL: ${EXTRACTOR_MODEL:-nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf}
-      EXTRACTOR_ARGS: ${EXTRACTOR_ARGS:--ngl 99 -c 16384 --parallel 2 --temp 0}
+      EXTRACTOR_ARGS: ${EXTRACTOR_ARGS:--ngl 99 -c 16384 --parallel 2 --temp 0 --sleep-idle-seconds 300}
     devices:
       - /dev/nvidia0
       - /dev/nvidiactl
@@ -96,6 +96,7 @@ services:
       retries: 60
 
   # The embedder: Qwen3-Embedding 0.6B (Apache-2.0), 1024 dimensions, last-token pooling.
+  # Both memory models free the GPU after 5 idle minutes and load again on the next request (0.4 s, S-251).
   embedder:
     profiles: [memory]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
@@ -105,7 +106,7 @@ services:
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EMBEDDER_MODEL\" --host 0.0.0.0 --port 8080 $$EMBEDDER_ARGS"]
     environment:
       EMBEDDER_MODEL: ${EMBEDDER_MODEL:-qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf}
-      EMBEDDER_ARGS: ${EMBEDDER_ARGS:---embeddings --pooling last -ngl 99 -c 16384 -ub 16384 -b 16384}
+      EMBEDDER_ARGS: ${EMBEDDER_ARGS:---embeddings --pooling last -ngl 99 -c 16384 -ub 16384 -b 16384 --sleep-idle-seconds 300}
     devices:
       - /dev/nvidia0
       - /dev/nvidiactl
