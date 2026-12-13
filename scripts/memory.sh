@@ -45,6 +45,8 @@ fi
 # Cognee's settings, rewritten each start. No secret is in them (the two models are local and take no key; the key
 # fields only have to be set), but the file stays private like every .env.
 umask 077
+# The server holds 16384 (compose embedder): Cognee counts with TikToken when it cannot load Qwen's tokenizer, and a
+# chunk it counts as 8192 came to 8303 on the server (trial, 2026-12-12)
 cat > "$home/.env" <<EOF
 # Written by Substrate's scripts/memory.sh (S-247); rewritten at every start
 TELEMETRY_DISABLED=1
