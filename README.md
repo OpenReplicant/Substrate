@@ -50,9 +50,10 @@ Delete ROOT's `graphboard.yaml` to use your login.
 
 Set `MEMORY_MODELS_DIR` (the two GGUFs, under the names `EXTRACTOR_MODEL` and `EMBEDDER_MODEL`) in `.env`. Cognee is
 installed at its pin into `COGNEE_HOME` (default `~/.local/share/substrate/cognee`) from `deploy/cognee/requirements.txt`, the
-versions its trial ran, and gets its own generated `.env` there (telemetry off, no key). With `COGNEE_URL` set, `start.sh`
-adds `recall: {cognee: URL}` to the agent's `graphboard.yaml`, and recall takes "near in meaning" from Cognee; without it, or
-when Cognee is down, recall uses words only. Needs graphboard with `graphboard_cognee` (Graphboard#11).
+versions its trial ran, and gets its own generated `.env` there (telemetry off, no key). graphboard keeps every board
+in Cognee (S-253): Cognee must be running for any board to open. `start.sh` writes `COGNEE_URL`, when set, as the top-level
+`cognee:` of the agent's `graphboard.yaml` (default `http://127.0.0.1:8096`), and moves an older `recall: {cognee: URL}`
+there. Needs graphboard with `graphboard_cognee` (Graphboard#11).
 With `FACTCHECK_URL` set to a `cascode serve --skill skills/factcheck` (Cascode#15), each extracted edge is put to
 Cascode, and a confident `drop_fact` leaves it out; held or failed, the quote rule's answer stands. Off by default.
 

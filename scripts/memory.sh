@@ -10,8 +10,8 @@
 #   scripts/memory.sh --no-models    # Cognee only (the models already run elsewhere, as in a trial)
 #   SUBSTRATE_DRY=1 scripts/memory.sh   # install and write its settings, start nothing, print what would run
 #
-# graphboard reaches it through `recall: {cognee: http://127.0.0.1:8096}` in ROOT/graphboard.yaml (start.sh writes it
-# when COGNEE_URL is set). Cognee reads .env from its working folder or any parent, and that file's values win over the
+# graphboard keeps its boards there (S-253), at `cognee: http://127.0.0.1:8096` in ROOT/graphboard.yaml (the default;
+# start.sh writes COGNEE_URL there when set). Cognee reads .env from its working folder or any parent, and that file's values win over the
 # environment, so COGNEE_HOME must not sit under a folder whose .env holds secrets (checked below).
 set -eu
 . "$(dirname "$0")/lib.sh"
