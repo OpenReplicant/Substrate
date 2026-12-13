@@ -49,8 +49,9 @@ fi
 password=$(env_value COGNEE_PASSWORD || true)
 [ -n "$password" ] || { echo "$0: COGNEE_PASSWORD is empty; run scripts/settings.sh" >&2; exit 1; }
 umask 077
-# The server holds 16384 (compose embedder): Cognee counts with TikToken when it cannot load Qwen's tokenizer, and a
-# chunk it counts as 8192 came to 8303 on the server (trial, 2026-12-12)
+# The server holds 8192 (compose embedder; 16384 does not fit beside the decider, S-252). Cognee counts with TikToken
+# when it cannot load Qwen's tokenizer, and a chunk it counted as 8192 came to 8303 on the server (trial, 2026-12-12):
+# 1.4% over, so Cognee's cap is 7680, 6.6% under
 cat > "$home/.env" <<EOF
 # Written by Substrate's scripts/memory.sh (S-247); rewritten at every start
 TELEMETRY_DISABLED=1
@@ -75,7 +76,7 @@ EMBEDDING_ENDPOINT=http://127.0.0.1:$embedder/v1
 EMBEDDING_MODEL=qwen3-embedding
 EMBEDDING_DIMENSIONS=1024
 EMBEDDING_API_KEY=local
-EMBEDDING_MAX_COMPLETION_TOKENS=8192
+EMBEDDING_MAX_COMPLETION_TOKENS=7680
 EOF
 chmod 600 "$home/.env"
 

@@ -97,6 +97,8 @@ services:
 
   # The embedder: Qwen3-Embedding 0.6B (Apache-2.0), 1024 dimensions, last-token pooling.
   # Both memory models free the GPU after 5 idle minutes and load again on the next request (0.4 s, S-251).
+  # The embedder's layers stay on the CPU (-ngl 0, S-252): beside the decider an 8192-token input ran out of GPU memory
+  # with every layer there, and on the CPU it takes 4.5 s, a short query 0.02 s, with ~0.65 GB of VRAM.
   embedder:
     profiles: [memory]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
@@ -106,7 +108,7 @@ services:
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EMBEDDER_MODEL\" --host 0.0.0.0 --port 8080 $$EMBEDDER_ARGS"]
     environment:
       EMBEDDER_MODEL: ${EMBEDDER_MODEL:-qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf}
-      EMBEDDER_ARGS: ${EMBEDDER_ARGS:---embeddings --pooling last -ngl 99 -c 16384 -ub 16384 -b 16384 --sleep-idle-seconds 300}
+      EMBEDDER_ARGS: ${EMBEDDER_ARGS:---embeddings --pooling last -ngl 0 -c 8192 -ub 8192 -b 8192 -np 1 --sleep-idle-seconds 300}
     devices:
       - /dev/nvidia0
       - /dev/nvidiactl
