@@ -86,6 +86,11 @@ if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)
     "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}" "${_small:+  small: $_small
 }" > "$root/graphboard.yaml"
 fi
+# Memory beyond the board (S-247): with COGNEE_URL set (scripts/memory.sh serves it), recall takes "near in meaning" from Cognee
+_cognee=$(env_value COGNEE_URL || true)
+if [ -n "$_cognee" ] && [ -f "$root/graphboard.yaml" ] && ! grep -q '^recall:' "$root/graphboard.yaml"; then
+  printf 'recall:\n  cognee: %s\n' "$_cognee" >> "$root/graphboard.yaml"
+fi
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH
