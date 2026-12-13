@@ -53,6 +53,8 @@ installed at its pin into `COGNEE_HOME` (default `~/.local/share/substrate/cogne
 versions its trial ran, and gets its own generated `.env` there (telemetry off, no key). With `COGNEE_URL` set, `start.sh`
 adds `recall: {cognee: URL}` to the agent's `graphboard.yaml`, and recall takes "near in meaning" from Cognee; without it, or
 when Cognee is down, recall uses words only. Needs graphboard with `graphboard_cognee` (Graphboard#11).
+With `FACTCHECK_URL` set to a `cascode serve --skill skills/factcheck` (Cascode#15), each extracted edge is put to
+Cascode, and a confident `drop_fact` leaves it out; held or failed, the quote rule's answer stands. Off by default.
 
 ## The desktop
 

@@ -22,6 +22,8 @@ home=$(env_value COGNEE_HOME || true); home=$(realpath -m "${home:-$HOME/.local/
 port=$(env_value COGNEE_PORT || true); port=${port:-8096}
 extractor=$(env_value EXTRACTOR_PORT || true); extractor=${extractor:-8093}
 embedder=$(env_value EMBEDDER_PORT || true); embedder=${embedder:-8094}
+# Cascode's fact check on each extracted edge (graphboard_cognee/factcheck.py): a `cascode serve --skill skills/factcheck`
+factcheck=$(env_value FACTCHECK_URL || true); check=${factcheck:+ --cascode $factcheck}
 d=$(dirname "$home")
 while [ "$d" != / ]; do
   [ ! -f "$d/.env" ] || { echo "$0: $d/.env is above COGNEE_HOME ($home); Cognee would read it. Choose another COGNEE_HOME" >&2; exit 1; }
@@ -69,7 +71,7 @@ EMBEDDING_MAX_COMPLETION_TOKENS=8192
 EOF
 chmod 600 "$home/.env"
 
-run="cd $home && PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 $venv/bin/python -m graphboard_cognee.server --port $port --extractor nuextract"
+run="cd $home && PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 $venv/bin/python -m graphboard_cognee.server --port $port --extractor nuextract$check"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   [ "$models" = 0 ] || echo "would start: compose --profile memory up -d extractor embedder"
   echo "would run: $run"; exit 0
@@ -85,4 +87,4 @@ if [ "$models" = 1 ]; then
 fi
 cd "$home"
 PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 \
-  exec "$venv/bin/python" -m graphboard_cognee.server --port "$port" --extractor nuextract
+  exec "$venv/bin/python" -m graphboard_cognee.server --port "$port" --extractor nuextract $check
