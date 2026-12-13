@@ -1,0 +1,131 @@
+# Substrate as a Backstage catalog: what it is made of and what joins the parts, read from deploy/compose.yaml (the
+# containers), repos.yaml (the projects it runs from their pins) and scripts/memory.sh (Cognee on the host).
+# graphboard's software pack reads this file into a board (packs/software/scripts/backstage_map.py). No cells yet:
+# a part becomes one when it has a run, a score and held-out cases (Morphogen's spec.morphogen).
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: substrate
+  description: The composition of graphboard (map and memory), Cascode (the dual-process harness) and Morphogen (the judge).
+spec:
+  owner: group:default/openreplicant
+  lifecycle: experimental
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: gateway
+  description: The model gateway (Bifrost), compose service gateway; every model call goes through it.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  providesApis: [openai-chat]
+  dependsOn: [component:decider]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: openai-chat
+  description: OpenAI-compatible chat completions, at 127.0.0.1:GATEWAY_PORT (8090).
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: https://github.com/openai/openai-openapi
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: decider
+  description: The decision model on the GPU (llama.cpp), compose service decider; DECIDER_MODEL names the file.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: extractor
+  description: NuExtract on llama.cpp, compose service extractor; Cognee's graph extraction.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: embedder
+  description: Qwen3 embedding on llama.cpp, compose service embedder; Cognee's vectors.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cascode
+  description: The dual-process harness serving a skill, compose service cascode; pinned in repos.yaml.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:decider]
+  consumesApis: [openai-chat]
+  providesApis: [systemone-wire]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cognee
+  description: The memory engine, run on the host by scripts/memory.sh with graphboard's plugins; pinned in repos.yaml.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:extractor, component:embedder]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: graphboard
+  description: The map and memory; its boards are Cognee datasets. Pinned in repos.yaml, run on the host.
+spec:
+  type: library
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:cognee]
+  consumesApis: [systemone-wire]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: morphogen
+  description: The judge; its catalog says what a cell may change and how it is judged. Pinned in repos.yaml.
+spec:
+  type: library
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: desktop
+  description: The desktop (Caddy), compose service desktop; an MCP Apps host for the products' views.
+spec:
+  type: website
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
