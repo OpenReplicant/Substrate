@@ -8,14 +8,24 @@
 #
 #   scripts/memory.sh                # start the models, then Cognee on 127.0.0.1:COGNEE_PORT (8096), in the foreground
 #   scripts/memory.sh --no-models    # Cognee only (the models already run elsewhere, as in a trial)
+#   scripts/memory.sh --no-learner   # without the learner's two decision services (below)
 #   SUBSTRATE_DRY=1 scripts/memory.sh   # install and write its settings, start nothing, print what would run
 #
 # graphboard keeps its boards there (S-253), at `cognee: http://127.0.0.1:8096` in ROOT/graphboard.yaml (the default;
 # start.sh writes COGNEE_URL there when set). Cognee reads .env from its working folder or any parent, and that file's values win over the
 # environment, so COGNEE_HOME must not sit under a folder whose .env holds secrets (checked below).
+#
+# The learner (graphboard's learner.py, S-258): Cascode serves graphboard's two skills, skills/learner/adopt-term on
+# 127.0.0.1:LEARNER_ADOPT_PORT (8098) and skills/learner/match-terms on LEARNER_MATCH_PORT (8099), each `cascode serve`
+# from the pinned harness on the host, its models through the gateway (S-259): System 1 the decider, System 2
+# SYSTEM2_MODEL. Their decisions and outcomes, the calibration's input, are kept in LEARNER_HOME (beside COGNEE_HOME).
+# start.sh names them in graphboard.yaml (`learner:`); they stop when Cognee does.
 set -eu
 . "$(dirname "$0")/lib.sh"
-models=1; [ "${1:-}" = --no-models ] && models=0
+models=1; learn=1
+for a in "$@"; do
+  case $a in --no-models) models=0 ;; --no-learner) learn=0 ;; *) echo "$0: unknown option $a" >&2; exit 2 ;; esac
+done
 cognee=$(pinned cognee)
 graphboard=$(pinned graphboard)
 [ -d "$graphboard/graphboard_cognee" ] || { echo "$0: the pinned graphboard has no graphboard_cognee (Graphboard#11); bump its pin" >&2; exit 1; }
@@ -85,9 +95,30 @@ ONTOLOGY_REASONING=owl_rl
 EOF
 chmod 600 "$home/.env"
 
+# The learner's services: one `cascode serve` per skill. Through the gateway, so the decider is reached as the gateway's
+# local/DECIDER_MODEL (--s1-model is Cascode's address when no gateway is set). System 1's calibration is
+# LEARNER_HOME/<skill>/calibration.json when there is one (`cascode calibrate --decisions LEARNER_HOME/<skill>/decisions.jsonl
+# --source human|s2_audit --bound-to ... --out` writes it; 200 labels per risk level before it sets a threshold), else none:
+# `auto` would read the skill's own folder, which here is the pinned graphboard's.
+learners=""
+if [ "$learn" = 1 ]; then
+  harness=$(pinned cascode)
+  [ -d "$graphboard/skills/learner/adopt-term" ] || { echo "$0: the pinned graphboard has no skills/learner (Graphboard#11); bump its pin" >&2; exit 1; }
+  lhome=$(env_value LEARNER_HOME || true); lhome=$(realpath -m "${lhome:-$(dirname "$home")/learner}")
+  s2=$(env_value SYSTEM2_MODEL || true); [ -n "$s2" ] || s2=$(env_value CASCODE_S2_MODEL || true)
+  [ -n "$s2" ] || { echo "$0: SYSTEM2_MODEL is empty: the learner hands its unsure decisions to it (--no-learner to start without)" >&2; exit 1; }
+  for skill in adopt-term match-terms; do
+    case $skill in adopt-term) p=$(env_value LEARNER_ADOPT_PORT || true); p=${p:-8098} ;;
+                   match-terms) p=$(env_value LEARNER_MATCH_PORT || true); p=${p:-8099} ;; esac
+    learners="$learners $skill:$p"
+  done
+fi
 run="cd $home && PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 $venv/bin/python -m graphboard_cognee.server --port $port --extractor nuextract$check"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   [ "$models" = 0 ] || echo "would start: compose --profile memory up -d extractor embedder"
+  for l in $learners; do
+    echo "would serve: cascode serve --skill $graphboard/skills/learner/${l%%:*} --arm pair_step --port ${l#*:} --out $lhome/${l%%:*}"
+  done
   echo "would run: $run"; exit 0
 fi
 if [ "$models" = 1 ]; then
@@ -116,6 +147,28 @@ sys.stdout.write(json.load(urllib.request.urlopen(made))["key"])' "$url" | sec_p
       echo "$0: made COGNEE_API_KEY (Cognee's key for this stack)" >&2
   ) &
 fi
+if [ -n "$learners" ]; then
+  [ -x "$harness/.venv/bin/cascode" ] || { uv venv -q --python 3.12 "$harness/.venv" &&
+    uv pip install -q --python "$harness/.venv/bin/python" "$harness[mcp,claude]"; } >&2
+  mkdir -p "$lhome"; chmod 700 "$lhome"
+  pids=""
+  for l in $learners; do
+    skill=${l%%:*}; p=${l#*:}
+    cal=auto; [ ! -f "$lhome/$skill/calibration.json" ] || cal=$lhome/$skill/calibration.json
+    ( harness_env; cd "$graphboard" &&
+      exec "$harness/.venv/bin/cascode" serve --skill "skills/learner/$skill" --arm pair_step --s1-wire systemone \
+        --s1-model "$CASCODE_GATEWAY_URL" --s2-model "$s2" --calibration "$cal" --port "$p" --out "$lhome/$skill" \
+        >> "$lhome/$skill.log" 2>&1 ) &
+    pids="$pids $!"
+    echo "$0: learner $skill on 127.0.0.1:$p (log $lhome/$skill.log)" >&2
+  done
+  trap 'kill $pids 2>/dev/null' EXIT INT TERM
+fi
 cd "$home"
+if [ -z "$learners" ]; then
+  PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 \
+    exec "$venv/bin/python" -m graphboard_cognee.server --port "$port" --extractor nuextract $check
+fi
+# not exec: the learner's services stop with Cognee (the trap above)
 PYTHONPATH=$graphboard NUEXTRACT_URL=http://127.0.0.1:$extractor/v1 \
-  exec "$venv/bin/python" -m graphboard_cognee.server --port "$port" --extractor nuextract $check
+  "$venv/bin/python" -m graphboard_cognee.server --port "$port" --extractor nuextract $check
