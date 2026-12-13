@@ -1,6 +1,7 @@
 """The learner's meter on Kaggle (2x T4): push the bench, wait, fetch its output, score it here.
 
     python3 -I scripts/kaggle/learner.py --words WORDS --answers ANSWERS [--graphboard COMMIT] [--name NAME]
+    python3 -I scripts/kaggle/learner.py --words WORDS --picks [--graphboard COMMIT]    Morphogen's run: the picks
 
 Measures the learner's two skills at a graphboard commit (default: repos.yaml's pin) on WORDS, a words file for
 graphboard's bench/terms.py. The notebook (`run.py`, with JOB filled in) runs as a private notebook
@@ -51,11 +52,15 @@ def share(folder):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--words", required=True)
-    ap.add_argument("--answers", required=True, help="scored here; never sent")
+    ap.add_argument("--answers", help="scored here; never sent")
+    ap.add_argument("--picks", action="store_true", help="print the picks instead of scoring them: Morphogen's "
+                    "run, piped to the scorer (bench/terms_score.py) by the judge")
     ap.add_argument("--graphboard", help="the commit measured (default: repos.yaml's pin); it must be on GitHub")
     ap.add_argument("--name", default=time.strftime("learner-%Y%m%d-%H%M%S"))
     ap.add_argument("--timeout", type=int, default=11 * 3600, help="seconds (Kaggle's limit is 12 h a session)")
     a = ap.parse_args()
+    if not (a.answers or a.picks):
+        raise SystemExit("--answers or --picks")
     user = env("KAGGLE_USERNAME")
     if not user:
         raise SystemExit("KAGGLE_USERNAME is empty: set it in .env")
@@ -102,6 +107,9 @@ def main():
     out = os.path.join(dest, "out")
     if not os.path.exists(os.path.join(out, "picks.out")):
         raise SystemExit(f"no picks: see the logs in {dest}")
+    if a.picks:
+        sys.stdout.write(open(os.path.join(out, "picks.out")).read())
+        return
     def scored(scorer, answers):
         with open(os.path.join(out, "picks.out")) as f:
             got = json.loads(subprocess.run(["uv", "run", "--quiet", "--script", scorer, "--answers", answers],
