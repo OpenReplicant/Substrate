@@ -7,7 +7,7 @@ until it exists, `start.sh` launches graphboard's agent. Read `README.md`, then
 the last rows of `DECISIONS.md` (append-only; add a row for every default you set, with the owner's words).
 
 Roll forward: git history and `DECISIONS.md` say how we got here, but they are not a reason to keep or restore an
-old part. Postgres (graphboard's store, S-231) and the desktop (an MCP Apps host, S-236) are current.
+old part. Cognee (the memory engine, S-246, S-247; no Postgres) and the desktop (an MCP Apps host, S-236) are current.
 
 ## Rules
 

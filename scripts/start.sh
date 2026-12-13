@@ -83,9 +83,30 @@ PY
 if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
   _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL); _small=$(env_value AGENT_SMALL_MODEL)
   printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n%s  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
-    "${_port:-8090}" "${_model:-nim/z-ai/glm-5.3-flash}" "${_small:+  small: $_small
+    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}" "${_small:+  small: $_small
 }" > "$root/graphboard.yaml"
 fi
+# The boards are kept in Cognee (S-253; scripts/memory.sh serves it): COGNEE_URL, when set, is graphboard.yaml's top-level
+# cognee (graphboard's default is 127.0.0.1:8096). The S-247 form, recall: {cognee: URL}, is moved there: graphboard refuses it.
+_cognee=$(env_value COGNEE_URL || true)
+if [ -f "$root/graphboard.yaml" ]; then
+  python3 - "$root/graphboard.yaml" "$_cognee" <<'PY'
+import sys, yaml
+path, url = sys.argv[1], sys.argv[2]
+said = yaml.safe_load(open(path)) or {}
+recall = said.get("recall")
+old = recall.pop("cognee", None) if isinstance(recall, dict) else None
+if isinstance(recall, dict) and not recall:
+    del said["recall"]
+url = url or said.get("cognee") or old
+if url:
+    said["cognee"] = url
+if old is not None or (url and url != yaml.safe_load(open(path)).get("cognee")):
+    open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
+PY
+fi
+# Cognee's access control is on (S-250): graphboard sends COGNEE_API_KEY (memory.sh makes it on its first start)
+COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); [ -z "$COGNEE_API_KEY" ] || export COGNEE_API_KEY
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH

@@ -18,7 +18,7 @@ clone() {
 pin() { awk -v n="$1:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml"; }
 
 # 1. every pin resolves
-for name in morphogen graphboard cascode; do
+for name in morphogen graphboard cascode cognee; do
   case $name in cascode) sib="Dual-Process Harness";; morphogen) sib=Morphogen;; *) sib=$name;; esac
   sha=$(pin $name)
   [ -n "$sha" ] || { warn "$name: no pin in repos.yaml"; continue; }
@@ -36,6 +36,8 @@ while IFS='|' read -r name sib path pattern why; do
 done <<'TABLE'
 cascode|Dual-Process Harness|cascode/mcp_server.py|stored once, as x-cascode.instructions|instructions.md rule 4 (new_skill stores the text once, x-cascode.instructions)
 graphboard|graphboard|mcp_server.py|def note(words: str, source|deploy/dogfood-plugin/instructions.md rule 3 (friction notes)
+graphboard|graphboard|graphboard_cognee/server.py|/graphboard/v1|scripts/memory.sh (Cognee with graphboard's plugins, S-247)
+cognee|cognee|cognee/api/client.py|app = FastAPI(|graphboard_cognee.server wraps Cognee's app
 TABLE
 
 if [ "$bad" -gt 0 ]; then

@@ -12,6 +12,12 @@ graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
   checked: 067fe0253b131202b6883554ae0e69aad4ddbab4   # 2026-12-11 main after #3 (#2 merged the desktop redesign: the graph view with a details panel on selection, --http; #3 the README)
+# Cognee, the memory engine (S-246, S-247), run with graphboard's plugins by scripts/memory.sh; its venv comes from its
+# own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
+cognee:
+  url: https://github.com/topoteretes/cognee
+  branch: main
+  checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode

@@ -1,68 +1,84 @@
-# How the parts compose (draft for the owner, 2026-12-08) [P]
+# How the parts fit together
 
-A proposal to correct, not a decision: nothing here is in DECISIONS.md. It refines S-220 (a), where Morphogen is
-"the judge": the owner said on 2026-12-08 that Morphogen was planned as a full MAPE-K system with a segregated
-judge, and that Substrate is the package showing how to wire everything as one stack, managing several agents.
-
-Later, and where it differs it wins: the manager is the front door, in Substrate, with graphboard as skills and tools it
-loads (S-239); Substrate's Backstage catalog is retired, and Backstage stays a vocabulary and export in graphboard and the
-format Morphogen reads for now (S-238).
-
-## The idea
-
-Any worker needs a map or a blueprint, or it works in the dark and wastes effort. In MAPE-K (Monitor, Analyse,
-Plan, Execute over Knowledge) the map *is* the K: the shared model all four stages read and write. Two research
-lines make this explicit (cited from memory, to be read before relying on them): models at run time, and
-architecture-based self-adaptation (Rainbow). The same map serves two times:
-
-- **Design time:** a blueprint, the intended system a builder creates.
-- **Run time:** the observed system, kept true by scans, ingestion and conversation.
-
-The gap between intended and observed is work for the builder, or a finding for the Monitor. Morphogen already
-checks "intended against observed" (its `structure.py`).
+This is the whole picture in one place, for the person running Substrate. Each statement is a decision in
+`DECISIONS.md` (the row is named in brackets); where this page and a part's own docs disagree, this page and the
+decisions win. History (the kernel, the 2026-12-08 draft of this page) is in git and `DECISIONS.md`.
 
 ## The parts
 
-| MAPE-K | Part | Owns | Reads | Writes |
-|---|---|---|---|---|
-| **K: map and blueprint** | graphboard | domain ontologies, scans, ingestion, live interaction; the generic world model | evidence, events, anything it ingests | Backstage entity files (systems, components, APIs; cells drafted for a person to mark) |
-| **M, A, P, E around a cell, plus the Judge** | Morphogen | the Improver (optimizers, workers; live events proposed, its PLAN 8u), the Adversary (planned), a deterministic Judge as its own user | the catalog, events | evidence records |
-| **Fast decisions inside an agent** | the Dual-Process Harness with the System 1 skills standard | skills that compile themselves behind the Judge; a candidate to fill slots such as the event router | its skills, its environment | events (`event.v1`, proposed); skills in the standard's layout |
-| **The wiring** | Substrate | pins (`repos.yaml`), compose, the gateway, local models, start scripts | the parts' pins | nothing of its own logic |
+| Part | What it is | What it never does |
+|---|---|---|
+| **The manager** (planned; until then `start.sh` launches graphboard's agent) | the agent you talk to; it loads graphboard's skills and tools, delegates, and proposes changes [S-239] | grade or merge its own change |
+| **graphboard** | the map and memory: typed graphs whose items cite their sources | decide what is better |
+| **Cascode** | the dual-process harness: System 1 skills that decide fast and call System 2 when unsure | see a label or reward while deciding |
+| **Morphogen** | the judge, plus practice scoring: measures a proposed change on cases the proposer cannot read and says pass or fail [S-242] | propose a change, or start work on its own |
+| **Substrate** | the wiring: pinned versions, the model gateway, the local decision model, start scripts, the desktop | hold logic of its own |
+| **You** | the person: you decide what "better" means, what the answers are, and what gets merged | (everything else can be handed to an agent) |
 
-A person is above all of it: marks cells, sets objectives, approves merges and anything touching a grader.
+## One loop, at every level [S-242]
 
-## The rule: files with schemas, no imports
+Everything that acts runs the same loop: **watch, work out what is going on, plan, act**, using knowledge kept
+outside its context window (MAPE-K: Monitor, Analyse, Plan, Execute over Knowledge). A System 1 skill deciding one
+case, an agent doing a task and the manager running the stack are the same shape at different sizes. graphboard
+holds the knowledge.
 
-| File | From | To | Schema |
-|---|---|---|---|
-| Catalog entities (`catalog-info.yaml`, `spec.morphogen` on cells) | graphboard, or a person | Morphogen; anyone | Backstage + `morphogen-spec.v1` |
-| Evidence records (JSON Lines) | Morphogen's Judge | graphboard; anyone | `evidence-record.v1` |
-| Events (JSON Lines) | any running component (first: the harness's monitor) | Morphogen's Improver; graphboard | `event.v1`, draft in Morphogen's contract (PLAN 8u) |
+## How a change gets in
 
-Each part runs alone. Morphogen without events works on request; the harness writes events whether read or
-not; graphboard is optional to both. A slot (for example the Improver's event router) has an interface so any
-option can fill it; the harness is one option, not the default, while it is under active development.
+1. **Someone proposes.** You, the agent, a specialist the agent delegates to, or an optimizer (an algorithm searching
+   a setting's allowed range on practice scores; it ships as a module on the proposing side). The proposal is a
+   commit on a branch.
+2. **Practice is free.** A proposer may score its ideas on practice cases as often as it likes (`measure`, `probe`).
+3. **The judge decides.** Morphogen runs the candidate and the current version on held-out cases the proposer
+   cannot read, and passes the candidate only if it is reliably better by your definition. Each verdict uses up
+   a little of the held-out set, so verdicts are budgeted.
+4. **You merge.** A pass is evidence, not a merge, unless you have said a cell may merge on a pass.
 
-## Where the recursion stops
+Your private files sit outside every folder the agent can reach: `ROOT.operator/` holds `morphogen.local.yaml` and
+the held-out answers it names. An answer file the agent could write would let it pass a worse change [S-243].
 
-Self-improving parts sit on self-improving parts: a skill compiles itself, the router could too, the mapper
-learns. It ends at two fixed points: **the Judge** (no model in the verdict path, held-out data out of reach)
-and **the person**. Everything else is a candidate.
+## How the judge gets better [S-245]
 
-## Cautions
+The judge is never optimized the way a skill is: there is no score for "a better judge" (a stricter one refuses
+everything), so nothing searches over judges. It improves only by **evidence that it was wrong**:
 
-1. **The map is the most-trusted input.** A wrong cell boundary or a missed dependency misdirects every worker
-   and weakens the system guard. A person marks cells; the mapper proposes and never infers rules on its own
-   (Morphogen's contract, rule 5).
-2. **Polished parts first.** Each part ships alone with its contract; the whole is wiring, not new code here.
+- An **adversary** (you, or an agent working for you, never the agent being judged) tries to get a worse change past
+  the judge. When one gets through, that is a fact anyone can rerun: a test that passes the worse change.
+- It is **escalated** to you. The fix lands only when the new test fails the worse change after the fix, every
+  earlier cheat still fails, and identical code still does not pass (the A/A check). If an oversight agent approves,
+  it approves on those three checks only; anything needing judgment comes to you.
+- The tests only ever accumulate (the red team ratchet), so the judge only gets stricter where it was shown to be wrong.
 
-## For the owner to decide
+The same adversary keeps the held-out sets fresh, since verdicts slowly use them up. Those are your files, written
+by you or for you, never where the agent being judged can read them.
 
-- ~~Whether this replaces S-220 (a)'s "Morphogen as the judge" with "Morphogen as MAPE-K with a segregated judge".~~
-  Settled by S-242 (2026-12-12): every agent runs the same loop at every level, and Morphogen is the judge plus
-  practice scoring, not a planner. Proposers (the person, an agent, a specialist, an optimizer) make candidates; only
-  the judge's verdict lets one in.
-- Where `event.v1`'s schema lives: S-242 makes it one format every level writes and reads, not Morphogen's alone.
-- The form optimizers ship in: a library behind a command contract, or an agent wrapping one (S-242 (e)).
-- Where design-time blueprints live: in graphboard's maps as entities with their own lifecycle value (Backstage's are free-form; Morphogen already gives `candidate` a meaning), or in their own files.
+## Benchmarks: the hardest part, and yours [S-245]
+
+A benchmark is the working definition of "better", so a bad one makes everything below it optimize the wrong
+thing, and nothing above it can tell. Agents may **search** for existing benchmarks (Morphogen's `research` and
+`catalog` skills) and **draft** new ones; **you adopt** one, after four checks:
+
+1. **Reliable:** the same thing scored twice scores the same (A/A; Morphogen does this).
+2. **Sensitive:** it ranks a known-better and a known-worse version correctly; if it cannot, it measures nothing.
+3. **Agrees with you:** you judge a handful of pairs (10 to 20) and it agrees with you on them. This is the cheap
+   part of your job: a few of your judgments check a benchmark you did not have to write.
+4. **Room and no leaks:** it is not already at its ceiling, and its answers are out of the proposer's reach.
+
+Checks 1, 2 and 4 are mechanical; 3 needs you. Until a benchmark has passed them, a verdict on it is precise about
+the wrong thing: the end-to-end run's 14 bike-triage cases, written by Claude as a stand-in, have not.
+
+## The rule between parts: files and contracts, never imports
+
+| File | From | To |
+|---|---|---|
+| The catalog (`catalog-info.yaml`; a cell's rules in `spec.morphogen`) | graphboard or a person; the agent drafts, you merge | Morphogen |
+| Evidence records (JSON Lines) | Morphogen's judge | graphboard; anyone |
+| Events (`event.v1`, JSON Lines) | everything that acts | anything that watches |
+
+Each part runs alone; Morphogen's meter is a command and the gateway is OpenAI-compatible (CLAUDE.md, rule 1).
+
+## Open
+
+- Where `event.v1`'s schema lives, now that it is one format for every level [S-242].
+- The form optimizers ship in: a library behind a command contract, or an agent wrapping one [S-242].
+- Where design-time blueprints live: in graphboard's maps with their own lifecycle value, or in their own files.
+- Morphogen has the A/A check; the sensitivity check (2 above) is not built yet.

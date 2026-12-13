@@ -6,13 +6,20 @@ Substrate composes three projects into one agent stack that starts blank from a 
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed.
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin and MCP server).
 
+graphboard's memory beyond the board is **Cognee** (S-246, S-247), run with graphboard's plugins on its own embedded
+stores (SQLite, LanceDB, Ladybug; no Postgres) and two local models on the GPU.
+
+**How they fit, in plain language:** [`docs/composition.md`](docs/composition.md): who proposes a change, who judges it,
+what is yours to decide, and how the judge and the benchmarks get better.
+
 Each runs from the commit `repos.yaml` pins, never from a sibling folder (S-230): it is cloned into `repos/NAME` when
 missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets its own Python 3.12 `.venv` there).
 
 Around them, one container stack (`deploy/compose.yaml`, on Podman or Docker): the **model gateway** (Bifrost; every model
 call carries its caller's key and is counted, logs in SQLite), the **decision model** (System 1, llama.cpp on the GPU,
 profile `decider`) and the harness's **decision service** (profile `cascode`, an image built locally from Cascode;
-`start.sh` does not start it).
+`start.sh` does not start it), and the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
+0.6B), profile `memory`, which `scripts/memory.sh` starts.
 
 ## Start
 
@@ -35,6 +42,20 @@ agent (S-239; `docs/research/manager-agent-prior-art.md`). It is not built yet.
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
 NIM models (`AGENT_MODEL`, default `nim/z-ai/glm-5.3-flash`, and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
 Delete ROOT's `graphboard.yaml` to use your login.
+
+## Memory (Cognee)
+
+    scripts/memory.sh                # the extractor and embedder, then Cognee with graphboard's plugins on 127.0.0.1:8096
+    scripts/memory.sh --no-models    # Cognee only, when the two models already run
+
+Set `MEMORY_MODELS_DIR` (the two GGUFs, under the names `EXTRACTOR_MODEL` and `EMBEDDER_MODEL`) in `.env`. Cognee is
+installed at its pin into `COGNEE_HOME` (default `~/.local/share/substrate/cognee`) from `deploy/cognee/requirements.txt`, the
+versions its trial ran, and gets its own generated `.env` there (telemetry off, no key). graphboard keeps every board
+in Cognee (S-253): Cognee must be running for any board to open. `start.sh` writes `COGNEE_URL`, when set, as the top-level
+`cognee:` of the agent's `graphboard.yaml` (default `http://127.0.0.1:8096`), and moves an older `recall: {cognee: URL}`
+there. Needs graphboard with `graphboard_cognee` (Graphboard#11).
+With `FACTCHECK_URL` set to a `cascode serve --skill skills/factcheck` (Cascode#15), each extracted edge is put to
+Cascode, and a confident `drop_fact` leaves it out; held or failed, the quote rule's answer stands. Off by default.
 
 ## The desktop
 
@@ -61,7 +82,7 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   (`meter-open|meter-close RUN_ID`).
 - `scripts/test.sh`: the offline tests (no stack, no keys). A pin that lacks what the agent's instructions rely on is a
   warning there; `STRICT_PINS=1` makes it a failure.
-- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, cascode).
+- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, cascode, extractor, embedder).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.

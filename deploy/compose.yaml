@@ -1,6 +1,6 @@
-# Substrate's stack after the overhaul (S-228): the model gateway, the decision model and the dual-process harness
-# (Cascode). Nothing else runs here: graphboard, the harness's MCP server and Morphogen run on the host from
-# scripts/start.sh. Everything is published on 127.0.0.1 only.
+# Substrate's stack after the overhaul (S-228): the model gateway, the decision model, the dual-process harness
+# (Cascode) and the memory engine's two models (S-247). Nothing else runs here: graphboard, Cognee, the harness's MCP
+# server and Morphogen run on the host from scripts/start.sh and scripts/memory.sh. Everything is published on 127.0.0.1 only.
 #
 #   $CONTAINER_ENGINE compose -f deploy/compose.yaml --env-file .env up -d gateway        # scripts/start.sh does this
 
@@ -59,6 +59,71 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
     healthcheck:
       test: ["CMD-SHELL", "[ -z \"$$DECIDER_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 60
+
+  # Cognee's memory models (S-247), profile memory; scripts/memory.sh starts them and then Cognee on the host. Both GGUFs
+  # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
+  # local and their calls are Cognee's ingest, not a caller's model use. Together about 3 GB of VRAM at these settings.
+  #
+  # The extractor: NuExtract 2.0 2B (NuMind, MIT), graph extraction for graphboard_cognee's task, temperature 0.
+  extractor:
+    profiles: [memory]
+    image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EXTRACTOR_MODEL\" --host 0.0.0.0 --port 8080 $$EXTRACTOR_ARGS"]
+    environment:
+      EXTRACTOR_MODEL: ${EXTRACTOR_MODEL:-nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf}
+      EXTRACTOR_ARGS: ${EXTRACTOR_ARGS:--ngl 99 -c 16384 --parallel 2 --temp 0 --sleep-idle-seconds 300}
+    devices:
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+    volumes:
+      - ${MEMORY_MODELS_DIR:-/nonexistent}:/models:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
+    ports:
+      - "127.0.0.1:${EXTRACTOR_PORT:-8093}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 60
+
+  # The embedder: Qwen3-Embedding 0.6B (Apache-2.0), 1024 dimensions, last-token pooling.
+  # Both memory models free the GPU after 5 idle minutes and load again on the next request (0.4 s, S-251).
+  # The embedder's layers stay on the CPU (-ngl 0, S-252): beside the decider an 8192-token input ran out of GPU memory
+  # with every layer there, and on the CPU it takes 4.5 s, a short query 0.02 s, with ~0.65 GB of VRAM.
+  embedder:
+    profiles: [memory]
+    image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EMBEDDER_MODEL\" --host 0.0.0.0 --port 8080 $$EMBEDDER_ARGS"]
+    environment:
+      EMBEDDER_MODEL: ${EMBEDDER_MODEL:-qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf}
+      EMBEDDER_ARGS: ${EMBEDDER_ARGS:---embeddings --pooling last -ngl 0 -c 8192 -ub 8192 -b 8192 -np 1 --sleep-idle-seconds 300}
+    devices:
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+    volumes:
+      - ${MEMORY_MODELS_DIR:-/nonexistent}:/models:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
+    ports:
+      - "127.0.0.1:${EMBEDDER_PORT:-8094}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
       retries: 60
 
