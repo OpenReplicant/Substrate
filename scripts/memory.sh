@@ -35,13 +35,15 @@ mkdir -p "$home"; chmod 700 "$home"
 
 # One environment per pin: the packages the trial ran (deploy/cognee/requirements.txt, frozen from it), then Cognee at
 # the pin without dependencies. (Cognee's uv.lock needs a newer uv than this machine's 0.8.6.)
+# The marker holds the requirements' digest, so a change to them installs again.
 venv="$home/venv-$(basename "$cognee")"
-if [ ! -f "$venv/.installed" ]; then
+wanted=$(sha256sum "$ROOT/deploy/cognee/requirements.txt" | cut -c1-64)
+if [ "$(cat "$venv/.installed" 2>/dev/null)" != "$wanted" ]; then
   rm -rf "$venv"
   { uv venv -q --python 3.12 "$venv" &&
     uv pip install -q --python "$venv/bin/python" -r "$ROOT/deploy/cognee/requirements.txt" &&
     uv pip install -q --python "$venv/bin/python" --no-deps "$cognee"; } >&2 || { echo "$0: installing Cognee failed" >&2; exit 1; }
-  : > "$venv/.installed"
+  echo "$wanted" > "$venv/.installed"
 fi
 
 # Cognee's settings, rewritten each start. The one secret is the default user's password (COGNEE_PASSWORD); the two
@@ -77,6 +79,9 @@ EMBEDDING_MODEL=qwen3-embedding
 EMBEDDING_DIMENSIONS=1024
 EMBEDDING_API_KEY=local
 EMBEDDING_MAX_COMPLETION_TOKENS=7680
+# A cognify that names ontologies (graphboard's gb- keys) follows their equivalences and bridges (S-255); about 5 s
+# for gist, BFO and the bridge, 14 s with schema.org, and nothing when no ontology is named
+ONTOLOGY_REASONING=owl_rl
 EOF
 chmod 600 "$home/.env"
 
