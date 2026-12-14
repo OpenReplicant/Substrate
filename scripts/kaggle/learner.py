@@ -1,6 +1,6 @@
 """The learner's meter on Kaggle (2x T4): push the bench, wait, fetch its output, score it here.
 
-    python3 -I scripts/kaggle/learner.py --words WORDS --answers ANSWERS [--graphboard COMMIT] [--name NAME]
+    python3 -I scripts/kaggle/learner.py --words WORDS --answers ANSWERS [--graphboard COMMIT] [--name NAME] [--collect]
     python3 -I scripts/kaggle/learner.py --words WORDS --picks [--graphboard COMMIT]    Morphogen's run: the picks
 
 Measures the learner's two skills at a graphboard commit (default: repos.yaml's pin) on WORDS, a words file for
@@ -49,26 +49,8 @@ def share(folder):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--words", required=True)
-    ap.add_argument("--answers", help="scored here; never sent")
-    ap.add_argument("--picks", action="store_true", help="print the picks instead of scoring them: Morphogen's "
-                    "run, piped to the scorer (bench/terms_score.py) by the judge")
-    ap.add_argument("--graphboard", help="the commit measured (default: repos.yaml's pin); it must be on GitHub")
-    ap.add_argument("--name", default=time.strftime("learner-%Y%m%d-%H%M%S"))
-    ap.add_argument("--timeout", type=int, default=11 * 3600, help="seconds (Kaggle's limit is 12 h a session)")
-    a = ap.parse_args()
-    if not (a.answers or a.picks):
-        raise SystemExit("--answers or --picks")
-    user = env("KAGGLE_USERNAME")
-    if not user:
-        raise SystemExit("KAGGLE_USERNAME is empty: set it in .env")
-    substrate = git("rev-parse", "HEAD")
-    if not git("branch", "-r", "--contains", substrate):
-        raise SystemExit(f"Substrate {substrate[:7]} is not pushed; the notebook clones it")
-    pins = open(os.path.join(ROOT, "repos.yaml")).read().split("graphboard:", 1)[1]
-    graphboard = a.graphboard or pins.split("checked:", 1)[1].split()[0]
+def push(a, user, slug, substrate, graphboard):
+    """Write the notebook with this job filled in and push it."""
     model = env("DECIDER_MODEL")
     path = os.path.join(env("DECIDER_MODELS_DIR"), model)
     digest = hashlib.sha256()
@@ -79,7 +61,6 @@ def main():
     job = {"name": a.name, "substrate": substrate, "graphboard": graphboard, "uv": uv, "decider": model,
            "decider_sha256": digest.hexdigest(), "system2": env("SYSTEM2_MODEL") or env("CASCODE_S2_MODEL"),
            "words": open(a.words).read()}
-    slug = f"{user}/substrate-learner-bench"
     with tempfile.TemporaryDirectory() as d:
         src = open(os.path.join(HERE, "run.py")).read().replace("JOB = {}  # written by learner.py",
                                                                 f"JOB = {json.dumps(job)}")
@@ -92,6 +73,33 @@ def main():
                   open(os.path.join(d, "kernel-metadata.json"), "w"))
         print(kaggle("kernels", "push", "-p", d, "--accelerator", "NvidiaTeslaT4", "-t", str(a.timeout)).strip(),
               file=sys.stderr)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--words", required=True)
+    ap.add_argument("--answers", help="scored here; never sent")
+    ap.add_argument("--picks", action="store_true", help="print the picks instead of scoring them: Morphogen's "
+                    "run, piped to the scorer (bench/terms_score.py) by the judge")
+    ap.add_argument("--graphboard", help="the commit measured (default: repos.yaml's pin); it must be on GitHub")
+    ap.add_argument("--name", default=time.strftime("learner-%Y%m%d-%H%M%S"))
+    ap.add_argument("--timeout", type=int, default=11 * 3600, help="seconds (Kaggle's limit is 12 h a session)")
+    ap.add_argument("--collect", action="store_true", help="push nothing: wait for the run already pushed, then "
+                    "download and score it (give the same --name and --graphboard)")
+    a = ap.parse_args()
+    if not (a.answers or a.picks):
+        raise SystemExit("--answers or --picks")
+    user = env("KAGGLE_USERNAME")
+    if not user:
+        raise SystemExit("KAGGLE_USERNAME is empty: set it in .env")
+    substrate = git("rev-parse", "HEAD")
+    if not git("branch", "-r", "--contains", substrate):
+        raise SystemExit(f"Substrate {substrate[:7]} is not pushed; the notebook clones it")
+    pins = open(os.path.join(ROOT, "repos.yaml")).read().split("graphboard:", 1)[1]
+    graphboard = a.graphboard or pins.split("checked:", 1)[1].split()[0]
+    slug = f"{user}/substrate-learner-bench"
+    if not a.collect:
+        push(a, user, slug, substrate, graphboard)
     t = time.time()
     while True:
         s = kaggle("kernels", "status", slug, check=False)
