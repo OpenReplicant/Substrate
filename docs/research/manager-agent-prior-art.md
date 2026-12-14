@@ -139,6 +139,30 @@ Putting the agents themselves in the compose file is well supported, and it also
 
 The judge as its own container, with its own user and the held-out answers mounted only there, is the enforcement the open item asks for ("by the operating system ... not by deny rules"). Workers that edit code need the repositories as volumes and one worktree each.
 
+## Pattern 8: a voice front end on the manager (added Dec 14)
+
+On Dec 14, Pete asked whether the voice trial could become the manager. The trial ran in the scratchpad, not the repo:
+- Parakeet for speech to text, the decider choosing reply or delegate, Gemma 4 26B-A4B on the CPU as the talker, and Kokoro for speech.
+- First audio came about 1.8 s after Pete stopped talking. That needed Gemma's cache warmed with partial transcripts and llama.cpp run with `--swa-full`.
+
+Pete's proposal: one mid-level model manages the context on its own loop, delegates every task to the best model behind the gateway within limits, and the speech parts and the decider work inside that context. Every piece of this has been built before. These sources come from search excerpts; the papers were not read in full.
+
+| Source | What it does | Maps onto |
+| --- | --- | --- |
+| [Talker-Reasoner](https://arxiv.org/abs/2410.08328) (Pattern 5) | The Reasoner writes its conclusions to memory and the Talker reads them; a flag makes the Talker wait when it needs System 2. | Graphboard as that memory: the talker answers only from what hooks put in its context. |
+| [SALMONN-duo](https://arxiv.org/pdf/2609.34247) (2026) | A full-duplex front model trained (supervised, then RL with a cost term) to call an async System 2 only when it lacks the knowledge or needs a tool. | The decider's reply/delegate choice, learned by training instead of by calibration. |
+| [Asynchronous Tool Usage for Real-Time Agents](https://arxiv.org/html/2410.21620v1) (Salesforce, 2024) | An event-driven state machine: the agent talks while tools run, answers as soon as any result returns, and gives tasks context by forking (a copy) or spawning (a brief). | The manager on its own loop, woken by speech, results and graph changes. Spawning matches "workers get briefs". |
+| [Speculative Interaction Agents](https://arxiv.org/pdf/2605.13360) and [speculative tool execution on device](https://arxiv.org/pdf/2610.07641) (2026) | Start tool calls while the person is still speaking; reported 1.3–2.2x speedups. | A later step after partial-transcript prefill. |
+| [Gemini Live async function calling](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/live-api/asynchronous-function-calling) | Tools are non-blocking by default; each result is scheduled `INTERRUPT`, `WHEN_IDLE` or `SILENT`. | The terms for whether a returning result is spoken now, at the next pause, or only added to context. |
+| [Pipecat](https://docs.pipecat.ai/pipecat/fundamentals/interruptions) and NVIDIA's [multi-thread voice agent](https://huggingface.co/spaces/nvidia/voice-agent-examples/tree/b38ed38d245fcee001a833e7bdba6603a30afd3b/examples/voice_agent_multi_thread) | Pipecat 1.0 added async function calls (`cancel_on_interruption=False`): the model keeps talking while a call runs. NVIDIA's example puts a LangGraph agent behind a Pipecat pipeline. | The framework for transport, interruptions and turns, in place of a hand-written bridge. |
+| [LiveKit preemptive generation](https://docs.livekit.io/agents/logic/turns/tuning.md) | Starts the model, and optionally TTS, on the transcript before the turn is confirmed; an end-of-turn model decides when the person has finished. | The trial's partial-transcript prefill goes a step further: it warms the cache while the person talks. |
+| LLM routing: [RouteLLM and others](https://www.research.ibm.com/blog/LLM-routers), [LLMRouterBench](https://arxiv.org/html/2601.07206) | Routers trained on benchmarks pick a model per request (Pattern 5 covers routers against cascades). | Picking the worker model as a decider skill whose options are the gateway's models. |
+
+What the sources do not cover:
+- A model router that learns from real outcomes (Pete's labels and real checks), recalibrates (`refit`), and has each change judged by Morphogen on held-out cases.
+- New skills grown from delegations that recur.
+- The whole loop running locally on one 8 GB Pascal GPU and a CPU.
+
 ## Where a manager agent should live
 
 The prior art points to two MAPE-K loops at two levels, not one. Morphogen stays the lower loop over each cell; a stack manager in Substrate is the upper loop over everything, and it is the agent Pete talks to.
