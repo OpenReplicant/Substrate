@@ -1,6 +1,7 @@
-# Substrate's stack after the overhaul (S-228): the model gateway, the decision model, the dual-process harness
-# (Cascode) and the memory engine's two models (S-247). Nothing else runs here: graphboard, Cognee, the harness's MCP
-# server and Morphogen run on the host from scripts/start.sh and scripts/memory.sh. Everything is published on 127.0.0.1 only.
+# Substrate's stack after the overhaul (S-228): the model gateway, the decision model, the memory engine's two models
+# (S-247) and the desktop's web server. Nothing else runs here: graphboard, Cognee, the harness (its MCP server and its
+# `cascode serve` services, S-264) and Morphogen run on the host from scripts/start.sh and scripts/memory.sh.
+# Everything is published on 127.0.0.1 only.
 #
 #   $CONTAINER_ENGINE compose -f deploy/compose.yaml --env-file .env up -d gateway        # scripts/start.sh does this
 
@@ -64,9 +65,12 @@ services:
 
   # Cognee's memory models (S-247), profile memory; scripts/memory.sh starts them and then Cognee on the host. Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
-  # local and their calls are Cognee's ingest, not a caller's model use. Together about 3 GB of VRAM at these settings.
+  # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).
   #
   # The extractor: NuExtract 2.0 2B (NuMind, MIT), graph extraction for graphboard_cognee's task, temperature 0.
+  # 12 of its 28 layers on the GPU (S-264): with the decider (~5.4 GB) and the embedder awake, all of it (-ngl 99) does
+  # not fit on an 8 GB GPU and it restarts forever, and 20 layers starve the embedder when it wakes. A ~6.7k-token
+  # chunk takes ~60 s. On a larger GPU, or without the decider, set EXTRACTOR_ARGS with -ngl 99.
   extractor:
     profiles: [memory]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
@@ -76,7 +80,7 @@ services:
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EXTRACTOR_MODEL\" --host 0.0.0.0 --port 8080 $$EXTRACTOR_ARGS"]
     environment:
       EXTRACTOR_MODEL: ${EXTRACTOR_MODEL:-nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf}
-      EXTRACTOR_ARGS: ${EXTRACTOR_ARGS:--ngl 99 -c 16384 --parallel 2 --temp 0 --sleep-idle-seconds 300}
+      EXTRACTOR_ARGS: ${EXTRACTOR_ARGS:--ngl 12 -c 16384 --parallel 2 --temp 0 --sleep-idle-seconds 300}
     devices:
       - /dev/nvidia0
       - /dev/nvidiactl
@@ -127,34 +131,6 @@ services:
       interval: 5s
       retries: 60
 
-  # The dual-process harness as a service (cascode `serve`, its own image; ../Dual-Process Harness plan §7c): one
-  # calibrated decision per request, POST /v1/s1/decide and /v1/s1/outcome. It decides and never acts; the caller
-  # does, or a person behind a gate. Every model call goes through the gateway under its own key (cascode:decide):
-  # System 1 is the decider, System 2 is NIM. Traces and labelled decisions in the volume cascode-data. Profile cascode.
-  cascode:
-    profiles: [cascode]
-    image: ${CASCODE_IMAGE:-localhost/cascode:dev}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
-    entrypoint: ["sh", "-c", "[ -f /inputs/ontology.json ] && export CASCODE_DOCLABEL_ONTOLOGY=/inputs/ontology.json; exec cascode serve --skill skills/doclabel --arm pair_step --s1-wire systemone --s1-model http://decider:8080 --s2-model \"$$CASCODE_S2_MODEL\" --calibration auto --host 0.0.0.0 --port 8095 --out /data/serve"]
-    environment:
-      CASCODE_GATEWAY_URL: http://gateway:8080
-      CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
-      CASCODE_DECIDER_MODEL: local/${DECIDER_MODEL:-}
-      CASCODE_S2_MODEL: ${SYSTEM2_MODEL:-${CASCODE_S2_MODEL:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}}   # S-244
-    volumes:
-      - cascode-data:/data
-      - ${CASCODE_DOCLABEL_DIR:-../.state/cascode/inputs}:/inputs:ro   # empty: the bundled sample ontology
-    ports:
-      - "127.0.0.1:${CASCODE_PORT:-8095}:8095"
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/health', timeout=3)"]
-      interval: 10s
-      retries: 30
-    depends_on:
-      gateway: {condition: service_started}
-
   # The desktop's web server (D4; docs/desktop-plan.md): one origin for the desktop and the products' MCP servers, a second
   # for the MCP Apps sandbox proxy. deploy/caddy/Caddyfile. On the host's network, so it reaches the servers that
   # scripts/desktop.sh starts on 127.0.0.1 (a rootless container's host.containers.internal would not see a loopback-only
@@ -182,5 +158,4 @@ services:
       - ../.state/desktop:/srv/gen:ro
 
 volumes:
-  cascode-data:
   gateway-logs:
