@@ -163,6 +163,43 @@ What the sources do not cover:
 - New skills grown from delegations that recur.
 - The whole loop running locally on one 8 GB Pascal GPU and a CPU.
 
+What the Dec 14 voice trials showed (scratchpad, not the repo):
+- **Small talkers broke when they held the loop.**
+  - LFM3-1.7B and K2-Horizon 3.7B, given Pipecat's delegate tool and its 1,100-token instruction, never called the tool. K2 said "I'm delegating it now" anyway.
+  - Gemma, given turns the decider was unsure of, said "Timer set" with nothing set, and made up a saved note.
+- **The same models did well on narrow, context-controlled jobs.**
+  - In a 20-request text trial: the decider routed each turn (0.3–0.5 s), LFM3 on the GPU filled a fixed JSON form (0.4 s), Gemma only talked, and Haiku 5.5 got lookups in a fresh `claude -p` with the person's words verbatim.
+  - 19 of 20 requests went where they should, and Haiku answered every lookup correctly.
+- **Pipecat's backend shares one conversation and gets everything said since the last handoff.** A task with the words verbatim and a pointer to the transcript kept the worker's context small.
+
+## Pattern 9: a System 2 that makes itself unnecessary (added Dec 14)
+
+Pete's framing, Dec 14:
+- Cascode is about System 1 being adequate.
+- System 2 is "an expensive router" that optimises toward cheaper routes taking over for it, by writing rules, training models and calibrating deciders.
+- Above the Cascode instances sits Substrate's manager: it hands task units out, and a separate process picks the workers by evidence. The hope is that a local model can play it.
+
+A search on Dec 14 looked for work since the Dec 10 survey that combines an orchestrator, learned routing, and distillation from the orchestrator's decisions. Figures come from abstracts, plus model summaries of truncated HTML where marked; check them against the papers before citing.
+
+| Source | What it does | How close |
+| --- | --- | --- |
+| [Inter-Cascade](https://arxiv.org/abs/2509.22984) (Wu and others, 2025, rev. Feb 2026) | When the strong model answers a deferred query, it also writes a reusable "strategy"; similar strategies are put in the weak model's prompt later. The strong model goes from "a temporary helper into a long-term teacher". Strong-model calls down up to 48.05%, cost down up to 49.63%. | The closest to a System 2 that teaches. It teaches through retrieval, not training, and gives an overall rate, not a falling one. |
+| [EvoRouter](https://arxiv.org/abs/2610.35690) (Xiao and others, Oct 2026) | A router configures multi-agent serving (models, collaboration modes, agent counts, rounds, skills). It is trained by on-policy distillation from a privileged teacher that uses "routing insights" drawn from measured performance and cost, and loops on its own new trajectories. 68.69% accuracy, 7.23 points over the best routing baseline, 50.95% less compute. | A learned router from measured outcomes, with a self-improvement loop; no manager over projects. |
+| [AgentGate](https://arxiv.org/abs/2604.06696) (Cheng and others, Apr 2026) | A 3B–7B edge router (LoRA): stage one chooses a single-agent call, a multi-agent plan, a direct answer or escalate; stage two fills in the agent, the arguments or the plan. Below a confidence threshold it falls back to a cloud model. Action accuracy 0.94 (summary). | The same split as the trial's decider plus LFM3 form-filler. The fallback teaches nothing. |
+| [Handoff Curves](https://arxiv.org/abs/2610.15993) (Matos, Liu, Zhang; Huawei, Oct 2026) | 34,204 runs over BFCL, tau-retail and MultiWOZ, with routers trained on measured success and cost across three Qwen sizes. Handing off later in a task "does not establish an improvement in utility over initial selection" on BFCL or MultiWOZ. | Evidence for choosing the right worker at the start over switching mid-task. |
+| [Program Distillation](https://arxiv.org/abs/2611.19461) (Zheng, Ren, He; Nov 2026) | "System 2 to System 0": the LLM supplies task knowledge while learning, and a CPU-only program runs the policy in use. 0.728 against PPO's 0.656 and "Jev-like decision models" at 0.239 on its 27-task PDBench. | System 2 leaving behind a program, once. Pete's "writing rules" option at its fullest. |
+| [BoundaryRouter](https://arxiv.org/abs/2605.07180) (Wang and others, May 2026) | Without training, chooses between direct LLM inference and a full agent, using a small memory of both systems' outcomes on seed cases. 60.6% less time than the agent. | Reusing past decisions on similar cases, one of Pete's "techniques". |
+| [LAMaS](https://arxiv.org/abs/2601.10560) (Shi, Zheng, Lou; Jan 2026, rev. Nov 2026) | A learned orchestrator builds a plan of operators for each query; a small model trained on its traces stops work that is no longer needed. Over 50% lower latency. | A small model trained on an orchestrator's own traces. |
+| [Agent distillation survey](https://arxiv.org/abs/2609.36630) (Luo and others, Sep 2026) | A taxonomy of where a teacher agent's knowledge persists: "models, artifacts, or harnesses". | The catalog of how System 2 can teach: models (a trained System 1), artifacts (rules, programs, strategies), harnesses (skills, tools). |
+| Small trained classifiers in the System 1 role: [L2D-Clinical](https://arxiv.org/abs/2604.13285), [DiSRouter](https://arxiv.org/abs/2510.19208), [LLM-to-BERT distillation](https://aclanthology.org/2025.coling-industry.11.pdf) | BERT- or RoBERTa-sized classifiers that learn when to defer to an LLM, or route on labels from measured outcomes. | A BERT-sized System 1, distilled once System 2's labels pile up (Cascode's `plan.md` already lists this route, with Cache & Distil as its prior art). |
+
+What the search did not find:
+- Work measuring the escalation rate falling over time as the cheap path learns, which is Pete's health measure.
+- A manager over projects whose routine decisions compile into a learned System 1.
+- Workers chosen for the manager by measured evidence, as Morphogen does.
+
+The parts exist separately: teaching through strategies or distillation, learned routers from measured outcomes, small classifiers that defer to an LLM, and a router with a fill-in stage and a confidence-gated fallback. The combination, and a falling escalation rate as the stated goal, appear open.
+
 ## Where a manager agent should live
 
 The prior art points to two MAPE-K loops at two levels, not one. Morphogen stays the lower loop over each cell; a stack manager in Substrate is the upper loop over everything, and it is the agent Pete talks to.
