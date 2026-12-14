@@ -134,7 +134,7 @@ def main():
                               "--calibration", "auto", "--port", str(port), "--out", f"{OUT}/learner/{skill}"],
                              cwd=graphboard, env=env, stdout=open(f"{OUT}/{skill}.log", "w"), stderr=subprocess.STDOUT)
         procs.append(p)
-        up(f"http://127.0.0.1:{port}/", p, skill)
+        up(f"http://127.0.0.1:{port}/health", p, skill)
     times["learner"] = round(time.time() - t)
     log("learner up")
 
