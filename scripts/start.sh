@@ -88,12 +88,19 @@ if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)
 fi
 # The boards are kept in Cognee (S-253; scripts/memory.sh serves it): COGNEE_URL, when set, is graphboard.yaml's top-level
 # cognee (graphboard's default is 127.0.0.1:8096). The S-247 form, recall: {cognee: URL}, is moved there: graphboard refuses it.
+# The learner's two services (memory.sh serves them; S-258, S-259) are its `learner:`, written when the file names none:
+# a learner the person set stays.
 _cognee=$(env_value COGNEE_URL || true)
+_adopt=$(env_value LEARNER_ADOPT_PORT || true); _match=$(env_value LEARNER_MATCH_PORT || true)
+[ -f "$root/graphboard.yaml" ] || : > "$root/graphboard.yaml"
 if [ -f "$root/graphboard.yaml" ]; then
-  python3 - "$root/graphboard.yaml" "$_cognee" <<'PY'
+  python3 - "$root/graphboard.yaml" "$_cognee" "${_adopt:-8098}" "${_match:-8099}" <<'PY'
 import sys, yaml
-path, url = sys.argv[1], sys.argv[2]
+path, url, adopt, match = sys.argv[1:5]
 said = yaml.safe_load(open(path)) or {}
+learner = None
+if "learner" not in said:
+    learner = said["learner"] = {"adopt-term": f"http://127.0.0.1:{adopt}", "match-terms": f"http://127.0.0.1:{match}"}
 recall = said.get("recall")
 old = recall.pop("cognee", None) if isinstance(recall, dict) else None
 if isinstance(recall, dict) and not recall:
@@ -101,7 +108,7 @@ if isinstance(recall, dict) and not recall:
 url = url or said.get("cognee") or old
 if url:
     said["cognee"] = url
-if old is not None or (url and url != yaml.safe_load(open(path)).get("cognee")):
+if learner or old is not None or (url and url != (yaml.safe_load(open(path)) or {}).get("cognee")):
     open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
 PY
 fi

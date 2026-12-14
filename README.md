@@ -40,13 +40,14 @@ is a manager in Substrate as the one you talk to, loading graphboard's skills an
 agent (S-239; `docs/research/manager-agent-prior-art.md`). It is not built yet.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
-NIM models (`AGENT_MODEL`, default `nim/z-ai/glm-5.3-flash`, and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
+NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
 Delete ROOT's `graphboard.yaml` to use your login.
 
 ## Memory (Cognee)
 
     scripts/memory.sh                # the extractor and embedder, then Cognee with graphboard's plugins on 127.0.0.1:8096
     scripts/memory.sh --no-models    # Cognee only, when the two models already run
+    scripts/memory.sh --no-learner   # without the learner's two services
 
 Set `MEMORY_MODELS_DIR` (the two GGUFs, under the names `EXTRACTOR_MODEL` and `EMBEDDER_MODEL`) in `.env`. Cognee is
 installed at its pin into `COGNEE_HOME` (default `~/.local/share/substrate/cognee`) from `deploy/cognee/requirements.txt`, the
@@ -56,6 +57,13 @@ in Cognee (S-253): Cognee must be running for any board to open. `start.sh` writ
 there. Needs graphboard with `graphboard_cognee` (Graphboard#11).
 With `FACTCHECK_URL` set to a `cascode serve --skill skills/factcheck` (Cascode#15), each extracted edge is put to
 Cascode, and a confident `drop_fact` leaves it out; held or failed, the quote rule's answer stands. Off by default.
+
+**The learner** (graphboard's `learner.py`, S-258): memory.sh also serves graphboard's two skills with Cascode,
+`skills/learner/adopt-term` on 127.0.0.1:8098 (`LEARNER_ADOPT_PORT`) and `skills/learner/match-terms` on 8099
+(`LEARNER_MATCH_PORT`), from the pinned harness and graphboard, through the gateway: System 1 is the decider, System 2
+`SYSTEM2_MODEL` (S-259). `start.sh` names them as `learner:` in the agent's `graphboard.yaml` unless it names a learner
+already. Their decisions, and the person's verdicts as outcomes, are kept in `LEARNER_HOME` (default
+`~/.local/share/substrate/learner`).
 
 ## The desktop
 
