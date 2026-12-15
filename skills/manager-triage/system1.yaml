@@ -1,0 +1,74 @@
+system1: v0
+name: manager-triage
+version: 0.1.0
+observers:
+  next-action:
+    question:
+      type: choice
+      text: Which action comes next?
+      instructions: Answered by the Cascode harness; its text is x-cascode.instructions in this file.
+      options:
+        reply: answer, acknowledge or ask the owner, in a few lines
+        work: 'have the work done: start, change or stop a worker'
+    adapters:
+      cascode: observers/next-action.cascode.yaml
+policies:
+  reply:
+    when:
+      observer: next-action
+      match: reply
+      min_confidence: 0.5
+    do: scripts/act.py
+    status: proposed
+    contract:
+      effects:
+      - tool: reply
+        risk: read
+  work:
+    when:
+      observer: next-action
+      match: work
+      min_confidence: 0.7
+    do: scripts/act.py
+    status: proposed
+    contract:
+      effects:
+      - tool: work
+        risk: write
+guards:
+  effect_allowlist: true
+fallback: model
+x-cascode:
+  spec: 0-draft
+  config_version: 1
+  instructions: 'You are the manager of a portfolio of projects for one person, the owner, and you never do project
+    work yourself. You see the owner''s message. Choose reply when the turn ends with you talking: answering a question,
+    giving an opinion or a recommendation, thinking a design through, explaining, or asking the owner something
+    first. Choose work when the message asks for something to be done or lets work go ahead: code, files, commands,
+    a trial, research, a commit or pull request, starting, changing or stopping running work. A short go-ahead (yes,
+    ok, do it, merged) after a proposal means work.'
+  gate:
+    read: 0.5
+    write: 0.7
+    destructive: 0.9
+    finish: 0.5
+  encoder:
+    history_steps: 0
+    budget_tokens: 4000
+  escalate: true
+  actions:
+    reply:
+      description: answer, acknowledge or ask the owner, in a few lines
+    work:
+      description: 'have the work done: start, change or stop a worker'
+  environments:
+  - id: request
+    kind: harness-builtin
+    ref: cascode.serve.RequestEnv
+  state_observer: observers/state.py
+  pins:
+    skill_md_sha256: f96e03d6b9ea04b88322707b0c3d2bb41c08bf76cf230f3ede7e85bb88385980
+    files:
+      observers/next-action.cascode.yaml: 30aac240953d0a706132bf11b2381d7e933246551b087211acdf655ed01551c8
+      observers/state.py: bbd12f1ed1d6b69096e28efd6f3ae96732f2470166810f4b52ce2ae5b79900dd
+      scripts/act.py: eedddfd87869553b243af3f1c472b10a3f79fcba6c1de4e6eb582e543de04615
