@@ -1,10 +1,12 @@
 # Substrate
 
-Substrate composes three projects into one agent stack that starts blank from a conversation (S-224, S-228):
+Substrate composes four projects into one agent stack that starts blank from a conversation (S-224, S-228):
 
 - **graphboard**: the map and memory: typed graphs whose items cite their sources, with the skills and tools to work them.
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed.
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin and MCP server).
+- **Viewspace**: the desktop, one web page of windows: the other three's views (an MCP Apps host) and web UIs, with one
+  sign-in for them all (S-274, S-279).
 
 graphboard's memory beyond the board is **Cognee** (S-246, S-247), run with graphboard's plugins on its own embedded
 stores (SQLite, LanceDB, Ladybug; no Postgres) and two local models on the GPU.
