@@ -18,8 +18,8 @@ clone() {
 pin() { awk -v n="$1:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml"; }
 
 # 1. every pin resolves
-for name in morphogen graphboard cascode cognee; do
-  case $name in cascode) sib="Dual-Process Harness";; morphogen) sib=Morphogen;; *) sib=$name;; esac
+for name in morphogen graphboard cascode cognee viewspace; do
+  case $name in cascode) sib="Dual-Process Harness";; morphogen) sib=Morphogen;; viewspace) sib=Viewspace;; *) sib=$name;; esac
   sha=$(pin $name)
   [ -n "$sha" ] || { warn "$name: no pin in repos.yaml"; continue; }
   repo=$(clone $name "$sib") || { echo "pins: $name: no local clone, skipped"; continue; }
@@ -38,6 +38,8 @@ cascode|Dual-Process Harness|cascode/mcp_server.py|stored once, as x-cascode.ins
 graphboard|graphboard|mcp_server.py|def note(words: str, source|deploy/dogfood-plugin/instructions.md rule 3 (friction notes)
 graphboard|graphboard|graphboard_cognee/server.py|/graphboard/v1|compose's cognee (Cognee with graphboard's plugins, S-247, S-267)
 cognee|cognee|cognee/api/client.py|app = FastAPI(|graphboard_cognee.server wraps Cognee's app
+viewspace|Viewspace|Caddyfile|servers.caddy|start.sh writes the desktop's routes as servers.caddy (S-274)
+viewspace|Viewspace|web/app.js|config.startHint|start.sh gives the desktop its words (S-274)
 TABLE
 
 if [ "$bad" -gt 0 ]; then

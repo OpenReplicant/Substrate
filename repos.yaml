@@ -18,6 +18,12 @@ cognee:
   url: https://github.com/topoteretes/cognee
   branch: main
   checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran
+# Viewspace, the desktop (S-274): windows of the products' ui:// views and of web UIs, behind its own Caddyfile.
+# scripts/start.sh mounts this commit into compose's desktop and writes the words it shows (.state/desktop).
+viewspace:
+  url: https://github.com/OpenReplicant/Viewspace
+  branch: main
+  checked: 6c6ecfb26dc725253d236efff33a2ab11e2cedff   # 2026-12-15 main after #1 (no product words; its Caddyfile; a Go module)
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode

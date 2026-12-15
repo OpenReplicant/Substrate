@@ -93,12 +93,12 @@ in `.state/desktop/apps.json`, and the page may frame only those origins. Each a
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
 
-For the products' views it is an MCP Apps host (`desktop/`, `docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
+The desktop is [Viewspace](https://github.com/OpenReplicant/Viewspace) (S-274), pinned in `repos.yaml` and run by compose's `desktop` service behind its own Caddyfile; `start.sh` gives it Substrate's words and routes (`.state/desktop`). For the products' views it is an MCP Apps host (`docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
 MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view standard), so it also works in any other MCP
 Apps host, and each product stays a standalone product. A view runs as a sandboxed iframe on a second origin and reaches
 its server only through the host, which relays the call under the same gates as an agent's. Opening a view runs its
 linked tool only when it is read-only and takes no arguments. One Caddy origin serves the page and proxies
-`/mcp/<product>/`. `desktop/README.md` has the details; `scripts/tests/desktop_e2e.sh` is the browser check
+`/mcp/<product>/`. Viewspace's README has the details; `scripts/tests/desktop_e2e.sh` is the browser check
 (containers; not part of `test.sh`; `E2E_SHOTS=DIR` also saves screenshots).
 
 ## The rest

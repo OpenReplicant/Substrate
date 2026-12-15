@@ -115,7 +115,7 @@ with sync_playwright() as p:
     # a saved layout with a tiny window is not restored: the desktop falls back to its default
     bad_layout = json.loads(probs)
     bad_layout["floatingGroups"] = [{"data": {"views": [], "id": "x"}, "position": {"left": 0, "top": 0, "width": 40, "height": 30}}]
-    page.evaluate("l => localStorage.setItem('substrate.desktop.layout.v2', l)", json.dumps(bad_layout))
+    page.evaluate("l => localStorage.setItem('viewspace.layout.v2', l)", json.dumps(bad_layout))
     page.reload()
     until(page, "() => !!window.desktop && document.querySelectorAll('#home .card').length >= 1")
     page.wait_for_timeout(500)
