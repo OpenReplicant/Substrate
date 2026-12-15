@@ -261,7 +261,13 @@ profiles="--profile agent --profile desktop"
 apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
-[ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
+if [ -n "${DESKTOP_FIXTURE:-}" ]; then
+  # Viewspace's test server, in Go: built once per pin (needs Go on the host only for this)
+  [ -x "$viewspace/bin/viewspace-fixture" ] || {
+    command -v go >/dev/null || { echo "start.sh: DESKTOP_FIXTURE=1 needs Go, to build Viewspace's cmd/viewspace-fixture" >&2; exit 1; }
+    (cd "$viewspace" && CGO_ENABLED=0 go build -trimpath -o bin/viewspace-fixture ./cmd/viewspace-fixture) >&2; }
+  services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"
+fi
 ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphogen=$judge_port fixture=$DESKTOP_FIXTURE_PORT"
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
@@ -274,7 +280,7 @@ SERVERS = {
     "graphboard": {"title": "graphboard", "about": "Memory and knowledge as a graph: what the agent remembers, with its sources.",
                    "viewTitles": {"ui://graphboard/board": "Memory graph"}},
     "morphogen": {"title": "Morphogen", "about": "Measures and judges changes, so the agent never grades its own work."},
-    "fixture": {"title": "Fixture", "about": "A test server with one view (Viewspace's dev/fixture_server.py)."},
+    "fixture": {"title": "Fixture", "about": "A test server with one view (Viewspace's cmd/viewspace-fixture)."},
 }
 APPS = {
     "agent": {"title": "Agent", "window": "Terminal",
