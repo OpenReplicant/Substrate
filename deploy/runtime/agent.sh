@@ -1,0 +1,27 @@
+#!/bin/sh
+# The agent's container (compose's agent; S-271): the agent runs in one tmux session, `agent`, and every place you talk
+# to it attaches to that session, so they are one conversation: the desktop's Agent window (ttyd, a terminal in a web
+# page) and your terminal (scripts/start.sh). Closing either leaves the agent running; /exit in it ends the session, and
+# the next attach starts a new one.
+#
+#   agent.sh serve      # the container's process: prepare graphboard's scripts, start the session, serve it with ttyd
+#   agent.sh session    # attach to the session (start it when there is none): what start.sh runs in your terminal
+# From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_ARGS (more words for graphboard's
+# agent, split on spaces), AGENT_TERMINAL_PORT (ttyd's, on the host's loopback).
+set -eu
+gb=$SUBSTRATE_GRAPHBOARD
+case "${1:-}" in
+  run) shift; exec "$gb/graphboard.py" agent "$AGENT_ROOT" ${AGENT_ARGS:-} ;;
+  session) exec tmux new-session -A -s agent sh "$0" run ;;
+  serve)
+    uv sync --quiet --script "$gb/graphboard.py"
+    uv sync --quiet --script "$gb/mcp_server.py"
+    tmux new-session -d -s agent -x 160 -y 48 sh "$0" run
+    tmux set-option -g mouse on          # the wheel scrolls the agent's output in the web terminal
+    tmux set-option -g history-limit 20000
+    # ttyd: loopback only (-i lo), writable (-W), and only from its own page (-O: a WebSocket whose Origin is not its
+    # own host is refused, so another site open in your browser cannot type into the agent)
+    exec ttyd -i lo -p "$AGENT_TERMINAL_PORT" -W -O -t titleFixed=Agent -t disableLeaveAlert=true \
+      sh "$0" session ;;
+  *) echo "usage: agent.sh serve|session|run" >&2; exit 2 ;;
+esac

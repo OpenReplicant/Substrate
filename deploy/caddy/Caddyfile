@@ -5,7 +5,7 @@
 # Two origins, because an MCP Apps web host must run views behind a sandbox proxy on another origin: the desktop on
 # DESKTOP_PORT, the sandbox proxy files on DESKTOP_SANDBOX_PORT. Both bind to loopback only.
 #   /srv/web  desktop/web (read-only)
-#   /srv/gen  .state/desktop: config.json (sandboxOrigin, agentRoot) and servers.json, written by scripts/start.sh
+#   /srv/gen  .state/desktop: config.json (sandboxOrigin, agentRoot), servers.json and apps.json, written by scripts/start.sh
 {
 	admin off
 	auto_https off
@@ -29,9 +29,10 @@ http://:{$DESKTOP_PORT} {
 	bind 127.0.0.1
 
 	header {
-		# What desktop/web needs and nothing more: no inline script or style, views only in frames from the sandbox origin.
+		# What desktop/web needs and nothing more: no inline script or style, frames only from the sandbox origin (the
+		# products' views) and from the web UIs it opens as windows (DESKTOP_FRAME_SRC, from start.sh's apps.json).
 		# Same as desktop/dev/serve.py's.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:{$DESKTOP_SANDBOX_PORT}; object-src 'none'; base-uri 'none'; form-action 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:{$DESKTOP_SANDBOX_PORT} {$DESKTOP_FRAME_SRC}; object-src 'none'; base-uri 'none'; form-action 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Cache-Control no-store
@@ -42,13 +43,16 @@ http://:{$DESKTOP_PORT} {
 	import mcp graphboard {$DESKTOP_GRAPHBOARD_PORT}
 	import mcp morphogen {$DESKTOP_MORPHOGEN_PORT}
 	import mcp fixture {$DESKTOP_FIXTURE_PORT}
-	import mcp agent {$DESKTOP_AGENT_PORT}
 
 	handle /config.json {
 		root * /srv/gen
 		file_server
 	}
 	handle /servers.json {
+		root * /srv/gen
+		file_server
+	}
+	handle /apps.json {
 		root * /srv/gen
 		file_server
 	}

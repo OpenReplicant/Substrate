@@ -233,30 +233,35 @@ services:
       interval: 2s
       retries: 60
 
-  # The agent you talk to (graphboard's agent: Claude Code with its boards and the parts' MCP servers; S-239 plans a
-  # manager in its place), run by scripts/start.sh as `compose run --rm agent` in your terminal. It sees its root, its
-  # own home (ROOT.home, at /home/agent), the parts it runs read-only, and nothing else of the host (S-266): not ~/.claude,
-  # not .env, not ROOT.operator. Read-only too: the judge's records and main (merging is the operator's, S-234), and
-  # graphboard's clone's config and hooks (its .git is writable: the agent's workspace is a worktree of it, and its
-  # config and hooks would run on the host). Its secrets come from start.sh by name.
+  # The agent you talk to (the manager, S-270: graphboard's agent with Substrate's opening text), in one tmux session
+  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd on 127.0.0.1:AGENT_TERMINAL_PORT) both
+  # attach to, so they are one conversation (S-271; deploy/runtime/agent.sh). It keeps running when both close;
+  # scripts/down.sh stops it. It sees its root, its own home (ROOT.home, at /home/agent), the parts it runs read-only,
+  # and nothing else of the host (S-266): not ~/.claude, not .env, not ROOT.operator. Read-only too: the judge's records
+  # and main (merging is the operator's, S-234). Its secrets come from start.sh by name.
   agent:
     profiles: [agent]
     <<: *runtime
-    stdin_open: true
-    tty: true
     working_dir: ${AGENT_ROOT:-/nonexistent}
     environment:
       HOME: /home/agent
       TMPDIR: /home/agent/.tmp
-      TERM: ${TERM:-xterm-256color}
+      TERM: xterm-256color
+      SUBSTRATE_GRAPHBOARD:
+      AGENT_ROOT:
+      AGENT_ARGS:
+      AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
       GRAPHBOARD_GATEWAY_KEY:
       COGNEE_API_KEY:
       CASCODE_SKILLS:
       CASCODE_STATE:
       CASCODE_BIN:
       PYTHONPATH:
-    entrypoint: ["sh", "-c", "uv sync --quiet --script \"$$0/graphboard.py\" && uv sync --quiet --script \"$$0/mcp_server.py\" && exec \"$$0/graphboard.py\" agent \"$$@\"",
-                 "${SUBSTRATE_GRAPHBOARD:-/nonexistent}"]
+    entrypoint: ["sh", "${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh", "serve"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${AGENT_TERMINAL_PORT:-8806}/"]
+      interval: 2s
+      retries: 300
     volumes:
       - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
       - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
@@ -266,6 +271,7 @@ services:
       - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
       - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
       - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
+      - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:ro
@@ -313,27 +319,22 @@ services:
       interval: 2s
       retries: 90
 
-  # The agent's environments (docs/environment-views.md): desktop/env/agent_server.py runs one headless turn of the agent
-  # per chat message, so it sees what the agent sees (extends agent). DESKTOP_AGENT=stub: a labelled stand-in.
-  desktop-agent:
+  # Cognee's own web UI (cognee/cognee-ui, built from the commit repos.yaml pins Cognee at) on 127.0.0.1:COGNEE_UI_PORT,
+  # a window of the desktop (S-271). Your browser calls Cognee itself (COGNEE_URL; memory.sh lets this origin in), and you
+  # sign in as default_user@example.com with COGNEE_PASSWORD.
+  cognee-ui:
     profiles: [desktop]
-    extends: {service: agent}
-    stdin_open: false
-    tty: false
+    image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /app/.next/cache]
     environment:
-      DESKTOP_AGENT:
-      DESKTOP_AGENT_STATE:
-    entrypoint: ["sh", "-c", "py=\"$$0\"/.venv/bin/python; server=\"$$1\"/agent_server.py; port=$$4; if [ \"$$DESKTOP_AGENT\" = stub ]; then set -- --stub; else set -- --root \"$$2\" --graphboard \"$$3\"; fi; exec \"$$py\" \"$$server\" \"$$@\" --state \"$$DESKTOP_AGENT_STATE\" --port \"$$port\"",
-                 "${SUBSTRATE_HARNESS:-/nonexistent}", "${SUBSTRATE_DESKTOP:-/nonexistent}/env", "${AGENT_ROOT:-/nonexistent}",
-                 "${SUBSTRATE_GRAPHBOARD:-/nonexistent}", "${DESKTOP_AGENT_PORT:-8805}"]
-    command: []
-    volumes:
-      - ../desktop/env:${SUBSTRATE_DESKTOP:-/nonexistent}/env:ro
-      - ${DESKTOP_AGENT_STATE:-/nonexistent}:${DESKTOP_AGENT_STATE:-/nonexistent}
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${DESKTOP_AGENT_PORT:-8805}/mcp"]
-      interval: 2s
-      retries: 60
+      HOSTNAME: 127.0.0.1
+      PORT: ${COGNEE_UI_PORT:-8807}
+      COGNEE_BACKEND_URL: ${COGNEE_URL:-http://127.0.0.1:8096}
+      NEXT_TELEMETRY_DISABLED: "1"
 
   # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.
   desktop-fixture:
@@ -367,7 +368,8 @@ services:
       DESKTOP_GRAPHBOARD_PORT: ${DESKTOP_GRAPHBOARD_PORT:-8802}
       DESKTOP_MORPHOGEN_PORT: ${AGENT_JUDGE_PORT:-8095}
       DESKTOP_FIXTURE_PORT: ${DESKTOP_FIXTURE_PORT:-8804}
-      DESKTOP_AGENT_PORT: ${DESKTOP_AGENT_PORT:-8805}
+      # the web UIs the desktop shows as windows (start.sh): their origins, for the page's frame-src
+      DESKTOP_FRAME_SRC: ${DESKTOP_FRAME_SRC:-}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ../desktop/web:/srv/web:ro
