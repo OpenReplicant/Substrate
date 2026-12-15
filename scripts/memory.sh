@@ -28,6 +28,7 @@ home=$(env_value COGNEE_HOME || true); home=$(realpath -m "${home:-$HOME/.local/
 port=$(env_value COGNEE_PORT || true); port=${port:-8096}
 extractor=$(env_value EXTRACTOR_PORT || true); extractor=${extractor:-8093}
 embedder=$(env_value EMBEDDER_PORT || true); embedder=${embedder:-8094}
+cognee_ui=$(env_value COGNEE_UI_PORT || true); cognee_ui=${cognee_ui:-8807}
 # Cascode's fact check on each extracted edge (graphboard_cognee/factcheck.py): a `cascode serve --skill skills/factcheck`
 factcheck=$(env_value FACTCHECK_URL || true); check=${factcheck:+ --cascode $factcheck}
 d=$(dirname "$home")
@@ -86,6 +87,8 @@ EMBEDDING_MAX_COMPLETION_TOKENS=7680
 # A cognify that names ontologies (graphboard's gb- keys) follows their equivalences and bridges (S-255); about 5 s
 # for gist, BFO and the bridge, 14 s with schema.org, and nothing when no ontology is named
 ONTOLOGY_REASONING=owl_rl
+# Cognee's own UI (compose's cognee-ui, a desktop window; S-271) calls Cognee from your browser, from this origin
+CORS_ALLOWED_ORIGINS=http://127.0.0.1:$cognee_ui
 EOF
 chmod 600 "$home/.env"
 

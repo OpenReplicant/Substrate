@@ -8,8 +8,9 @@
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
 #   AGENT_CONTAINER=0 scripts/start.sh [ROOT] # the agent on the host instead, its judge a child of its own
 #   SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepare everything, start no container or agent, print what would run
-# It also brings up the judge and the desktop for ROOT (S-269; http://127.0.0.1:8100), which stay when the agent ends;
-# scripts/desktop.sh is this without the agent, scripts/down.sh stops it all.
+# It also brings up the judge and the desktop for ROOT (S-269; http://127.0.0.1:8100). The agent runs in a tmux session
+# in its container that this terminal and the desktop's Agent window both attach to (S-271): one conversation. Detach
+# here with Ctrl-b d and it keeps running; /exit ends it. scripts/desktop.sh is this without the agent, scripts/down.sh stops it all.
 set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
@@ -156,35 +157,46 @@ export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir 
 # its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 
-# The judge and the desktop for this root (S-269): the desktop's servers, its view of the agent (DESKTOP_AGENT=stub: a
-# labelled stand-in; off: none), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what changed (another root).
+# The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
+# windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
+# changed (another root).
 gen="$ROOT/.state/desktop"; mkdir -p "$gen"
 _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
-  DESKTOP_AGENT_PORT="$(_p DESKTOP_AGENT_PORT 8805)" DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_DESKTOP="$ROOT/desktop" \
-  DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" DESKTOP_AGENT="${DESKTOP_AGENT:-agent}" \
-  DESKTOP_AGENT_STATE="$gen/agent-$(printf %s "$root" | cksum | cut -d' ' -f1)"
+  DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_DESKTOP="$ROOT/desktop" \
+  DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
+  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg"
 harness_env
-mkdir -p "$DESKTOP_AGENT_STATE"
-services="judge desktop-cascode desktop-graphboard desktop"; servers="cascode graphboard morphogen"
-[ "$DESKTOP_AGENT" = off ] || { services="$services desktop-agent"; servers="agent $servers"; }
+services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
+# the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Caddy's CSP)
+apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT"
+[ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
+DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
-python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" <<'PY'
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" <<'PY'
 import json, sys
-gen, box, servers, root = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4]
+gen, box, servers, root, apps = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split()
 json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root}, open(f"{gen}/config.json", "w"))
-titles = {"agent": "Agent", "cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
+titles = {"cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
 json.dump([{"name": n, "title": titles.get(n, n), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
+# what each window is; desktop/web/app.js has the words, apps.json says where
+json.dump([{"name": n, "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 PY
 # what a desktop of another root (or with other options) ran and this one does not
 # (never `rm` with no names: that removes every service)
-_old=$(for s in desktop-agent desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "$s";; esac; done)
+_old=$(for s in desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "$s";; esac; done)
 [ -z "$_old" ] || compose $profiles rm -sf $_old >/dev/null 2>&1 || true
-compose $profiles up -d --wait $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
+# --remove-orphans: a service this compose file no longer has (desktop-agent, before S-271)
+compose $profiles up -d --wait --remove-orphans $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
 echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
-echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
-[ "$container" = 1 ] || exec "$graphboard/graphboard.py" agent "$root" "$@"
-compose --profile agent run --rm --name "substrate-agent-$$" agent "$root" "$@"
+[ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
+                          exec "$graphboard/graphboard.py" agent "$root" "$@"; }
+# The agent's container keeps running between starts (compose recreates it for another root or other arguments); this
+# terminal attaches to its session, as the desktop's Agent window does
+export AGENT_ARGS="$*"
+compose --profile agent up -d --wait agent >&2 || { echo "start.sh: the agent did not start (scripts/logs.sh agent)" >&2; exit 1; }
+echo "The agent in $root (skills in skills/), also in the desktop's Agent window. Ctrl-b d leaves it running; /exit ends it."
+compose --profile agent exec agent sh "$SUBSTRATE_DEPLOY/runtime/agent.sh" session

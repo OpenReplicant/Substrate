@@ -46,7 +46,9 @@ Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is 
 
 The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): Claude Code with graphboard's boards
 and the parts' MCP servers, opened by Substrate's text (`deploy/manager/about.md`) in place of graphboard's, and working
-in a plain folder, `ROOT/work`. The desktop's chat carries on the terminal's latest conversation and shows it.
+in a plain folder, `ROOT/work`. It runs in a tmux session in its container that your terminal and the desktop's Agent
+window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
+and the agent keeps running; `/exit` ends it, and the next attach starts a new one; `scripts/down.sh` stops it.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
 NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
@@ -79,13 +81,17 @@ already. Their decisions, and the person's verdicts as outcomes, are kept in `LE
     scripts/start.sh [ROOT]          # brings the desktop up for ROOT with the agent; prints http://127.0.0.1:8100/ (DESKTOP_PORT)
     scripts/desktop.sh [ROOT]        # the same without opening the agent in the terminal
 
-A web page that shows what the agent has: the skills it has learned to decide (Cascode), what it remembers (graphboard)
-and how changes to it are judged (Morphogen). It opens on a home screen with one card per product, its status and its
-views, and the agent's folder. A view opens docked and fills the page; a second one opens beside it, and further ones
+A web page that brings the parts together as windows (S-271): the agent (its terminal), the skills it has learned to
+decide (Cascode), what it remembers (graphboard, and Cognee's own UI) and how changes to it are judged (Morphogen). It
+opens on a home screen with one card per part and its windows, and the agent's folder. A window is one of two kinds: a
+product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
+agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
+commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`). `start.sh` lists the web UIs
+in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
 
-It is an MCP Apps host (`desktop/`, `docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
+For the products' views it is an MCP Apps host (`desktop/`, `docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
 MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view standard), so it also works in any other MCP
 Apps host, and each product stays a standalone product. A view runs as a sandboxed iframe on a second origin and reaches
 its server only through the host, which relays the call under the same gates as an agent's. Opening a view runs its
