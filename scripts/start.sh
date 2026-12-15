@@ -227,14 +227,14 @@ export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
   AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
-  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)" DESKTOP_PORT="$(_p DESKTOP_PORT 8100)"
+  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)"
 harness_env
-# Signing in to the desktop's windows (S-279): each of DESKTOP_USERS (owner) signs in once, with
-# DESKTOP_PASSWORD_<NAME> (the browser's own prompt, at the gateway window's /_signin, checked against a bcrypt hash),
-# and is given a key made here, at each start, known only to the windows' Caddy (deploy/gateway-ui/Caddyfile); a
-# request carrying a key gets the app's credential added on its way: for the gateway's UI, a session of its admin,
-# signed in here. Passwords go to the hash by stdin, never as arguments.
-DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; GATEWAY_UI_LOGINS=""
+# Signing in to the desktop (S-279, Viewspace's "Signing in"): each of DESKTOP_USERS (owner) signs in once, at its
+# /_signin, with DESKTOP_PASSWORD_<NAME> (checked against a bcrypt hash made here), and is given a key made here, at
+# each start, known only to the desktop's Caddy; a request to a web UI it serves (apps.caddy) carrying a key gets that
+# user's credential for it: for the gateway's UI, a session of its admin, signed in here. Passwords go to the hash by
+# stdin, never as arguments.
+DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; DESKTOP_LOGINS=""
 _gwt=$(GATEWAY_ADMIN_PASSWORD="$(env_value GATEWAY_ADMIN_PASSWORD || true)" python3 -I -c '
 import json, os, sys, urllib.request
 body = json.dumps({"username": "admin", "password": os.environ["GATEWAY_ADMIN_PASSWORD"]}).encode()
@@ -250,12 +250,12 @@ for _u in ${_users:-owner}; do
   _k=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(32))')
   DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
 "; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
-"; [ -z "$_gwt" ] || GATEWAY_UI_LOGINS="$GATEWAY_UI_LOGINS$_k \"Bearer $_gwt\"
+"; [ -z "$_gwt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/gateway \"Bearer $_gwt\"
 "
 done
 unset _pw _gwt _k _h
-export DESKTOP_ACCOUNTS DESKTOP_KEYS GATEWAY_UI_LOGINS
-services="judge desktop-cascode desktop-graphboard cognee-ui gateway-ui desktop"; servers="cascode graphboard morphogen"
+export DESKTOP_ACCOUNTS DESKTOP_KEYS DESKTOP_LOGINS
+services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
 apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
@@ -265,7 +265,7 @@ DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DES
 ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphogen=$judge_port fixture=$DESKTOP_FIXTURE_PORT"
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
-python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" <<'PY'
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT" <<'PY'
 import json, sys
 gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
 SERVERS = {
@@ -291,6 +291,8 @@ json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title
 json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
 json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))
+# the web UIs the desktop's Caddy serves itself, so that it may frame them and sign them in (S-279): the gateway's
+open(f"{gen}/apps.caddy", "w").write(f"import app {sys.argv[7]}\n")
 PY
 # what a desktop of another root (or with other options) ran and this one does not
 # (never `rm` with no names: that removes every service)
@@ -299,7 +301,7 @@ _old=$(for s in desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "
 # --remove-orphans: a service this compose file no longer has (desktop-agent, before S-271)
 compose $profiles up -d --wait --remove-orphans $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
 echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
-[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in once, for its windows: http://127.0.0.1:$GATEWAY_UI_PORT/_signin   (${_users:-owner}, DESKTOP_PASSWORD_<NAME> in .env)"
+[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/_signin   (${_users:-owner}, with DESKTOP_PASSWORD_<NAME> from .env; once per start)"
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
 [ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
