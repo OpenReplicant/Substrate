@@ -1,6 +1,7 @@
 #!/bin/sh
 # Start blank, from a conversation (S-224): the stack (scripts/up.sh, when something in it does not answer), then
-# graphboard's agent over a fresh root, in its own container (compose's agent; S-266, S-267), with the dual-process
+# the manager (S-270: graphboard's agent launch with Substrate's opening text, deploy/manager/about.md, and a plain
+# working folder, ROOT/work) over a fresh root, in its own container (compose's agent; S-266, S-267), with the dual-process
 # harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin, its judge in a container of its own
 # (compose's judge), at the commits repos.yaml pins. The agent decides what to do from what you say: map, grow skills, improve them.
 #
@@ -60,7 +61,7 @@ _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}   # the judge
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -83,6 +84,9 @@ cfg = {"mcpServers": {"cascode": {
        # the skills folder is the agent's to change: it drafts a candidate on a branch and commits it for the judge (S-241);
        # merging to main stays the operator's. Read by graphboard's agent.py (dirs, tools) from its commit 2026-12-12 on.
        "dirs": [e["SK"]],
+       # the manager (S-270): its own opening text in place of graphboard's "You are graphboard", and a plain working
+       # folder in place of a checkout of graphboard's code (read by graphboard's agent.py launch() from #18 on)
+       "about": e["A"], "workspace": f"{e['R']}/work",
        "tools": [f"Read(/{e['SK']}/**)", f"Edit(/{e['SK']}/**)",   # Edit covers every file-editing tool (Claude Code 2.1)
                  f"Bash(git -C {e['SK']} status*)", f"Bash(git -C {e['SK']} log*)", f"Bash(git -C {e['SK']} diff*)",
                  f"Bash(git -C {e['SK']} switch*)", f"Bash(git -C {e['SK']} checkout*)", f"Bash(git -C {e['SK']} branch*)",
@@ -146,20 +150,9 @@ mkdir -p "$skills/.git/morphogen"
   { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
-# graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that clone's .git
-gb_git=$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")
-if [ -f "$root/agent-workspace/.git" ]; then   # a workspace made from another clone (an older root): its git is not in the containers
-  _wgit=$(sed -n 's/^gitdir: //p' "$root/agent-workspace/.git")
-  case "$_wgit" in "$gb_git"/*) ;; *)
-    echo "start.sh: $root/agent-workspace is a worktree of $(dirname "$(dirname "$(dirname "$_wgit")")"), not of the pinned graphboard," >&2
-    echo "  so git would fail in the agent's container and the desktop's. Move it aside (graphboard makes a new one):" >&2
-    echo "    mv '$root/agent-workspace' '$root/agent-workspace.old'" >&2
-    exit 1 ;;
-  esac
-fi
 export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
-  GRAPHBOARD_GIT="$gb_git" UV_PYTHON_DIR="$(uv_python_dir)"
+  UV_PYTHON_DIR="$(uv_python_dir)"
 # its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 

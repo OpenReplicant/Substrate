@@ -45,11 +45,13 @@ panel sits beside the main agent's.
 
 An MCP server (`agent`, port `DESKTOP_AGENT_PORT`, default 8805), compose's `desktop-agent` (S-269), in a container like the agent's own:
 
-- **The main agent** is graphboard's agent launched exactly as `scripts/start.sh` launches it (graphboard `agent.py`
+- **The main agent** is the manager launched exactly as `scripts/start.sh` launches it (graphboard `agent.py`
   `command`: the memory and self boards, the root's `agent-servers.json` and plugins, `graphboard.yaml`'s model, the
   permission mode and deny rules). Each message runs one headless turn of that launch (`claude -p`, the prompt on stdin,
-  `--output-format stream-json`), resuming the chat's own session, so the conversation continues. It is a session of its
-  own beside a terminal session, sharing the agent's memory and configuration.
+  `--output-format stream-json`), carrying on the latest conversation (S-270): the chat's own session, or, when the
+  terminal was used last, the terminal's session forked (`--fork-session`; the terminal's file is never written). The
+  terminal's messages are shown in the chat, marked "in the terminal"; the terminal sees what was said in the chat only
+  if it resumes the chat's session.
 - **Each sub-agent** started with the Task tool becomes an environment (`agent/<tool_use_id>`), parent `agent`, with
   its own stream (the task it was given, its messages, tool calls and result). Observe only: Claude Code has no way to
   message a running sub-agent, and the view says so.
