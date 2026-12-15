@@ -11,7 +11,7 @@ morphogen:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: a188aaaadbd3fdff0d1562a3e8b36599406ee0f3   # 2026-12-14 main after #15 (the learner's cell; board iris; the change hook)
+  checked: b6be9f2fbac5d27d17b266fa07e2b086aa9bc188   # 2026-12-14 main after #16 (the publishers' scope notes and examples for the term picker)
 # Cognee, the memory engine (S-246, S-247), run with graphboard's plugins by scripts/memory.sh; its venv comes from its
 # own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
 cognee:
@@ -22,4 +22,4 @@ cognee:
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: 0e6c30498f040c937b2afde0f5bbfa098e602be6   # 2026-12-14 main after #15 (skills/factcheck; WireStore removed; skillrun CLI; calibration and medium findings)
+  checked: eedcb66a217409b1b933760e37ee56a131bb72f5   # 2026-12-14 main after #16 (one calibration offset per action; outcome lines carry probabilities, correct, risks)
