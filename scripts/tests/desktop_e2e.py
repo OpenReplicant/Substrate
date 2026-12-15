@@ -81,14 +81,25 @@ with sync_playwright() as p:
     def layout():
         return page.evaluate("JSON.stringify(window.desktop.layout)")
 
-    def grid_groups():
-        return page.evaluate("window.desktop.groups().filter(g => g.location === 'grid').length")
+    def count(where):
+        return page.evaluate(f"window.desktop.groups().filter(g => g.location === '{where}').length")
 
-    # open each view from the bar along the top and see its handshake (ui/initialize) land in the host's audit log
-    links = page.locator("#viewnav .view-link")
-    names = [links.nth(i).get_attribute("title") or links.nth(i).inner_text() for i in range(links.count())]
+    # the MCP servers' views (Start also lists the web UIs, which have no view handshake)
+    view_titles = page.evaluate("[...window.desktop.servers.values()].flatMap(s => [...s.views.values()].map(v => v.title))")
+
+    def start_items():   # Start's (the taskbar's menu) items for the MCP views, in its order
+        page.click("#start")
+        page.locator("#start-menu").wait_for(state="visible")
+        page.wait_for_timeout(300)
+        items = page.locator("#start-menu .start-item")
+        titles = items.evaluate_all("els => els.map(e => (e.querySelector('span') || e).textContent)")
+        return [(t, items.nth(i)) for i, t in enumerate(titles) if t in view_titles]
+
+    # open each view from Start and see its handshake (ui/initialize) land in the host's audit log
+    names = [t for t, _ in start_items()]
+    page.keyboard.press("Escape")
     for i, name in enumerate(names):
-        links.nth(i).click()
+        start_items()[i][1].click()
         try:
             until(page, "() => window.desktop.audit.some(a => a.what === 'ui/initialize')", 15)
             check(True, f"opened '{name}': the view completed ui/initialize")
@@ -96,16 +107,17 @@ with sync_playwright() as p:
             check(False, f"opened '{name}': the view completed ui/initialize")
         page.evaluate("window.desktop.audit.length = 0")
         if i == 0:
-            check(page.evaluate("getComputedStyle(document.getElementById('home')).display === 'none'"), "the home screen gives way to the first view")
-            check(grid_groups() == 1, "the first view is docked and fills the workspace", f"{grid_groups()} group(s)")
+            check(count("floating") == 1 and count("grid") == 0, "the first view opens as a window floating over the home screen",
+                  f"{count('floating')} floating, {count('grid')} docked")
             page.wait_for_timeout(800)
             shot("one-view")
         if i == 1:
-            check(grid_groups() == 2, "the second view opens beside the first", f"{grid_groups()} group(s)")
+            check(count("floating") == 2, "the second view opens as a second window", f"{count('floating')} floating")
             page.wait_for_timeout(800)
             shot("two-views")
-    lay = json.loads(layout() or "{}")
-    check(not lay.get("floatingGroups"), "no view opened floating", str(len(lay.get("floatingGroups") or [])))
+    tasks = page.locator("#tasks button").count()
+    check(tasks == len(names) and count("floating") == len(names), "each view is a window of its own with a button on the taskbar",
+          f"{count('floating')} window(s), {tasks} button(s), {len(names)} view(s)")
     probs = page.evaluate("JSON.stringify(window.desktop.layout)")
     page.set_viewport_size({"width": 1000, "height": 760})
     page.wait_for_timeout(800)
@@ -120,11 +132,11 @@ with sync_playwright() as p:
     until(page, "() => !!window.desktop && document.querySelectorAll('#home .card').length >= 1")
     page.wait_for_timeout(500)
     lay = json.loads(page.evaluate("JSON.stringify(window.desktop.layout)") or "{}")
-    check(not lay.get("floatingGroups"), "a saved layout with a tiny window is not restored")
+    check(not any(g.get("position", {}).get("width", 999) < 320 for g in lay.get("floatingGroups") or []), "a saved layout with a tiny window is not restored")
 
     # the fixture view: a tool call through the bridge returns
     if fx:
-        page.locator("#viewnav .view-link", has_text="Fixture echo").first.click()
+        next(it for t, it in start_items() if t == "Fixture echo").click()
         frame = None
         for _ in range(60):
             frame = next((f for f in page.frames if f != page.main_frame and f.query_selector("#go")), None)
