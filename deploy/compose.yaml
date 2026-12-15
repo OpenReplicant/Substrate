@@ -265,12 +265,10 @@ services:
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:ro
       - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
       - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
+      - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:ro
-      - ${GRAPHBOARD_GIT:-/nonexistent}:${GRAPHBOARD_GIT:-/nonexistent}
-      - ${GRAPHBOARD_GIT:-/nonexistent}/config:${GRAPHBOARD_GIT:-/nonexistent}/config:ro
-      - ${GRAPHBOARD_GIT:-/nonexistent}/hooks:${GRAPHBOARD_GIT:-/nonexistent}/hooks:ro
 
   # The desktop (D4; docs/desktop-plan.md; S-269): the products' MCP servers for one agent's root, the agent's
   # environments, and Caddy in front of them. scripts/start.sh brings them up with that root's judge (whose server is

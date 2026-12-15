@@ -44,9 +44,9 @@ Talk to it: it maps, grows skills and improves them, with Morphogen judging the 
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
 Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
 
-The agent `start.sh` launches today is graphboard's (Claude Code with its boards and the parts' MCP servers). The plan
-is a manager in Substrate as the one you talk to, loading graphboard's skills and tools, with no separate graphboard
-agent (S-239; `docs/research/manager-agent-prior-art.md`). It is not built yet.
+The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): Claude Code with graphboard's boards
+and the parts' MCP servers, opened by Substrate's text (`deploy/manager/about.md`) in place of graphboard's, and working
+in a plain folder, `ROOT/work`. The desktop's chat carries on the terminal's latest conversation and shows it.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
 NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
