@@ -26,7 +26,7 @@ from their pinned checkouts in one image (`deploy/runtime`), each seeing only th
 
 ## Start
 
-Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) with compose; an NVIDIA GPU for the decider.
+Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) with compose; an NVIDIA GPU for the decider; Go only for the desktop's test server (`DESKTOP_FIXTURE=1`).
 
     cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY, DECIDER_MODELS_DIR and DECIDER_MODEL
     scripts/settings.sh                       # generates the missing secrets

@@ -344,14 +344,13 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
 
   # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.
+  # Viewspace's cmd/viewspace-fixture, built by start.sh from the pinned commit into its bin/ (static, so any image runs it).
   desktop-fixture:
     profiles: [desktop-fixture]
     <<: *runtime
-    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/python \"$$1\"/fixture_server.py --port \"$$2\"",
-              "${SUBSTRATE_HARNESS:-/nonexistent}", "${SUBSTRATE_VIEWSPACE:-/nonexistent}/dev", "${DESKTOP_FIXTURE_PORT:-8804}"]
+    command: ["${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin/viewspace-fixture", "-listen", "127.0.0.1:${DESKTOP_FIXTURE_PORT:-8804}"]
     volumes:
-      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
-      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/dev:${SUBSTRATE_VIEWSPACE:-/nonexistent}/dev:ro
+      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin:${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${DESKTOP_FIXTURE_PORT:-8804}/mcp"]
       interval: 2s
@@ -383,6 +382,7 @@ services:
       VIEWSPACE_LOGINS: ${DESKTOP_LOGINS:-}
     volumes:
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/caddy:/srv/caddy:ro   # the parts its toggles choose (sign-in, files)
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/web:/srv/web:ro
       - ../.state/desktop:/srv/gen:ro
 

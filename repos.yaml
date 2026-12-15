@@ -23,7 +23,7 @@ cognee:
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
   branch: main
-  checked: 3c88b33eba78a9cf5ec37aedfd4b79d19c0765f9   # 2026-12-15 main after #2 (signing in; apps.caddy)
+  checked: 06ec5e7a222fb660ae353a8609402ca7bd799f3d   # 2026-12-15 PR #4's head (credentials toggle; no Python): re-pin to main once it merges
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode
