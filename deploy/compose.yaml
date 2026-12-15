@@ -1,9 +1,39 @@
-# Substrate's stack after the overhaul (S-228): the model gateway, the decision model, the memory engine's two models
-# (S-247) and the desktop's web server. Nothing else runs here: graphboard, Cognee, the harness (its MCP server and its
-# `cascode serve` services, S-264) and Morphogen run on the host from scripts/start.sh and scripts/memory.sh.
-# Everything is published on 127.0.0.1 only.
+# Substrate's stack (S-228, S-267): the model gateway, the decision model, the memory engine's two models (S-247), Cognee
+# and the learner's two services, the judge and the agent, and the desktop's web server. scripts/up.sh starts the stack
+# and scripts/start.sh the agent; both prepare what compose cannot (the pinned checkouts, their environments, Cognee's
+# settings, the gateway's config) and pass the folders in by name. Everything is published on 127.0.0.1 only.
 #
-#   $CONTAINER_ENGINE compose -f deploy/compose.yaml --env-file .env up -d gateway        # scripts/start.sh does this
+#   scripts/up.sh          # the stack: gateway, decider, extractor, embedder, Cognee, the learners
+#   scripts/start.sh       # then the judge and the agent (profile agent), in this terminal
+#   scripts/down.sh        # all of it stops
+
+x-runtime: &runtime
+  image: ${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}
+  build: {context: ./runtime, dockerfile: Containerfile}
+  pull_policy: never   # built here, never pulled
+  network_mode: host
+  userns_mode: keep-id
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-learner: &learner
+  <<: *runtime
+  restart: unless-stopped
+  working_dir: ${SUBSTRATE_GRAPHBOARD:-/nonexistent}
+  environment:
+    CASCODE_GATEWAY_URL: http://127.0.0.1:${GATEWAY_PORT:-8090}
+    CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
+    CASCODE_DECIDER_MODEL: local/${DECIDER_MODEL:-}
+    LEARNER_HOME_DIR: ${LEARNER_HOME_DIR:-/nonexistent}
+    S2: ${SYSTEM2_MODEL:-${CASCODE_S2_MODEL:-}}
+  entrypoint: ["sh", "-c", "cal=\"$$LEARNER_HOME_DIR/$$1/calibration.json\"; [ -f \"$$cal\" ] || cal=auto; exec \"$$0/.venv/bin/cascode\" serve --skill \"skills/learner/$$1\" --arm pair_step --s1-wire systemone --s1-model \"$$CASCODE_GATEWAY_URL\" --s2-model \"$$S2\" --calibration \"$$cal\" --port \"$$2\" --out \"$$LEARNER_HOME_DIR/$$1\"",
+               "${SUBSTRATE_HARNESS:-/nonexistent}"]
+  volumes:
+    - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
+    - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
+    - ${LEARNER_HOME_DIR:-/nonexistent}:${LEARNER_HOME_DIR:-/nonexistent}
+  depends_on:
+    gateway: {condition: service_started}
 
 name: substrate
 
@@ -63,7 +93,7 @@ services:
       interval: 5s
       retries: 60
 
-  # Cognee's memory models (S-247), profile memory; scripts/memory.sh starts them and then Cognee on the host. Both GGUFs
+  # Cognee's memory models (S-247), profile memory; scripts/up.sh starts them with Cognee. Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).
   #
@@ -130,6 +160,117 @@ services:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
       retries: 60
+
+  # The parts that run from their pinned checkouts (S-267): Cognee, the learner's services, the judge and the agent, in one
+  # image (deploy/runtime: Ubuntu 24.04 like the host, so the environments scripts/up.sh and start.sh build on the host
+  # with its /usr/bin/python3.12 run unchanged; uv's own Pythons, UV_PYTHON_DIR, are mounted read-only for the others).
+  # Each sees the folders it is given at their host paths and nothing else; the host's network, so the gateway, the
+  # models and Cognee keep their loopback addresses; the user's own id (keep-id, Podman), so what they write is the user's.
+  # The folders come from the scripts, by name: run alone, compose gives them /nonexistent and the service fails to start.
+
+  # Cognee, the memory engine (S-246, S-247), at the repos.yaml pin with graphboard's plugins (graphboard_cognee), on
+  # 127.0.0.1:COGNEE_PORT. Its stores and settings (.env, written by scripts/up.sh, holding its user's password) are in
+  # COGNEE_HOME; it calls only the two models above.
+  cognee:
+    profiles: [memory]
+    <<: *runtime
+    restart: unless-stopped
+    depends_on:
+      extractor: {condition: service_healthy}
+      embedder: {condition: service_healthy}
+    working_dir: ${COGNEE_HOME_DIR:-/nonexistent}
+    environment:
+      PYTHONPATH: ${SUBSTRATE_GRAPHBOARD:-/nonexistent}
+      NUEXTRACT_URL: http://127.0.0.1:${EXTRACTOR_PORT:-8093}/v1
+    command: ["sh", "-c", "exec \"$$0\"/bin/python -m graphboard_cognee.server --port \"$$1\" --extractor nuextract $$2",
+              "${COGNEE_VENV:-/nonexistent}", "${COGNEE_PORT:-8096}", "${COGNEE_FACTCHECK_ARGS:-}"]
+    volumes:
+      - ${COGNEE_HOME_DIR:-/nonexistent}:${COGNEE_HOME_DIR:-/nonexistent}
+      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
+      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:${COGNEE_PORT:-8096}/health"]
+      interval: 5s
+      retries: 120
+
+  # The learner (graphboard's learner.py, S-258): Cascode serves graphboard's two skills, adopt-term on LEARNER_ADOPT_PORT
+  # (8098) and match-terms on LEARNER_MATCH_PORT (8099), from the pinned harness, its models through the gateway (S-259):
+  # System 1 the decider, System 2 SYSTEM2_MODEL. Their decisions and outcomes, the calibration's input, are kept in
+  # LEARNER_HOME/<skill>; System 1's calibration is LEARNER_HOME/<skill>/calibration.json when there is one, else `auto`
+  # (as scripts/memory.sh had it).
+  learner-adopt:
+    profiles: [memory]
+    <<: *learner
+    command: ["adopt-term", "${LEARNER_ADOPT_PORT:-8098}"]
+  learner-match:
+    profiles: [memory]
+    <<: *learner
+    command: ["match-terms", "${LEARNER_MATCH_PORT:-8099}"]
+
+  # The judge (Morphogen's MCP server, S-266) for one agent's skills folder, on 127.0.0.1:AGENT_JUDGE_PORT (8095): its
+  # verdicts go to the skills repo's .git/morphogen, which the agent's container sees read-only, and it reads the
+  # operator's held-out answers from ROOT.operator, which the agent's does not see. scripts/start.sh starts it with
+  # the agent and stops it after.
+  judge:
+    profiles: [agent]
+    <<: *runtime
+    environment:
+      MORPHOGEN_PROJECT: ${AGENT_SKILLS:-/nonexistent}
+      MORPHOGEN_LOCAL: ${AGENT_OPERATOR:-/nonexistent}/morphogen.local.yaml
+      CASCODE_HOME: ${SUBSTRATE_HARNESS:-/nonexistent}
+      HOME: /tmp
+    tmpfs: [/tmp]
+    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\"",
+              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}"]
+    volumes:
+      - ${AGENT_SKILLS:-/nonexistent}:${AGENT_SKILLS:-/nonexistent}
+      - ${AGENT_OPERATOR:-/nonexistent}:${AGENT_OPERATOR:-/nonexistent}:ro
+      - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
+      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
+      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${AGENT_JUDGE_PORT:-8095}/mcp"]
+      interval: 2s
+      retries: 60
+
+  # The agent you talk to (graphboard's agent: Claude Code with its boards and the parts' MCP servers; S-239 plans a
+  # manager in its place), run by scripts/start.sh as `compose run --rm agent` in your terminal. It sees its root, its
+  # own home (ROOT.home, at /home/agent), the parts it runs read-only, and nothing else of the host (S-266): not ~/.claude,
+  # not .env, not ROOT.operator. Read-only too: the judge's records and main (merging is the operator's, S-234), and
+  # graphboard's clone's config and hooks (its .git is writable: the agent's workspace is a worktree of it, and its
+  # config and hooks would run on the host). Its secrets come from start.sh by name.
+  agent:
+    profiles: [agent]
+    <<: *runtime
+    stdin_open: true
+    tty: true
+    working_dir: ${AGENT_ROOT:-/nonexistent}
+    environment:
+      HOME: /home/agent
+      TMPDIR: /home/agent/.tmp
+      TERM: ${TERM:-xterm-256color}
+      GRAPHBOARD_GATEWAY_KEY:
+      COGNEE_API_KEY:
+      CASCODE_SKILLS:
+      CASCODE_STATE:
+      CASCODE_BIN:
+      PYTHONPATH:
+    entrypoint: ["sh", "-c", "uv sync --quiet --script \"$$0/graphboard.py\" && uv sync --quiet --script \"$$0/mcp_server.py\" && exec \"$$0/graphboard.py\" agent \"$$@\"",
+                 "${SUBSTRATE_GRAPHBOARD:-/nonexistent}"]
+    volumes:
+      - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
+      - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
+      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
+      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
+      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:ro
+      - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
+      - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
+      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
+      - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
+      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:ro
+      - ${GRAPHBOARD_GIT:-/nonexistent}:${GRAPHBOARD_GIT:-/nonexistent}
+      - ${GRAPHBOARD_GIT:-/nonexistent}/config:${GRAPHBOARD_GIT:-/nonexistent}/config:ro
+      - ${GRAPHBOARD_GIT:-/nonexistent}/hooks:${GRAPHBOARD_GIT:-/nonexistent}/hooks:ro
 
   # The desktop's web server (D4; docs/desktop-plan.md): one origin for the desktop and the products' MCP servers, a second
   # for the MCP Apps sandbox proxy. deploy/caddy/Caddyfile. On the host's network, so it reaches the servers that

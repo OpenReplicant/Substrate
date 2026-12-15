@@ -1,6 +1,6 @@
 # Cognee 21d8e0f's dependencies (its pyproject, no extras), each held to the version the S-246 trial ran (2026-12-12):
 #   uv pip compile --python-version 3.12 --no-header --no-annotate -c <the trial venv's freeze> <cognee>/pyproject.toml
-# scripts/memory.sh installs exactly these, then Cognee at the pin without dependencies. Regenerate when the pin moves.
+# scripts/memory.sh (run by up.sh) installs exactly these, then Cognee at the pin without dependencies. Regenerate when the pin moves.
 # Added by hand: owlrl, Cognee's `ontology` extra at the version its uv.lock holds (ONTOLOGY_REASONING=owl_rl, S-255).
 aiofiles==25.1.0
 aiohappyeyeballs==2.7.1

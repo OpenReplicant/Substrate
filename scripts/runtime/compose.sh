@@ -10,8 +10,8 @@ rt_pull() {   # IMAGE: fetch a published image; fails when it is not there (the 
   "$ENGINE" pull -q "$1" >/dev/null
 }
 
-rt_down() {   # [--volumes]
-  compose down "$@"
+rt_down() {   # [--volumes]: every service, those in profiles too (a plain `down` leaves them running)
+  compose --profile '*' down "$@"
 }
 
 rt_status() {
@@ -19,5 +19,5 @@ rt_status() {
 }
 
 rt_logs() {   # SERVICE
-  compose logs --tail 200 "$1"
+  compose --profile '*' logs --tail 200 "$1"
 }

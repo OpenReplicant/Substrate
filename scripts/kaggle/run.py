@@ -6,8 +6,8 @@
    source. The decider (System 1) from a private dataset, checked against its SHA-256, on GPU 0 with compose's
    flags; the embedder from Hugging Face, checked, on GPU 1. No gateway: Cascode reaches the decider directly, and
    System 2 (`nim/...`) reaches NVIDIA NIM with the key from a private dataset.
-3. Cognee by `scripts/memory.sh --no-models --no-learner`, as on the owner's PC, with a throwaway .env.
-4. The two learner skills by `cascode serve`, as memory.sh serves them, then the catalog loaded and the job's words put
+3. Cognee by `scripts/memory.sh --here` (on the host: no container engine here), with a throwaway .env.
+4. The two learner skills by `cascode serve`, as compose's learner services serve them, then the catalog loaded and the job's words put
    through `bench/terms.py`. The answers never come here: scoring is local.
 5. The picks, the learner's decisions and traces, and the logs copied to /kaggle/working/out/.
 """
@@ -99,13 +99,13 @@ def main():
         up(f"http://127.0.0.1:{port}/health", p, name)
         log(name, "up on", port)
 
-    # Cognee, as on the owner's PC: memory.sh with a throwaway .env (it makes COGNEE_API_KEY into it)
+    # Cognee from memory.sh --here, with a throwaway .env (it makes COGNEE_API_KEY into it)
     with open(f"{SUB}/.env", "w") as f:
         f.write(f"COGNEE_HOME={TMP}/cognee\nCOGNEE_PORT={COGNEE_PORT}\nEMBEDDER_PORT={EMBEDDER_PORT}\n"
                 f"COGNEE_PASSWORD={secrets.token_urlsafe(24)}\nCOGNEE_API_KEY=\n")
     os.chmod(f"{SUB}/.env", 0o600)
     t = time.time()
-    cognee = subprocess.Popen(["scripts/memory.sh", "--no-models", "--no-learner"], cwd=SUB,
+    cognee = subprocess.Popen(["scripts/memory.sh", "--here"], cwd=SUB,
                               stdout=open(f"{OUT}/cognee.log", "w"), stderr=subprocess.STDOUT)
     procs.append(cognee)
     up(f"http://127.0.0.1:{COGNEE_PORT}/health", cognee, "cognee", tries=1800)

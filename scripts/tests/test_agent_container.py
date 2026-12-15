@@ -1,5 +1,5 @@
-"""S-266: with AGENT_CONTAINER=1 the agent reaches the judge over loopback (Morphogen's server runs on the host, outside
-the agent's container), a new root gets an empty operator file (Morphogen refuses a MORPHOGEN_LOCAL that names none),
+"""S-266, S-267: by default the agent runs in compose's agent and reaches the judge (compose's judge, outside the
+agent's container) over loopback; AGENT_CONTAINER=0 runs it on the host with the judge its child, a new root gets an empty operator file (Morphogen refuses a MORPHOGEN_LOCAL that names none),
 and no Write(...) allow rule is given (Claude Code 2.1 reads only Edit rules for file edits). A dry start, offline."""
 import json, os, pathlib, subprocess, sys, tempfile
 
@@ -9,15 +9,15 @@ if not all((root / "repos" / n / ".git").exists() for n in ("cascode", "graphboa
 
 with tempfile.TemporaryDirectory() as tmp:
     agent = pathlib.Path(tmp) / "agent"
-    for container in ("1", ""):
+    for container in ("", "0"):
         env = {**os.environ, "SUBSTRATE_DRY": "1", "AGENT_CONTAINER": container, "AGENT_JUDGE_PORT": "18095"}
         out = subprocess.run(["sh", str(root / "scripts/start.sh"), str(agent)], env=env, capture_output=True, text=True)
         assert out.returncode == 0, out.stderr[-600:]
         cfg = json.loads((agent / "agent-servers.json").read_text())
         mog = cfg["mcpServers"]["morphogen"]
-        if container:
+        if container != "0":
             assert mog == {"type": "http", "url": "http://127.0.0.1:18095/mcp"}, mog
-            assert "in the container" in out.stdout, out.stdout
+            assert "compose's agent" in out.stdout, out.stdout
         else:
             assert mog["command"] == "uv" and mog["env"]["MORPHOGEN_LOCAL"].endswith(".operator/morphogen.local.yaml"), mog
         assert not any(t.startswith("Write(") for t in cfg["tools"]), cfg["tools"]

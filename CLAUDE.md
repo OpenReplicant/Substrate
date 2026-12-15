@@ -16,7 +16,7 @@ old part. Cognee (the memory engine, S-246, S-247; no Postgres) and the desktop 
 2. **Look it up, then pin it.** Read a tool's docs or source for the pinned version before relying on it; pin exact
    versions in `repos.yaml` or `.env.example`.
 3. **Secrets live in `.env`** (gitignored, mode 600), read through `env_value` (`scripts/lib.sh`). Never print one.
-4. **The simplest working path wins** (S-224 d). Containers where they help; the harness and graphboard run on the
-   host from their own checkouts.
+4. **The simplest working path wins** (S-224 d). Everything runs in compose (S-267): the parts from their pinned
+   checkouts, mounted into one image (`deploy/runtime`); `scripts/up.sh` and `scripts/start.sh` prepare what compose cannot.
 5. **Clean up after yourself**: no stray branches, worktrees or containers; restore services you stop.
 6. Changes to other projects go to their repositories by pull request; the owner merges.
