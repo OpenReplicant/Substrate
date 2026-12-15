@@ -22,4 +22,4 @@ cognee:
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   branch: main
-  checked: eedcb66a217409b1b933760e37ee56a131bb72f5   # 2026-12-14 main after #16 (one calibration offset per action; outcome lines carry probabilities, correct, risks)
+  checked: 5a212cd272b692a8687b0aef4e8fb96654c0c663   # 2026-12-14 main after #17 (/v1/s1/decide returns the decider's probabilities; #16 the per-action offsets)
