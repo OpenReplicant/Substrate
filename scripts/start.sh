@@ -21,6 +21,7 @@ skills=$(skills_dir "$root"); mkdir -p "$skills"
 morphogen=$(pinned morphogen)
 graphboard=$(pinned graphboard)
 harness=$(pinned cascode)
+viewspace=$(pinned viewspace)   # the desktop (S-274)
 # the harness needs its own environment (the MCP server and the skills reader), built once per pin
 harness_venv "$harness"
 
@@ -163,26 +164,47 @@ export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCOD
 gen="$ROOT/.state/desktop"; mkdir -p "$gen" "$ROOT/.state/cloudcli"
 _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
-  DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_DESKTOP="$ROOT/desktop" \
+  DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
   AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
   CLOUDCLI_PORT="$(_p CLOUDCLI_PORT 8808)"
 harness_env
 services="judge desktop-cascode desktop-graphboard cognee-ui cloudcli desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
-# the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Caddy's CSP)
+# the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
 apps="cloudcli=http://127.0.0.1:$CLOUDCLI_PORT cognee=http://127.0.0.1:$COGNEE_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
-python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" <<'PY'
+ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphogen=$judge_port fixture=$DESKTOP_FIXTURE_PORT"
+# Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
+# /mcp/NAME/ to each server
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" <<'PY'
 import json, sys
-gen, box, servers, root, apps = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split()
-json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root}, open(f"{gen}/config.json", "w"))
-titles = {"cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
-json.dump([{"name": n, "title": titles.get(n, n), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
-# what each window is; desktop/web/app.js has the words, apps.json says where
-json.dump([{"name": n, "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
+gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
+SERVERS = {
+    "cascode": {"title": "Cascode", "about": "Fast decisions that learn: System 1 skills, and when they escalate to System 2 or to you.",
+                "viewTitles": {"ui://cascode/skills": "Skills"}},
+    "graphboard": {"title": "graphboard", "about": "Memory and knowledge as a graph: what the agent remembers, with its sources.",
+                   "viewTitles": {"ui://graphboard/board": "Memory graph"}},
+    "morphogen": {"title": "Morphogen", "about": "Measures and judges changes, so the agent never grades its own work."},
+    "fixture": {"title": "Fixture", "about": "A test server with one view (Viewspace's dev/fixture_server.py)."},
+}
+APPS = {
+    "agent": {"title": "Agent", "window": "Terminal",
+              "about": "The agent you talk to, in its terminal: the same session as the terminal scripts/start.sh opened, so both are one conversation. Shown once start.sh has started it."},
+    "cloudcli": {"title": "CloudCLI", "window": "Sessions",
+                 "about": "The agent's sessions to read: each conversation with its tool calls, model and tokens, and its folder. Read only: talk to the agent in its Terminal. Create its one account the first time."},
+    "cognee": {"title": "Cognee", "window": "Cognee",
+               "about": "The memory engine's own UI: its datasets, graph and search. Sign in as default_user@example.com with COGNEE_PASSWORD."},
+}
+json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title": "Substrate",
+           "lede": "Your agent's workspace: talk to it, see what it has learned to decide, what it remembers, and how changes to it are judged.",
+           "startHint": "Start it with scripts/desktop.sh, which starts all three products and this page.",
+           "order": ["agent", "cloudcli", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
+json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
+json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
+open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))
 PY
 # what a desktop of another root (or with other options) ran and this one does not
 # (never `rm` with no names: that removes every service)

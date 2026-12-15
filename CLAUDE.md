@@ -1,13 +1,13 @@
 # Substrate
 
 The composition of graphboard (the map and memory), Cascode (the dual-process harness, `cascode` in code) and Morphogen
-(the judge), with a model gateway, a decision model, the harness's service and a desktop of the products' views (S-224,
+(the judge), with a model gateway, a decision model, the harness's service and a desktop of the products' views (Viewspace, S-274; S-224,
 S-228, S-236). The agent you talk to is to be a manager in Substrate that loads graphboard's skills and tools (S-239);
 until it exists, `start.sh` launches graphboard's agent. Read `README.md`, then
 the last rows of `DECISIONS.md` (append-only; add a row for every default you set, with the owner's words).
 
 Roll forward: git history and `DECISIONS.md` say how we got here, but they are not a reason to keep or restore an
-old part. Cognee (the memory engine, S-246, S-247; no Postgres) and the desktop (an MCP Apps host, S-236) are current.
+old part. Cognee (the memory engine, S-246, S-247; no Postgres) and the desktop (Viewspace, an MCP Apps host, S-236, S-274) are current.
 
 ## Rules
 
