@@ -157,9 +157,19 @@ mkdir -p "$skills/.git/morphogen"
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
 # graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that clone's .git
+gb_git=$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")
+if [ -f "$root/agent-workspace/.git" ]; then   # a workspace made from another clone (an older root): its git is not in the container
+  _wgit=$(sed -n 's/^gitdir: //p' "$root/agent-workspace/.git")
+  case "$_wgit" in "$gb_git"/*) ;; *)
+    echo "start.sh: $root/agent-workspace is a worktree of $(dirname "$(dirname "$(dirname "$_wgit")")"), not of the pinned graphboard," >&2
+    echo "  so git would fail in the agent's container. Move it aside (graphboard makes a new one), or AGENT_CONTAINER=0:" >&2
+    echo "    mv '$root/agent-workspace' '$root/agent-workspace.old'" >&2
+    exit 1 ;;
+  esac
+fi
 export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
-  GRAPHBOARD_GIT="$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")" UV_PYTHON_DIR="$(uv_python_dir)"
+  GRAPHBOARD_GIT="$gb_git" UV_PYTHON_DIR="$(uv_python_dir)"
 # its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 trap 'compose --profile agent rm -sf judge >/dev/null 2>&1 || true' EXIT INT TERM
