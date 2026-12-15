@@ -18,8 +18,9 @@ missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets
 Around them, one container stack (`deploy/compose.yaml`, on Podman or Docker): the **model gateway** (Bifrost; every model
 call carries its caller's key and is counted, logs in SQLite), the **decision model** (System 1, llama.cpp on the GPU,
 profile `decider`), the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
-0.6B), profile `memory`, which `scripts/memory.sh` starts, and the desktop's web server (profile `desktop`). The harness
-runs on the host: its MCP server for the agent, and `cascode serve` for the learner's skills (S-264).
+0.6B), **Cognee** and the learner's two `cascode serve` services (profile `memory`), the **judge** and the **agent**
+(profile `agent`), and the desktop's web server (profile `desktop`). Cognee, the learners, the judge and the agent run
+from their pinned checkouts in one image (`deploy/runtime`), each seeing only the folders it is given (S-267).
 
 ## Start
 
@@ -27,11 +28,17 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
     cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY, DECIDER_MODELS_DIR and DECIDER_MODEL
     scripts/settings.sh                       # generates the missing secrets
-    scripts/memory.sh                         # Cognee and its two models, in a second terminal: the agent's memory
-    scripts/start.sh [ROOT]                   # the gateway (and the decider), then graphboard's agent in ROOT
+    scripts/start.sh [ROOT]                   # the stack (scripts/up.sh) when it is not up, then the agent in ROOT
+    scripts/down.sh                           # stops all of it
 
+    scripts/up.sh                             # the stack alone: gateway, decider, Cognee and its models, the learners
     SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepares everything, starts no container or agent, prints what would run
-    AGENT_CONTAINER=1 scripts/start.sh [ROOT] # the agent in its own container (S-266); the judge stays on the host
+    AGENT_CONTAINER=0 scripts/start.sh [ROOT] # the agent on the host instead of in its container (S-266, S-267)
+
+The agent runs in its own container: it sees its root and the pinned parts read-only, and nothing else of your machine
+(not `~/.claude`, `.env` or ROOT's operator folder); the judge runs in another, so the agent cannot write its verdicts or
+move `main`. The first start on a new ROOT asks Claude Code's first-run questions: say yes to trusting the workspace and
+to adding the `skills` folder.
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
@@ -47,9 +54,9 @@ Delete ROOT's `graphboard.yaml` to use your login.
 
 ## Memory (Cognee)
 
-    scripts/memory.sh                # the extractor and embedder, then Cognee with graphboard's plugins on 127.0.0.1:8096
-    scripts/memory.sh --no-models    # Cognee only, when the two models already run
-    scripts/memory.sh --no-learner   # without the learner's two services
+    scripts/up.sh                    # the extractor and embedder, Cognee with graphboard's plugins on 127.0.0.1:8096, the learners
+    scripts/up.sh --no-learner       # without the learner's two services
+    scripts/memory.sh --here         # Cognee alone on the host, its models already running (a trial with no container engine)
 
 Set `MEMORY_MODELS_DIR` (the two GGUFs, under the names `EXTRACTOR_MODEL` and `EMBEDDER_MODEL`) in `.env`. Cognee is
 installed at its pin into `COGNEE_HOME` (default `~/.local/share/substrate/cognee`) from `deploy/cognee/requirements.txt`, the
@@ -60,7 +67,7 @@ there. Needs graphboard with `graphboard_cognee` (Graphboard#11).
 With `FACTCHECK_URL` set to a `cascode serve --skill skills/factcheck` (Cascode#15), each extracted edge is put to
 Cascode, and a confident `drop_fact` leaves it out; held or failed, the quote rule's answer stands. Off by default.
 
-**The learner** (graphboard's `learner.py`, S-258): memory.sh also serves graphboard's two skills with Cascode,
+**The learner** (graphboard's `learner.py`, S-258): compose also serves graphboard's two skills with Cascode,
 `skills/learner/adopt-term` on 127.0.0.1:8098 (`LEARNER_ADOPT_PORT`) and `skills/learner/match-terms` on 8099
 (`LEARNER_MATCH_PORT`), from the pinned harness and graphboard, through the gateway: System 1 is the decider, System 2
 `SYSTEM2_MODEL` (S-259). `start.sh` names them as `learner:` in the agent's `graphboard.yaml` unless it names a learner

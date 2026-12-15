@@ -135,3 +135,28 @@ harness_env() {
   [ -z "$_s2" ] || export CASCODE_S2_MODEL="$_s2"
   export CASCODE_GATEWAY_URL CASCODE_GATEWAY_KEY CASCODE_DECIDER_MODEL
 }
+
+# Cognee's API key (S-250), once: wait for Cognee at URL, log in as its default user with COGNEE_PASSWORD and make a key,
+# kept in the secrets slot as COGNEE_API_KEY. The password goes on stdin, never on a command line.
+cognee_key() {
+  _i=0; until curl -sf -o /dev/null "$1/health"; do _i=$((_i + 1)); [ "$_i" -lt 300 ] || return 1; sleep 2; done
+  env_value COGNEE_PASSWORD | python3 -c '
+import json, sys, urllib.parse, urllib.request
+url, password = sys.argv[1], sys.stdin.read()
+form = urllib.parse.urlencode({"username": "default_user@example.com", "password": password}).encode()
+token = json.load(urllib.request.urlopen(url + "/api/v1/auth/login", form))["access_token"]
+made = urllib.request.Request(url + "/api/v1/auth/api-keys", json.dumps({"name": "substrate"}).encode(),
+                              {"Authorization": "Bearer " + token, "content-type": "application/json"})
+sys.stdout.write(json.load(urllib.request.urlopen(made))["key"])' "$1" | sec_put COGNEE_API_KEY &&
+    echo "$0: made COGNEE_API_KEY (Cognee's key for this stack)" >&2
+}
+
+# the harness's environment (the MCP server, the skills reader, `cascode serve`), built once per pin, with the system's
+# python3.12 so that the runtime image (Ubuntu 24.04, like the host) runs it unchanged (S-267)
+harness_venv() {
+  [ -x "$1/.venv/bin/cascode" ] || { uv venv -q --python /usr/bin/python3.12 "$1/.venv" &&
+    uv pip install -q --python "$1/.venv/bin/python" "$1[mcp,claude]"; } >&2
+}
+# where uv keeps the Pythons it installed (made when missing): mounted read-only in the runtime image's containers, for
+# the environments built on one (Morphogen's)
+uv_python_dir() { _d=$(uv python dir); mkdir -p "$_d"; printf '%s' "$_d"; }

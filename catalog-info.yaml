@@ -1,5 +1,5 @@
 # Substrate as a Backstage catalog: what it is made of and what joins the parts, read from deploy/compose.yaml (the
-# containers), repos.yaml (the projects it runs from their pins) and scripts/memory.sh (Cognee on the host).
+# containers), repos.yaml (the projects it runs from their pins) and scripts/up.sh (the stack, Cognee included, in compose).
 # graphboard's software pack reads this file into a board (packs/software/scripts/backstage_map.py). No cells yet:
 # a part becomes one when it has a run, a score and held-out cases (Morphogen's spec.morphogen).
 apiVersion: backstage.io/v1alpha1
@@ -87,7 +87,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: cognee
-  description: The memory engine, run on the host by scripts/memory.sh with graphboard's plugins; pinned in repos.yaml.
+  description: The memory engine, run in compose (scripts/up.sh) with graphboard's plugins; pinned in repos.yaml.
 spec:
   type: service
   lifecycle: experimental

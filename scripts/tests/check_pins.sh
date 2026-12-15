@@ -36,7 +36,7 @@ while IFS='|' read -r name sib path pattern why; do
 done <<'TABLE'
 cascode|Dual-Process Harness|cascode/mcp_server.py|stored once, as x-cascode.instructions|instructions.md rule 4 (new_skill stores the text once, x-cascode.instructions)
 graphboard|graphboard|mcp_server.py|def note(words: str, source|deploy/dogfood-plugin/instructions.md rule 3 (friction notes)
-graphboard|graphboard|graphboard_cognee/server.py|/graphboard/v1|scripts/memory.sh (Cognee with graphboard's plugins, S-247)
+graphboard|graphboard|graphboard_cognee/server.py|/graphboard/v1|compose's cognee (Cognee with graphboard's plugins, S-247, S-267)
 cognee|cognee|cognee/api/client.py|app = FastAPI(|graphboard_cognee.server wraps Cognee's app
 TABLE
 

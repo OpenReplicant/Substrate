@@ -1,9 +1,11 @@
 #!/bin/sh
-# Start blank, from a conversation (S-224): the model gateway and the decision model, then graphboard's agent over a
-# fresh root, with the dual-process harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin
-# (the judge, at the commit repos.yaml pins). The agent decides what to do from what you say: map, grow skills, improve them.
+# Start blank, from a conversation (S-224): the stack (scripts/up.sh, when something in it does not answer), then
+# graphboard's agent over a fresh root, in its own container (compose's agent; S-266, S-267), with the dual-process
+# harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin, its judge in a container of its own
+# (compose's judge), at the commits repos.yaml pins. The agent decides what to do from what you say: map, grow skills, improve them.
 #
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
+#   AGENT_CONTAINER=0 scripts/start.sh [ROOT] # the agent on the host instead, its judge a child of its own
 #   SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepare everything, start no container or agent, print what would run
 set -eu
 . "$(dirname "$0")/lib.sh"
@@ -16,8 +18,7 @@ morphogen=$(pinned morphogen)
 graphboard=$(pinned graphboard)
 harness=$(pinned cascode)
 # the harness needs its own environment (the MCP server and the skills reader), built once per pin
-[ -x "$harness/.venv/bin/cascode" ] || { uv venv -q --python 3.12 "$harness/.venv" &&
-  uv pip install -q --python "$harness/.venv/bin/python" "$harness[mcp,claude]"; } >&2
+harness_venv "$harness"
 
 # graphboard's skills the agent gets, as a plugin of skills only: graphboard's own plugin would start its memory server and
 # hooks a second time (graphboard.py agent already runs them as the host). GRAPHBOARD_SKILLS names them (default: concepts).
@@ -37,10 +38,14 @@ if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -m3 "http://127.0.0.1:$(env_value
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
 fi
 
-# the agent's memory boards are kept in Cognee (S-253), which scripts/memory.sh serves: without it the agent stops at its first read
+# the stack (scripts/up.sh): the gateway, the decider, Cognee and its models, the learner's services. Run when the gateway
+# or Cognee does not answer (compose leaves what runs alone); the agent's boards are kept in Cognee (S-253) and it stops at
+# its first read without it
 _cg=$(env_value COGNEE_URL || true); _cg=${_cg:-http://127.0.0.1:8096}
-if [ -z "${SUBSTRATE_DRY:-}" ] && ! curl -sf -o /dev/null -m3 "$_cg/health"; then
-  echo "start.sh: Cognee does not answer at $_cg: start scripts/memory.sh first (in another terminal), then this" >&2; exit 1
+_gp=$(env_value GATEWAY_PORT || true)
+if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -o /dev/null -m3 "http://127.0.0.1:${_gp:-8090}/health" ||
+   ! curl -sf -o /dev/null -m3 "$_cg/health"; }; then
+  sh "$ROOT/scripts/up.sh"
 fi
 
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
@@ -50,9 +55,10 @@ skills_repo "$skills"
 # the operator's file, empty until the operator writes held-out answers in it: Morphogen refuses a MORPHOGEN_LOCAL that names no file
 _op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/morphogen.local.yaml"; chmod 600 "$_op/morphogen.local.yaml"; }
 
-# AGENT_CONTAINER=1 (S-266): the agent and its tools run in a container (deploy/agent) that sees its root and the pinned parts
-# read-only, nothing else of the host; the judge (Morphogen's server) runs here on the host, reached over loopback.
-container=$(env_value AGENT_CONTAINER || true); judge_url=""
+# The agent and its tools run in a container (compose's agent; S-266, S-267) that sees its root and the pinned parts
+# read-only, nothing else of the host; the judge (Morphogen's server) in another (compose's judge), reached over loopback.
+# AGENT_CONTAINER=0: the agent on the host, the judge its child (stdio).
+container=$(env_value AGENT_CONTAINER || true); container=${container:-1}; judge_url=""
 if [ "$container" = 1 ]; then
   _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}; judge_url="http://127.0.0.1:$judge_port/mcp"
 fi
@@ -138,46 +144,25 @@ echo "Starting the agent in $root (skills in skills/). Say what you want; it sta
 export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("servers:", *d["mcpServers"]); print("plugins:", *d["plugins"], sep="\n  ")' "$root/agent-servers.json"
-  echo "would run: $graphboard/graphboard.py agent $root $*${container:+ (in the container ${AGENT_IMAGE:-localhost/substrate-agent:dev}; the judge on 127.0.0.1:${judge_port:-})}"; exit 0
+  [ "$container" = 1 ] && where=" (compose's agent; its judge on 127.0.0.1:$judge_port)" || where=" (on the host)"
+  echo "would run: $graphboard/graphboard.py agent $root $*$where"; exit 0
 fi
 [ "$container" = 1 ] || exec "$graphboard/graphboard.py" agent "$root" "$@"
 
-# --- in the container (S-266) ---
-image=$(env_value AGENT_IMAGE || true); image=${image:-localhost/substrate-agent:dev}
-"$ENGINE" image exists "$image" 2>/dev/null || "$ENGINE" build -q -t "$image" -f "$ROOT/deploy/agent/Containerfile" "$ROOT/deploy/agent" >&2
-# the judge on the host, for this session: its verdicts are kept in the skills repo's .git/morphogen, mounted read-only below
+# --- in the container (S-266, S-267): compose's judge and agent, given their folders by name ---
+[ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2
 mkdir -p "$skills/.git/morphogen"
-MORPHOGEN_PROJECT="$skills" MORPHOGEN_LOCAL="$(operator_dir "$root")/morphogen.local.yaml" CASCODE_HOME="$harness" \
-  uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$judge_port" >> "$skills/.git/morphogen/server.log" 2>&1 &
-judge=$!
-trap 'kill "$judge" 2>/dev/null || true' EXIT INT TERM
-i=0; until curl -s -o /dev/null -m2 "$judge_url"; do
-  i=$((i + 1)); kill -0 "$judge" 2>/dev/null && [ "$i" -lt 60 ] ||
-    { echo "start.sh: the judge did not start (log $skills/.git/morphogen/server.log)" >&2; exit 1; }; sleep 1
-done
+[ -f "$skills/.git/refs/heads/main" ] ||
+  { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
-home="$root.home"; mkdir -p "$home/.tmp"; chmod 700 "$home"
-ro() { [ ! -e "$1" ] || printf -- '-v\n%s:%s:ro\n' "$1" "$1"; }
-# the harness's python: the image's own /usr/bin/python3.12 (Ubuntu 24.04, as here), or a uv-managed one under $HOME, mounted
-py=$(dirname "$(dirname "$(realpath "$harness/.venv/bin/python")")"); case $py in "$HOME"/*) ;; *) py="";; esac
-gbgit=$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")
-# read-only: the parts it runs, the harness's python, the judge's records and main (merging is the operator's, S-234)
-mounts=$( { ro "$harness"; ro "$graphboard"; ro "$morphogen"; ro "$gskills"; ro "$ROOT/deploy/dogfood-plugin"
-            [ -z "$py" ] || ro "$py"
-            ro "$skills/.git/morphogen"; ro "$skills/.git/refs/heads/main"
-            # graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that
-            # clone's .git: writable, but not its config or hooks, which would run on the host at the next git command there
-            printf -- '-v\n%s:%s\n' "$gbgit" "$gbgit"; ro "$gbgit/config"; ro "$gbgit/hooks"; } )
-[ -f "$skills/.git/refs/heads/main" ] || echo "start.sh: main is packed in $skills/.git, so the container can move it" >&2
-# secrets go by name (-e NAME), never as values on a command line
+mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
+# graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that clone's .git
+export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
+  SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
+  GRAPHBOARD_GIT="$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")" UV_PYTHON_DIR="$(uv_python_dir)"
+# its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
-old_ifs=$IFS; IFS='
-'
-# shellcheck disable=SC2086
-"$ENGINE" run --rm -it --name "substrate-agent-$$" --network host --userns keep-id \
-  -e HOME=/home/agent -e TMPDIR=/home/agent/.tmp -v "$home:/home/agent" -v "$root:$root" $mounts -w "$root" \
-  -e GRAPHBOARD_GATEWAY_KEY -e COGNEE_API_KEY -e CASCODE_SKILLS -e CASCODE_STATE -e CASCODE_BIN -e PYTHONPATH -e TERM \
-  "$image" sh -c 'uv sync --quiet --script "$1/graphboard.py" && uv sync --quiet --script "$1/mcp_server.py" && shift && exec "$@"' \
-  warm "$graphboard" "$graphboard/graphboard.py" agent "$root" "$@" || status=$?
-IFS=$old_ifs
+trap 'compose --profile agent rm -sf judge >/dev/null 2>&1 || true' EXIT INT TERM
+compose --profile agent up -d --wait judge >&2 || { echo "start.sh: the judge did not start (scripts/logs.sh judge)" >&2; exit 1; }
+compose --profile agent run --rm --name "substrate-agent-$$" agent "$root" "$@" || status=$?
 exit "${status:-0}"

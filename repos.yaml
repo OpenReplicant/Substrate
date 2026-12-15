@@ -12,7 +12,7 @@ graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
   checked: b6be9f2fbac5d27d17b266fa07e2b086aa9bc188   # 2026-12-14 main after #16 (the publishers' scope notes and examples for the term picker)
-# Cognee, the memory engine (S-246, S-247), run with graphboard's plugins by scripts/memory.sh; its venv comes from its
+# Cognee, the memory engine (S-246, S-247), run with graphboard's plugins in compose's cognee (scripts/memory.sh prepares it); its venv comes from its
 # own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
 cognee:
   url: https://github.com/topoteretes/cognee
