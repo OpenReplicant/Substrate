@@ -250,6 +250,7 @@ services:
       SUBSTRATE_GRAPHBOARD:
       AGENT_ROOT:
       AGENT_HARNESS:
+      AGENT_WEBSEARCH:
       AGENT_ARGS:
       AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
       GRAPHBOARD_GATEWAY_KEY:
@@ -341,6 +342,24 @@ services:
       PORT: ${COGNEE_UI_PORT:-8807}
       COGNEE_BACKEND_URL: ${COGNEE_URL:-http://127.0.0.1:8096}
       NEXT_TELEMETRY_DISABLED: "1"
+
+  # The gateway's own UI (Bifrost's) on 127.0.0.1:GATEWAY_UI_PORT, a window of the desktop (S-278): Caddy in front of
+  # it, so the desktop's page may frame it (deploy/gateway-ui/Caddyfile); no other site may.
+  gateway-ui:
+    profiles: [desktop]
+    image: ${DESKTOP_IMAGE:-docker.io/library/caddy:2.11.7-alpine}
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]   # as the desktop's: the image's caddy binary carries that file capability
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/data, /config]
+    environment:
+      GATEWAY_UI_PORT: ${GATEWAY_UI_PORT:-8809}
+      GATEWAY_PORT: ${GATEWAY_PORT:-8090}
+      DESKTOP_PORT: ${DESKTOP_PORT:-8100}
+    volumes:
+      - ./gateway-ui/Caddyfile:/etc/caddy/Caddyfile:ro
 
   # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.
   desktop-fixture:

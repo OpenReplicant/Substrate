@@ -139,6 +139,7 @@ fi
 # container mounts it read-only at /etc/opencode, OpenCode's managed settings, which outrank every other. The model is
 # graphboard.yaml's (the gateway's names), reached on the gateway's OpenAI-compatible /v1.
 agent_harness=$(env_value AGENT_HARNESS || true); export AGENT_HARNESS="${agent_harness:-opencode}"
+AGENT_WEBSEARCH=$(env_value AGENT_WEBSEARCH || true); export AGENT_WEBSEARCH
 mkdir -p "$(operator_dir "$root")/opencode"
 PORT=$(env_value GATEWAY_PORT) R="$root" G="$graphboard" GS="$gskills" H="$harness" M="$morphogen" SK="$skills" \
 D="$ROOT/deploy" C="$container" python3 - "$root/agent-servers.json" "$(operator_dir "$root")/opencode/opencode.json" <<'PY'
@@ -184,6 +185,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
        "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
                       "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
                       "memory_*": "allow", **{t: "allow" for t in allow},
+                      **({"websearch": "allow"} if e.get("AGENT_WEBSEARCH") else {}),
                       "external_directory": {"*": "ask", f"{sk}/**": "allow", f"{e['G']}/**": "allow"},
                       "edit": {"*": "ask", f"{sk}/**": "allow", **{g: "deny" for g in guarded}},
                       "bash": bash}}
@@ -224,12 +226,13 @@ _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
-  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg"
+  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
+  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)" DESKTOP_PORT="$(_p DESKTOP_PORT 8100)"
 harness_env
-services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
+services="judge desktop-cascode desktop-graphboard cognee-ui gateway-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
-apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT"
+apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
@@ -252,11 +255,13 @@ APPS = {
               "about": "The agent you talk to, in its terminal: the same session as the terminal scripts/start.sh opened, so both are one conversation. Shown once start.sh has started it."},
     "cognee": {"title": "Cognee", "window": "Cognee",
                "about": "The memory engine's own UI: its datasets, graph and search. Sign in as default_user@example.com with COGNEE_PASSWORD."},
+    "gateway": {"title": "Gateway", "window": "Bifrost",
+                "about": "The model gateway's own UI (Bifrost): every model call, its providers, models, keys and logs."},
 }
 json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title": "Substrate",
            "lede": "Your agent's workspace: talk to it, see what it has learned to decide, what it remembers, and how changes to it are judged.",
            "startHint": "Start it with scripts/desktop.sh, which starts all three products and this page.",
-           "order": ["agent", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
+           "order": ["agent", "gateway", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
 json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
 json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))

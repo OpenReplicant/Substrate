@@ -50,7 +50,8 @@ OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/
 graphboard's and Cascode's hooks on each message. Morphogen's `worker` and `reviewer` are its subagents, beside
 OpenCode's own (`general`, `explore`). It asks before anything outside its rules (`opencode --auto` approves
 all but what they deny). `AGENT_HARNESS=claude` runs graphboard's Claude Code launch instead. The image also has
-little-coder (pi tuned for small local models), for roles a small local model plays. It runs in a tmux session in its container that your terminal and the desktop's Agent
+little-coder (pi tuned for small local models), for roles a small local model plays. `AGENT_WEBSEARCH=exa` (or `parallel`) turns on
+its web search, through that service's hosted search (S-278). It runs in a tmux session in its container that your terminal and the desktop's Agent
 window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
 and the agent keeps running; `/exit` ends it, and the next attach starts a new one; `scripts/down.sh` stops it.
 
@@ -91,7 +92,8 @@ decide (Cascode), what it remembers (graphboard, and Cognee's own UI) and how ch
 opens on a home screen with one card per part and its windows, and the agent's folder. A window is one of two kinds: a
 product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
 agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
-commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`). `start.sh` lists the web UIs
+commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`; the gateway's UI, Bifrost's, on `GATEWAY_UI_PORT` 8809
+through Caddy so that only the desktop may frame it (S-278): sign in as `admin` with `GATEWAY_ADMIN_PASSWORD`). `start.sh` lists the web UIs
 in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
