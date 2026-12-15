@@ -37,15 +37,30 @@ if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -m3 "http://127.0.0.1:$(env_value
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
 fi
 
+# the agent's memory boards are kept in Cognee (S-253), which scripts/memory.sh serves: without it the agent stops at its first read
+_cg=$(env_value COGNEE_URL || true); _cg=${_cg:-http://127.0.0.1:8096}
+if [ -z "${SUBSTRATE_DRY:-}" ] && ! curl -sf -o /dev/null -m3 "$_cg/health"; then
+  echo "start.sh: Cognee does not answer at $_cg: start scripts/memory.sh first (in another terminal), then this" >&2; exit 1
+fi
+
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
 # commit on main, since the judge reads its rules from main and never from a working tree. The operator's held-out answers go in the
 # uncommitted morphogen.local.yaml there (git-ignored). Made once; the agent drafts cells on branches, the operator merges (S-234).
 skills_repo "$skills"
+# the operator's file, empty until the operator writes held-out answers in it: Morphogen refuses a MORPHOGEN_LOCAL that names no file
+_op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/morphogen.local.yaml"; chmod 600 "$_op/morphogen.local.yaml"; }
+
+# AGENT_CONTAINER=1 (S-266): the agent and its tools run in a container (deploy/agent) that sees its root and the pinned parts
+# read-only, nothing else of the host; the judge (Morphogen's server) runs here on the host, reached over loopback.
+container=$(env_value AGENT_CONTAINER || true); judge_url=""
+if [ "$container" = 1 ]; then
+  _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}; judge_url="http://127.0.0.1:$judge_port/mcp"
+fi
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -55,7 +70,8 @@ cfg = {"mcpServers": {"cascode": {
                   "CASCODE_GATEWAY_KEY": e["KEY"], "CASCODE_DECIDER_MODEL": f"local/{e['MODEL']}",
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
-                      "morphogen": {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
+                      "morphogen": {"type": "http", "url": e["JUDGE_URL"]} if e.get("JUDGE_URL") else
+                                   {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
                                     "env": {"MORPHOGEN_PROJECT": e["SK"],
                                             # the operator's file outside the agent's folders (S-243): a forged one in the
                                             # skills folder is never read (Morphogen #142); the scorer finds the harness
@@ -67,7 +83,7 @@ cfg = {"mcpServers": {"cascode": {
        # the skills folder is the agent's to change: it drafts a candidate on a branch and commits it for the judge (S-241);
        # merging to main stays the operator's. Read by graphboard's agent.py (dirs, tools) from its commit 2026-12-12 on.
        "dirs": [e["SK"]],
-       "tools": [f"Read(/{e['SK']}/**)", f"Edit(/{e['SK']}/**)", f"Write(/{e['SK']}/**)",
+       "tools": [f"Read(/{e['SK']}/**)", f"Edit(/{e['SK']}/**)",   # Edit covers every file-editing tool (Claude Code 2.1)
                  f"Bash(git -C {e['SK']} status*)", f"Bash(git -C {e['SK']} log*)", f"Bash(git -C {e['SK']} diff*)",
                  f"Bash(git -C {e['SK']} switch*)", f"Bash(git -C {e['SK']} checkout*)", f"Bash(git -C {e['SK']} branch*)",
                  f"Bash(git -C {e['SK']} show*)", f"Bash(git -C {e['SK']} add*)", f"Bash(git -C {e['SK']} commit*)",
@@ -122,6 +138,46 @@ echo "Starting the agent in $root (skills in skills/). Say what you want; it sta
 export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("servers:", *d["mcpServers"]); print("plugins:", *d["plugins"], sep="\n  ")' "$root/agent-servers.json"
-  echo "would run: $graphboard/graphboard.py agent $root $*"; exit 0
+  echo "would run: $graphboard/graphboard.py agent $root $*${container:+ (in the container ${AGENT_IMAGE:-localhost/substrate-agent:dev}; the judge on 127.0.0.1:${judge_port:-})}"; exit 0
 fi
-exec "$graphboard/graphboard.py" agent "$root" "$@"
+[ "$container" = 1 ] || exec "$graphboard/graphboard.py" agent "$root" "$@"
+
+# --- in the container (S-266) ---
+image=$(env_value AGENT_IMAGE || true); image=${image:-localhost/substrate-agent:dev}
+"$ENGINE" image exists "$image" 2>/dev/null || "$ENGINE" build -q -t "$image" -f "$ROOT/deploy/agent/Containerfile" "$ROOT/deploy/agent" >&2
+# the judge on the host, for this session: its verdicts are kept in the skills repo's .git/morphogen, mounted read-only below
+mkdir -p "$skills/.git/morphogen"
+MORPHOGEN_PROJECT="$skills" MORPHOGEN_LOCAL="$(operator_dir "$root")/morphogen.local.yaml" CASCODE_HOME="$harness" \
+  uv run --quiet --project "$morphogen" morphogen-mcp --http "127.0.0.1:$judge_port" >> "$skills/.git/morphogen/server.log" 2>&1 &
+judge=$!
+trap 'kill "$judge" 2>/dev/null || true' EXIT INT TERM
+i=0; until curl -s -o /dev/null -m2 "$judge_url"; do
+  i=$((i + 1)); kill -0 "$judge" 2>/dev/null && [ "$i" -lt 60 ] ||
+    { echo "start.sh: the judge did not start (log $skills/.git/morphogen/server.log)" >&2; exit 1; }; sleep 1
+done
+# the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
+home="$root.home"; mkdir -p "$home/.tmp"; chmod 700 "$home"
+ro() { [ ! -e "$1" ] || printf -- '-v\n%s:%s:ro\n' "$1" "$1"; }
+# the harness's python: the image's own /usr/bin/python3.12 (Ubuntu 24.04, as here), or a uv-managed one under $HOME, mounted
+py=$(dirname "$(dirname "$(realpath "$harness/.venv/bin/python")")"); case $py in "$HOME"/*) ;; *) py="";; esac
+gbgit=$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")
+# read-only: the parts it runs, the harness's python, the judge's records and main (merging is the operator's, S-234)
+mounts=$( { ro "$harness"; ro "$graphboard"; ro "$morphogen"; ro "$gskills"; ro "$ROOT/deploy/dogfood-plugin"
+            [ -z "$py" ] || ro "$py"
+            ro "$skills/.git/morphogen"; ro "$skills/.git/refs/heads/main"
+            # graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that
+            # clone's .git: writable, but not its config or hooks, which would run on the host at the next git command there
+            printf -- '-v\n%s:%s\n' "$gbgit" "$gbgit"; ro "$gbgit/config"; ro "$gbgit/hooks"; } )
+[ -f "$skills/.git/refs/heads/main" ] || echo "start.sh: main is packed in $skills/.git, so the container can move it" >&2
+# secrets go by name (-e NAME), never as values on a command line
+export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
+old_ifs=$IFS; IFS='
+'
+# shellcheck disable=SC2086
+"$ENGINE" run --rm -it --name "substrate-agent-$$" --network host --userns keep-id \
+  -e HOME=/home/agent -e TMPDIR=/home/agent/.tmp -v "$home:/home/agent" -v "$root:$root" $mounts -w "$root" \
+  -e GRAPHBOARD_GATEWAY_KEY -e COGNEE_API_KEY -e CASCODE_SKILLS -e CASCODE_STATE -e CASCODE_BIN -e PYTHONPATH -e TERM \
+  "$image" sh -c 'uv sync --quiet --script "$1/graphboard.py" && uv sync --quiet --script "$1/mcp_server.py" && shift && exec "$@"' \
+  warm "$graphboard" "$graphboard/graphboard.py" agent "$root" "$@" || status=$?
+IFS=$old_ifs
+exit "${status:-0}"
