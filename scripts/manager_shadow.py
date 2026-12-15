@@ -245,7 +245,7 @@ def main(argv: list[str]) -> int:
         return 0
     tag = argv[argv.index("--tag") + 1] if "--tag" in argv else "current"
     if cmd == "replay":
-        s1 = argv[argv.index("--s1") + 1] if "--s1" in argv else "http://127.0.0.1:8095"
+        s1 = argv[argv.index("--s1") + 1] if "--s1" in argv else "http://127.0.0.1:8091"
         print(f"{replay(s1, tag)} turns answered by System 1")
         return 0
     if cmd == "report":
