@@ -37,22 +37,26 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
 The agent runs in its own container: it sees its root and the pinned parts read-only, and nothing else of your machine
 (not `~/.claude`, `.env` or ROOT's operator folder); the judge runs in another, so the agent cannot write its verdicts or
-move `main`. The first start on a new ROOT asks Claude Code's first-run questions: say yes to trusting the workspace and
-to adding the `skills` folder.
+move `main`.
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
 Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
 
-The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): Claude Code with graphboard's boards
-and the parts' MCP servers, opened by Substrate's text (`deploy/manager/about.md`) in place of graphboard's, and working
-in a plain folder, `ROOT/work`. It runs in a tmux session in its container that your terminal and the desktop's Agent
+The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): OpenCode (S-275) with graphboard's
+boards and the parts' MCP servers and skills, opened by Substrate's text (`deploy/manager/about.md`), and working in a
+plain folder, `ROOT/work`. Its settings are written by `start.sh` into ROOT's operator folder and mounted read-only as
+OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/manager/opencode/substrate.js`) runs
+graphboard's and Cascode's hooks on each message. It asks before anything outside its rules (`opencode --auto` approves
+all but what they deny). `AGENT_HARNESS=claude` runs graphboard's Claude Code launch instead. The image also has
+little-coder (pi tuned for small local models), for roles a small local model plays. It runs in a tmux session in its container that your terminal and the desktop's Agent
 window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
 and the agent keeps running; `/exit` ends it, and the next attach starts a new one; `scripts/down.sh` stops it.
 
 With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes one: the agent then runs on the gateway's
-NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232), not on your Claude login.
-Delete ROOT's `graphboard.yaml` to use your login.
+NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232),
+reached on the gateway's OpenAI-compatible `/v1`. OpenCode needs that model; with `AGENT_HARNESS=claude`, deleting
+ROOT's `graphboard.yaml` uses your Claude login.
 
 ## Memory (Cognee)
 
@@ -86,9 +90,7 @@ decide (Cascode), what it remembers (graphboard, and Cognee's own UI) and how ch
 opens on a home screen with one card per part and its windows, and the agent's folder. A window is one of two kinds: a
 product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
 agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
-commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`; the agent's sessions, CloudCLI
-1.37.13 (`deploy/cloudcli`, AGPL-3.0) on `CLOUDCLI_PORT` 8808, S-272: each conversation with its tool calls, model and
-tokens, read only, its one account created on the first visit). `start.sh` lists the web UIs
+commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`). `start.sh` lists the web UIs
 in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
