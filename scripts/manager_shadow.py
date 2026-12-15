@@ -7,7 +7,7 @@ those messages over. The escalation rate at held accuracy is the number to watch
     manager_shadow.py hook                 Claude Code Stop hook: log the session's turns (stdin: the hook event)
     manager_shadow.py backfill FILE...     log the turns of past session transcripts
     manager_shadow.py replay [--s1 URL] [--tag T]   System 1's answer for every logged turn not yet answered
-                                           (cascode serve), kept per version of the skill (--tag)
+                                           (cascode serve; scripts/manager-replay.sh runs it), per version of the skill (--tag)
     manager_shadow.py report [--tag T]     labels per action, System 1 against the labels, and a decisions file for
                                            `cascode calibrate --decisions` (held-out turns marked, never fitted on)
 
@@ -245,7 +245,7 @@ def main(argv: list[str]) -> int:
         return 0
     tag = argv[argv.index("--tag") + 1] if "--tag" in argv else "current"
     if cmd == "replay":
-        s1 = argv[argv.index("--s1") + 1] if "--s1" in argv else "http://127.0.0.1:8095"
+        s1 = argv[argv.index("--s1") + 1] if "--s1" in argv else "http://127.0.0.1:8091"
         print(f"{replay(s1, tag)} turns answered by System 1")
         return 0
     if cmd == "report":

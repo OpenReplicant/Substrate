@@ -90,10 +90,13 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   (`meter-open|meter-close RUN_ID`).
 - `scripts/test.sh`: the offline tests (no stack, no keys). A pin that lacks what the agent's instructions rely on is a
   warning there; `STRICT_PINS=1` makes it a failure.
-- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, cascode, extractor, embedder).
+- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, extractor, embedder, desktop).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.
+- `scripts/manager_shadow.py` and `scripts/manager-replay.sh [TAG]`: the manager's triage in shadow (S-263, S-265); the
+  replay answers the logged turns with the decider and stops what it started, then `manager_shadow.py report` writes
+  the file `cascode calibrate --decisions` reads.
 - `DECISIONS.md`: every default and why (append-only).
 
 Apache-2.0 licensed (`LICENSE`).
