@@ -1,0 +1,12 @@
+# The agent's container (S-266): Claude Code and its tools see the agent's root and the pinned parts, nothing else of the host.
+# Ubuntu 24.04 like the host, so the harness's environment (made on the host, its python /usr/bin/python3.12) runs here too.
+FROM docker.io/library/ubuntu:24.04
+ARG CLAUDE_CODE_VERSION=2.1.347
+ARG UV_VERSION=0.8.6
+RUN apt-get update && apt-get install -y --no-install-recommends python3.12 python3.12-venv nodejs npm git curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && curl -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+    | tar -xz -C /usr/local/bin --strip-components=1 \
+ && uv --version && claude --version
+ENV DISABLE_AUTOUPDATER=1 UV_PYTHON_DOWNLOADS=never

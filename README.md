@@ -27,9 +27,11 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
     cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY, DECIDER_MODELS_DIR and DECIDER_MODEL
     scripts/settings.sh                       # generates the missing secrets
+    scripts/memory.sh                         # Cognee and its two models, in a second terminal: the agent's memory
     scripts/start.sh [ROOT]                   # the gateway (and the decider), then graphboard's agent in ROOT
 
     SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepares everything, starts no container or agent, prints what would run
+    AGENT_CONTAINER=1 scripts/start.sh [ROOT] # the agent in its own container (S-266); the judge stays on the host
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
