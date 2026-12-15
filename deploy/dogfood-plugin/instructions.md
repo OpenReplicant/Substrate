@@ -29,4 +29,11 @@ stack gets in the way, so what blocks you matters as much as what you make.
 ## Where things are
 
 - `skills/`: the skills you grow, a git repo that is Morphogen's project: draft a change on a branch and commit it there; the user merges. `memory/`: your long-term memory board (use the memory tools).
-- `memory/notes/`: your FRICTION notes (rule 3), the user reads them. (A file in the dogfood root cannot be written: graphboard protects that folder.)
+- `memory/notes/`: your FRICTION notes (rule 3), the user reads them.
+- Your working folder (`agent-workspace`) is a copy of graphboard's code on your own branch: its `HANDOFF.md`, `README.md` and
+  `docs/` describe graphboard's development, not you or this stack. Your own state is in `skills/`, `memory/` and what the user says.
+- The stack runs on the user's machine, in containers you cannot see into: the model gateway (127.0.0.1:8090), memory (Cognee,
+  127.0.0.1:8096) and Morphogen's judge (127.0.0.1:8095, your `morphogen` tools). You run in a container too: you see your root and
+  the pinned parts, read only, and not Substrate's own folder.
+- Substrate's UI is its desktop (the products' views on one page): the user starts it on the host with `scripts/desktop.sh` in the
+  Substrate folder, and it serves http://127.0.0.1:8100. You cannot start it. (A file in the dogfood root cannot be written: graphboard protects that folder.)
