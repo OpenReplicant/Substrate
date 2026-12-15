@@ -3,7 +3,8 @@
 The composition of graphboard (the map and memory), Cascode (the dual-process harness, `cascode` in code) and Morphogen
 (the judge), with a model gateway, a decision model, the harness's service and a desktop of the products' views (Viewspace, S-274; S-224,
 S-228, S-236). The agent you talk to is to be a manager in Substrate that loads graphboard's skills and tools (S-239);
-until it exists, `start.sh` launches graphboard's agent. Read `README.md`, then
+`start.sh` runs it on OpenCode (S-275) with graphboard's tools and hooks; the harness is chosen per role, and Claude Code
+is an option, not the base. Read `README.md`, then
 the last rows of `DECISIONS.md` (append-only; add a row for every default you set, with the owner's words).
 
 Roll forward: git history and `DECISIONS.md` say how we got here, but they are not a reason to keep or restore an

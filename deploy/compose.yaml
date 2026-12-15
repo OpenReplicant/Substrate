@@ -249,6 +249,7 @@ services:
       TERM: xterm-256color
       SUBSTRATE_GRAPHBOARD:
       AGENT_ROOT:
+      AGENT_HARNESS:
       AGENT_ARGS:
       AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
       GRAPHBOARD_GATEWAY_KEY:
@@ -271,6 +272,11 @@ services:
       - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
       - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
       - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
+      - ${AGENT_OPERATOR:-/nonexistent}/opencode:/etc/opencode:ro   # OpenCode's managed settings (S-275)
+      # the two folders of OpenCode's own settings it always reads (~/.config/opencode, ~/.opencode), read-only: the agent
+      # cannot add a plugin or settings there, even with --auto
+      - ./manager/opencode:/home/agent/.config/opencode:ro
+      - ./manager/opencode:/home/agent/.opencode:ro
       - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
@@ -335,31 +341,6 @@ services:
       PORT: ${COGNEE_UI_PORT:-8807}
       COGNEE_BACKEND_URL: ${COGNEE_URL:-http://127.0.0.1:8096}
       NEXT_TELEMETRY_DISABLED: "1"
-
-  # CloudCLI (siteboon/claudecodeui; deploy/cloudcli builds the pinned version) on 127.0.0.1:CLOUDCLI_PORT, the desktop's
-  # Sessions window (S-272): the agent's Claude Code sessions, their tool calls and token counts, and its folder. It reads
-  # the agent's folder read-only, its sessions (ROOT/.claude-home/projects) where CloudCLI always looks (~/.claude/projects),
-  # and cannot start an agent (no agent binaries in its image). Its one account and settings live in .state/cloudcli.
-  cloudcli:
-    profiles: [desktop]
-    image: localhost/substrate-cloudcli:${CLOUDCLI_VERSION:-1.37.13}
-    build: {context: ./cloudcli, args: {CLOUDCLI_VERSION: "${CLOUDCLI_VERSION:-1.37.13}"}}
-    pull_policy: never   # built here, never pulled
-    network_mode: host
-    userns_mode: keep-id
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    environment:
-      HOST: 127.0.0.1
-      SERVER_PORT: ${CLOUDCLI_PORT:-8808}
-    volumes:
-      - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}:ro
-      - ../.state/cloudcli:/home/node
-      - ${AGENT_ROOT:-/nonexistent}/.claude-home/projects:/home/node/.claude/projects:ro
-    healthcheck:
-      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:${CLOUDCLI_PORT:-8808}/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\""]
-      interval: 2s
-      retries: 60
 
   # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.
   desktop-fixture:

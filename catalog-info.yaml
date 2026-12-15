@@ -129,3 +129,67 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: manager
+  description: The agent you talk to (S-239, S-275), compose service agent; its harness is OpenCode 1.19.6 (AGENT_HARNESS), on the gateway's models.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  consumesApis: [openai-chat]
+  dependsOn: [component:gateway, component:graphboard, component:cascode, component:morphogen]
+  morphogen:
+    licence: MIT
+    docs: {url: https://opencode.ai/docs}
+---
+# Harnesses that could run the manager, or another role, instead (S-275: the harness is chosen per role). Not measured.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: little-coder
+  description: A coding agent tuned for small local models, built on pi; in the runtime image, not used yet.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | https://github.com/itayinbarr/little-coder#readme | "A coding agent tuned for small local models, built on top of pi."
+      stated | https://github.com/itayinbarr/little-coder#readme | "little-coder is pi + 30-odd extensions + 30 skill markdown files + a Python benchmark harness."
+      stated | https://github.com/itayinbarr/little-coder#readme | "All small-model-specific extensions auto-disable for large/cloud models"
+      stated | https://www.npmjs.com/package/little-coder | npm view little-coder@1.20.0 license: Apache-2.0
+spec:
+  type: service
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/manager
+    licence: Apache-2.0
+    docs: {url: https://github.com/itayinbarr/little-coder}
+    # Why one would pick it over OpenCode: a role a small local model plays (a worker on the 8 GB GPU), where its
+    # extensions (tool cards chosen per turn, a write guard, background jobs, context budgeting, plan and act on
+    # different models) are what make such a model useful; a thin base (pi) to extend. Against it: no MCP without an
+    # extension (LITTLE_CODER_EXTRA_EXTENSIONS), so graphboard's, Cascode's and Morphogen's servers need one; tuned for
+    # Qwen3.5-9B and Qwen3.6-35B-A3B, a model download. Settle it with a trial on the same tasks and model.
+    evaluation: {}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: claude-code
+  description: Anthropic's coding agent; in the runtime image, graphboard's launch with AGENT_HARNESS=claude.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | https://www.npmjs.com/package/@anthropic-ai/claude-code | npm view @anthropic-ai/claude-code@2.1.347 license: SEE LICENSE IN README.md
+spec:
+  type: service
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/manager
+    licence: proprietary (Anthropic's terms)
+    docs: {url: https://code.claude.com/docs}
+    # Why one would pick it: Anthropic's models in their own harness, if they turn out worse elsewhere (S-275); its
+    # hooks, plugins and agents. Against it: its auto mode refuses other providers' models, and it ties the manager to
+    # one vendor's harness.
+    evaluation: {}

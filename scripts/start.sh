@@ -134,6 +134,62 @@ if learner or old is not None or (url and url != (yaml.safe_load(open(path)) or 
     open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
 PY
 fi
+# The manager's harness (S-275): OpenCode by default, AGENT_HARNESS=claude for graphboard's Claude Code launch. OpenCode's
+# settings are written from the same servers and rules as agent-servers.json, in the operator's folder: the agent's
+# container mounts it read-only at /etc/opencode, OpenCode's managed settings, which outrank every other. The model is
+# graphboard.yaml's (the gateway's names), reached on the gateway's OpenAI-compatible /v1.
+agent_harness=$(env_value AGENT_HARNESS || true); export AGENT_HARNESS="${agent_harness:-opencode}"
+mkdir -p "$(operator_dir "$root")/opencode"
+PORT=$(env_value GATEWAY_PORT) R="$root" G="$graphboard" GS="$gskills" H="$harness" M="$morphogen" SK="$skills" \
+D="$ROOT/deploy" C="$container" python3 - "$root/agent-servers.json" "$(operator_dir "$root")/opencode/opencode.json" <<'PY'
+import glob, json, os, sys, yaml
+e = os.environ
+servers = json.load(open(sys.argv[1]))
+model = (yaml.safe_load(open(f"{e['R']}/graphboard.yaml")) or {}).get("model") or {}
+name, small = model.get("name"), model.get("small")
+if not name and e.get("AGENT_HARNESS") == "opencode" and e.get("C") == "1":
+    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY and delete it "
+             "(start.sh writes one), or set AGENT_HARNESS=claude")
+mcp = {"memory": {"type": "local", "command": ["uv", "run", "--offline", "--quiet", "--script", f"{e['G']}/mcp_server.py",
+                                               f"{e['R']}/memory"]}}
+for n, s in servers["mcpServers"].items():
+    mcp[n] = ({"type": "remote", "url": s["url"]} if s.get("type") == "http" else
+              {"type": "local", "command": [s["command"], *s.get("args", [])], "environment": s.get("env", {})})
+sk, root, home = e["SK"], e["R"], "/home/agent"
+# Claude Code's rules (agent-servers.json's tools) in OpenCode's words: the last matching rule wins, so denials go last
+bash = {"*": "ask", **{r[5:-1]: "allow" for r in servers["tools"] if r.startswith("Bash(")}}
+guarded = [f"{root}/memory/**", f"{root}/catalog/**", f"{e['G']}/**", f"{root}/graphboard.yaml", f"{root}/same-lines.yaml",
+           f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**", f"{home}/.opencode/**"]
+allow = [f"{n}_{t}" for n, tools in servers["allow"].items() for t in tools]
+# Morphogen's agents (worker, reviewer: Claude Code's format) as OpenCode subagents on the manager's model; one whose
+# tools have no Edit or Write edits nothing
+agents = {}
+for f in sorted(glob.glob(f"{e['M']}/agents/*.md")):
+    _, head, body = open(f).read().split("---", 2)
+    meta = yaml.safe_load(head) or {}
+    agents[meta.get("name") or os.path.basename(f)[:-3]] = {
+        "mode": "subagent", "description": meta.get("description", ""), "prompt": body.strip(),
+        **({} if {"Edit", "Write"} & set(meta.get("tools") or ["Edit"]) else {"permission": {"edit": "deny"}})}
+cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share": "disabled",
+       "enabled_providers": ["gateway"],
+       "provider": {"gateway": {"npm": "@ai-sdk/openai-compatible", "name": "Substrate's gateway",
+                                "options": {"baseURL": f"http://127.0.0.1:{e.get('PORT') or 8090}/v1",
+                                            "apiKey": "{env:GRAPHBOARD_GATEWAY_KEY}"},
+                                "models": {m: {"name": m} for m in filter(None, [name, small])}}},
+       **({"model": f"gateway/{name}"} if name else {}), **({"small_model": f"gateway/{small}"} if small else {}),
+       "instructions": [f"{e['D']}/manager/about.md", f"{e['D']}/dogfood-plugin/instructions.md"],
+       "plugin": [f"{e['D']}/manager/opencode/substrate.js"],
+       "skills": {"paths": [p for p in (f"{e['H']}/plugin/skills", f"{e['M']}/skills", f"{e['GS']}/skills") if os.path.isdir(p)]},
+       "mcp": mcp, "agent": agents,
+       "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
+                      "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
+                      "memory_*": "allow", **{t: "allow" for t in allow},
+                      "external_directory": {"*": "ask", f"{sk}/**": "allow", f"{e['G']}/**": "allow"},
+                      "edit": {"*": "ask", f"{sk}/**": "allow", **{g: "deny" for g in guarded}},
+                      "bash": bash}}
+with open(sys.argv[2], "w") as f:
+    json.dump(cfg, f, indent=1)
+PY
 # Cognee's access control is on (S-250): graphboard sends COGNEE_API_KEY (memory.sh makes it on its first start)
 COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); [ -z "$COGNEE_API_KEY" ] || export COGNEE_API_KEY
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
@@ -144,7 +200,9 @@ export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("servers:", *d["mcpServers"]); print("plugins:", *d["plugins"], sep="\n  ")' "$root/agent-servers.json"
   [ "$container" = 1 ] && where=" (compose's agent; its judge on 127.0.0.1:$judge_port)" || where=" (on the host)"
-  echo "would run: $graphboard/graphboard.py agent $root $*$where"; exit 0
+  [ "$AGENT_HARNESS" = opencode ] && [ "$container" = 1 ] && run="opencode $* in $root/work, its settings $(operator_dir "$root")/opencode/opencode.json" ||
+    run="$graphboard/graphboard.py agent $root $*"
+  echo "would run: $run$where"; exit 0
 fi
 [ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2
 mkdir -p "$skills/.git/morphogen"
@@ -159,20 +217,19 @@ export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir 
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 
 # The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
-# windows (S-271: the agent's terminal, Cognee's UI; S-272: CloudCLI, the agent's sessions), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
+# windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
 # changed (another root).
-gen="$ROOT/.state/desktop"; mkdir -p "$gen" "$ROOT/.state/cloudcli"
+gen="$ROOT/.state/desktop"; mkdir -p "$gen"
 _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
-  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
-  CLOUDCLI_PORT="$(_p CLOUDCLI_PORT 8808)"
+  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg"
 harness_env
-services="judge desktop-cascode desktop-graphboard cognee-ui cloudcli desktop"; servers="cascode graphboard morphogen"
+services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
-apps="cloudcli=http://127.0.0.1:$CLOUDCLI_PORT cognee=http://127.0.0.1:$COGNEE_UI_PORT"
+apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
@@ -193,15 +250,13 @@ SERVERS = {
 APPS = {
     "agent": {"title": "Agent", "window": "Terminal",
               "about": "The agent you talk to, in its terminal: the same session as the terminal scripts/start.sh opened, so both are one conversation. Shown once start.sh has started it."},
-    "cloudcli": {"title": "CloudCLI", "window": "Sessions",
-                 "about": "The agent's sessions to read: each conversation with its tool calls, model and tokens, and its folder. Read only: talk to the agent in its Terminal. Create its one account the first time."},
     "cognee": {"title": "Cognee", "window": "Cognee",
                "about": "The memory engine's own UI: its datasets, graph and search. Sign in as default_user@example.com with COGNEE_PASSWORD."},
 }
 json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title": "Substrate",
            "lede": "Your agent's workspace: talk to it, see what it has learned to decide, what it remembers, and how changes to it are judged.",
            "startHint": "Start it with scripts/desktop.sh, which starts all three products and this page.",
-           "order": ["agent", "cloudcli", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
+           "order": ["agent", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
 json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
 json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))

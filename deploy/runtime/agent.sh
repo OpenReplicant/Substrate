@@ -6,12 +6,23 @@
 #
 #   agent.sh serve      # the container's process: prepare graphboard's scripts, start the session, serve it with ttyd
 #   agent.sh session    # attach to the session (start it when there is none): what start.sh runs in your terminal
-# From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_ARGS (more words for graphboard's
-# agent, split on spaces), AGENT_TERMINAL_PORT (ttyd's, on the host's loopback).
+# From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_HARNESS, AGENT_ARGS (more words for the
+# harness, split on spaces), AGENT_TERMINAL_PORT (ttyd's, on the host's loopback).
 set -eu
 gb=$SUBSTRATE_GRAPHBOARD
 case "${1:-}" in
-  run) shift; exec "$gb/graphboard.py" agent "$AGENT_ROOT" ${AGENT_ARGS:-} ;;
+  run) shift
+    # the manager's harness (S-275): OpenCode, with the settings start.sh wrote (mounted at /etc/opencode, OpenCode's
+    # managed settings), in the plain working folder; AGENT_HARNESS=claude: graphboard's Claude Code launch.
+    # OpenCode reads no project settings (the agent could write them) and fetches nothing: no model list, no plugins,
+    # no language servers, no updates.
+    if [ "${AGENT_HARNESS:-opencode}" = opencode ]; then
+      mkdir -p "$AGENT_ROOT/work" && cd "$AGENT_ROOT/work"
+      OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_CLAUDE_CODE=1 OPENCODE_DISABLE_MODELS_FETCH=1 \
+      OPENCODE_DISABLE_DEFAULT_PLUGINS=1 OPENCODE_DISABLE_LSP_DOWNLOAD=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
+        exec opencode ${AGENT_ARGS:-}
+    fi
+    exec "$gb/graphboard.py" agent "$AGENT_ROOT" ${AGENT_ARGS:-} ;;
   session) exec tmux new-session -A -s agent sh "$0" run ;;
   serve)
     uv sync --quiet --script "$gb/graphboard.py"

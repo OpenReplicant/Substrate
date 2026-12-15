@@ -1,14 +1,25 @@
-# The agent's container (S-266): Claude Code and its tools see the agent's root and the pinned parts, nothing else of the host.
+# The agent's container (S-266): the agent's harness and its tools see the agent's root and the pinned parts, nothing else of the host.
 # tmux and ttyd (Ubuntu's packages): the agent runs in a tmux session that your terminal and the desktop's Agent window
 # (ttyd, a terminal in a web page) both attach to, so the two are one conversation (S-271).
 # Ubuntu 24.04 like the host, so the harness's environment (made on the host, its python /usr/bin/python3.12) runs here too.
+# The harnesses (S-275): OpenCode (the manager's), little-coder (pi tuned for small local models) and Claude Code (an
+# option). Node from nodejs.org, its sha256 checked: little-coder and pi need 22.19 or later, Ubuntu's is 18.
 FROM docker.io/library/ubuntu:24.04
+ARG NODE_VERSION=26.15.0
+ARG NODE_SHA256=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
+ARG OPENCODE_VERSION=1.19.6
+ARG LITTLE_CODER_VERSION=1.20.0
 ARG CLAUDE_CODE_VERSION=2.1.347
 ARG UV_VERSION=0.8.6
-RUN apt-get update && apt-get install -y --no-install-recommends python3.12 python3.12-venv nodejs npm git curl ca-certificates tmux ttyd \
+RUN apt-get update && apt-get install -y --no-install-recommends python3.12 python3.12-venv xz-utils libatomic1 git curl ca-certificates tmux ttyd \
  && rm -rf /var/lib/apt/lists/* \
- && npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+ && curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+ && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+ && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --exclude CHANGELOG.md --exclude LICENSE --exclude README.md \
+ && rm /tmp/node.tar.xz \
+ && npm install -g --no-fund --no-audit "opencode-ai@${OPENCODE_VERSION}" "little-coder@${LITTLE_CODER_VERSION}" \
+    "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && curl -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin --strip-components=1 \
- && uv --version && claude --version
-ENV DISABLE_AUTOUPDATER=1 UV_PYTHON_DOWNLOADS=never
+ && node --version && uv --version && claude --version && opencode --version && little-coder --version
+ENV DISABLE_AUTOUPDATER=1 UV_PYTHON_DOWNLOADS=never OPENCODE_DISABLE_AUTOUPDATE=1
