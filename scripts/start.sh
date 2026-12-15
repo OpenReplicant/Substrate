@@ -7,6 +7,8 @@
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
 #   AGENT_CONTAINER=0 scripts/start.sh [ROOT] # the agent on the host instead, its judge a child of its own
 #   SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepare everything, start no container or agent, print what would run
+# It also brings up the judge and the desktop for ROOT (S-269; http://127.0.0.1:8100), which stay when the agent ends;
+# scripts/desktop.sh is this without the agent, scripts/down.sh stops it all.
 set -eu
 . "$(dirname "$0")/lib.sh"
 root=$(realpath -m "${1:-$HOME/substrate-agent}")
@@ -31,13 +33,6 @@ done
 printf '{"name": "graphboard-skills", "description": "graphboard skills for the dogfood agent (copied from the pinned graphboard by start.sh)", "version": "0.0.0"}\n' \
   > "$gskills/.claude-plugin/plugin.json"
 
-# the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
-# when they run, so only when one does not answer
-if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
-   ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; }; then
-  python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
-fi
-
 # the stack (scripts/up.sh): the gateway, the decider, Cognee and its models, the learner's services. Run when the gateway
 # or Cognee does not answer (compose leaves what runs alone); the agent's boards are kept in Cognee (S-253) and it stops at
 # its first read without it
@@ -59,9 +54,8 @@ _op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/m
 # read-only, nothing else of the host; the judge (Morphogen's server) in another (compose's judge), reached over loopback.
 # AGENT_CONTAINER=0: the agent on the host, the judge its child (stdio).
 container=$(env_value AGENT_CONTAINER || true); container=${container:-1}; judge_url=""
-if [ "$container" = 1 ]; then
-  _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}; judge_url="http://127.0.0.1:$judge_port/mcp"
-fi
+_jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}   # the judge runs either way: the desktop's Morphogen
+[ "$container" = 1 ] && judge_url="http://127.0.0.1:$judge_port/mcp"
 
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
@@ -139,7 +133,6 @@ COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); [ -z "$COGNEE_API_KEY" ] || 
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH
-echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
 # graphboard imports the pure-Python calibration maths of the pinned harness (cascode.calibration.fit: no other dependency)
 export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
@@ -147,9 +140,6 @@ if [ -n "${SUBSTRATE_DRY:-}" ]; then
   [ "$container" = 1 ] && where=" (compose's agent; its judge on 127.0.0.1:$judge_port)" || where=" (on the host)"
   echo "would run: $graphboard/graphboard.py agent $root $*$where"; exit 0
 fi
-[ "$container" = 1 ] || exec "$graphboard/graphboard.py" agent "$root" "$@"
-
-# --- in the container (S-266, S-267): compose's judge and agent, given their folders by name ---
 [ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2
 mkdir -p "$skills/.git/morphogen"
 [ -f "$skills/.git/refs/heads/main" ] ||
@@ -158,11 +148,11 @@ mkdir -p "$skills/.git/morphogen"
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
 # graphboard makes the agent's workspace a worktree of its source (agent.py workspace), so the agent's commits go to that clone's .git
 gb_git=$(realpath "$(git -C "$graphboard" rev-parse --git-common-dir)")
-if [ -f "$root/agent-workspace/.git" ]; then   # a workspace made from another clone (an older root): its git is not in the container
+if [ -f "$root/agent-workspace/.git" ]; then   # a workspace made from another clone (an older root): its git is not in the containers
   _wgit=$(sed -n 's/^gitdir: //p' "$root/agent-workspace/.git")
   case "$_wgit" in "$gb_git"/*) ;; *)
     echo "start.sh: $root/agent-workspace is a worktree of $(dirname "$(dirname "$(dirname "$_wgit")")"), not of the pinned graphboard," >&2
-    echo "  so git would fail in the agent's container. Move it aside (graphboard makes a new one), or AGENT_CONTAINER=0:" >&2
+    echo "  so git would fail in the agent's container and the desktop's. Move it aside (graphboard makes a new one):" >&2
     echo "    mv '$root/agent-workspace' '$root/agent-workspace.old'" >&2
     exit 1 ;;
   esac
@@ -172,7 +162,36 @@ export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir 
   GRAPHBOARD_GIT="$gb_git" UV_PYTHON_DIR="$(uv_python_dir)"
 # its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
-trap 'compose --profile agent rm -sf judge >/dev/null 2>&1 || true' EXIT INT TERM
-compose --profile agent up -d --wait judge >&2 || { echo "start.sh: the judge did not start (scripts/logs.sh judge)" >&2; exit 1; }
-compose --profile agent run --rm --name "substrate-agent-$$" agent "$root" "$@" || status=$?
-exit "${status:-0}"
+
+# The judge and the desktop for this root (S-269): the desktop's servers, its view of the agent (DESKTOP_AGENT=stub: a
+# labelled stand-in; off: none), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what changed (another root).
+gen="$ROOT/.state/desktop"; mkdir -p "$gen"
+_p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
+export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
+  DESKTOP_AGENT_PORT="$(_p DESKTOP_AGENT_PORT 8805)" DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_DESKTOP="$ROOT/desktop" \
+  DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" DESKTOP_AGENT="${DESKTOP_AGENT:-agent}" \
+  DESKTOP_AGENT_STATE="$gen/agent-$(printf %s "$root" | cksum | cut -d' ' -f1)"
+harness_env
+mkdir -p "$DESKTOP_AGENT_STATE"
+services="judge desktop-cascode desktop-graphboard desktop"; servers="cascode graphboard morphogen"
+[ "$DESKTOP_AGENT" = off ] || { services="$services desktop-agent"; servers="agent $servers"; }
+profiles="--profile agent --profile desktop"
+[ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" <<'PY'
+import json, sys
+gen, box, servers, root = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4]
+json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root}, open(f"{gen}/config.json", "w"))
+titles = {"agent": "Agent", "cascode": "Cascode", "graphboard": "graphboard", "morphogen": "Morphogen", "fixture": "Fixture"}
+json.dump([{"name": n, "title": titles.get(n, n), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
+PY
+# what a desktop of another root (or with other options) ran and this one does not
+# (never `rm` with no names: that removes every service)
+_old=$(for s in desktop-agent desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "$s";; esac; done)
+[ -z "$_old" ] || compose $profiles rm -sf $_old >/dev/null 2>&1 || true
+compose $profiles up -d --wait $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
+echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
+[ -z "${DESKTOP_ONLY:-}" ] || exit 0
+
+echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
+[ "$container" = 1 ] || exec "$graphboard/graphboard.py" agent "$root" "$@"
+compose --profile agent run --rm --name "substrate-agent-$$" agent "$root" "$@"

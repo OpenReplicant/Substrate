@@ -1,11 +1,11 @@
 # The desktop's one origin and its sandbox origin (D4; docs/desktop-plan.md, desktop/README.md). Run by the `desktop`
 # service in deploy/compose.yaml on the host's network, so 127.0.0.1 here is the host: the products' MCP servers
-# (scripts/desktop.sh starts them with --http on loopback ports) are reached at 127.0.0.1:<port>.
+# (compose's desktop-* services and the judge, on loopback ports) are reached at 127.0.0.1:<port>.
 #
 # Two origins, because an MCP Apps web host must run views behind a sandbox proxy on another origin: the desktop on
 # DESKTOP_PORT, the sandbox proxy files on DESKTOP_SANDBOX_PORT. Both bind to loopback only.
 #   /srv/web  desktop/web (read-only)
-#   /srv/gen  .state/desktop: config.json (sandboxOrigin, agentRoot) and servers.json, written by scripts/desktop.sh
+#   /srv/gen  .state/desktop: config.json (sandboxOrigin, agentRoot) and servers.json, written by scripts/start.sh
 {
 	admin off
 	auto_https off
