@@ -158,19 +158,20 @@ export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir 
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 
 # The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
-# windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
+# windows (S-271: the agent's terminal, Cognee's UI; S-272: CloudCLI, the agent's sessions), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
 # changed (another root).
-gen="$ROOT/.state/desktop"; mkdir -p "$gen"
+gen="$ROOT/.state/desktop"; mkdir -p "$gen" "$ROOT/.state/cloudcli"
 _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_DESKTOP="$ROOT/desktop" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
-  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg"
+  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
+  CLOUDCLI_PORT="$(_p CLOUDCLI_PORT 8808)"
 harness_env
-services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
+services="judge desktop-cascode desktop-graphboard cognee-ui cloudcli desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Caddy's CSP)
-apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT"
+apps="cloudcli=http://127.0.0.1:$CLOUDCLI_PORT cognee=http://127.0.0.1:$COGNEE_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }

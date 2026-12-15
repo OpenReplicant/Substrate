@@ -1,0 +1,13 @@
+# CloudCLI (siteboon/claudecodeui, AGPL-3.0-or-later; its code unmodified), the desktop's Sessions window (S-272): it shows the
+# agent's Claude Code sessions, read from the agent's folder, which compose mounts read-only. No agent CLI is installed
+# here, and the Claude Code and Codex binaries its agent SDKs bundle are deleted, so it cannot start an agent of its own
+# (a Claude Code without Substrate's servers, hooks and opening text); a message typed in it fails instead.
+FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+ARG CLOUDCLI_VERSION=1.37.13
+RUN npm install -g --no-fund --no-audit --omit=dev "@cloudcli-ai/cloudcli@${CLOUDCLI_VERSION}" \
+ && m="$(npm root -g)/@cloudcli-ai/cloudcli/node_modules" \
+ && rm -rf "$m/@anthropic-ai/claude-agent-sdk-linux-x64" "$m/@openai/codex-linux-x64" \
+ && npm cache clean --force
+USER node
+WORKDIR /home/node
+ENTRYPOINT ["cloudcli"]

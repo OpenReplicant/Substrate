@@ -86,7 +86,9 @@ decide (Cascode), what it remembers (graphboard, and Cognee's own UI) and how ch
 opens on a home screen with one card per part and its windows, and the agent's folder. A window is one of two kinds: a
 product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
 agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
-commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`). `start.sh` lists the web UIs
+commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`; the agent's sessions, CloudCLI
+1.37.13 (`deploy/cloudcli`, AGPL-3.0) on `CLOUDCLI_PORT` 8808, S-272: each conversation with its tool calls, model and
+tokens, read only, its one account created on the first visit). `start.sh` lists the web UIs
 in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
