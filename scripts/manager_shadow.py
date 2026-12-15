@@ -211,9 +211,13 @@ def report(tag: str) -> dict:
         agree[split][1] += 1
         conf = float(s["confidence"])
         p = (s.get("probabilities") or {}).get(s["action"], conf)
+        probs = s.get("probabilities")
+        # with the decider's probabilities, the label's action and each action's risk, `cascode calibrate` also fits
+        # one offset per action (Cascode#16); /v1/s1/decide returns them from Cascode#17 on, earlier answers lack them
         rows.append({"id": i, "group": t["session"], "risk": RISK.get(s["action"], "write"),
                      "label": "acceptable" if right else "wrong", "label_source": "s2_audit",
-                     "scores": {"confidence": conf, "p_choice": float(p)}, "split": split})
+                     "scores": {"confidence": conf, "p_choice": float(p), **({"probabilities": probs} if probs else {})},
+                     "correct": ACTION[t["label"]], "risks": RISK, "split": split})
     if rows:
         _write(DECISIONS, rows)
     per_risk: dict[str, int] = {}

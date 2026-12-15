@@ -17,9 +17,9 @@ missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets
 
 Around them, one container stack (`deploy/compose.yaml`, on Podman or Docker): the **model gateway** (Bifrost; every model
 call carries its caller's key and is counted, logs in SQLite), the **decision model** (System 1, llama.cpp on the GPU,
-profile `decider`) and the harness's **decision service** (profile `cascode`, an image built locally from Cascode;
-`start.sh` does not start it), and the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
-0.6B), profile `memory`, which `scripts/memory.sh` starts.
+profile `decider`), the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
+0.6B), profile `memory`, which `scripts/memory.sh` starts, and the desktop's web server (profile `desktop`). The harness
+runs on the host: its MCP server for the agent, and `cascode serve` for the learner's skills (S-264).
 
 ## Start
 
