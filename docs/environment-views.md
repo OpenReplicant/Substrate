@@ -43,7 +43,7 @@ panel sits beside the main agent's.
 
 ## The agent's environments: `desktop/env/agent_server.py`
 
-An MCP server (`agent`, port `DESKTOP_AGENT_PORT`, default 8805) started by `scripts/desktop.sh`:
+An MCP server (`agent`, port `DESKTOP_AGENT_PORT`, default 8805), compose's `desktop-agent` (S-269), in a container like the agent's own:
 
 - **The main agent** is graphboard's agent launched exactly as `scripts/start.sh` launches it (graphboard `agent.py`
   `command`: the memory and self boards, the root's `agent-servers.json` and plugins, `graphboard.yaml`'s model, the

@@ -28,7 +28,7 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
     cp .env.example .env && chmod 600 .env    # then set NVIDIA_API_KEY, DECIDER_MODELS_DIR and DECIDER_MODEL
     scripts/settings.sh                       # generates the missing secrets
-    scripts/start.sh [ROOT]                   # the stack (scripts/up.sh) when it is not up, then the agent in ROOT
+    scripts/start.sh [ROOT]                   # the stack (scripts/up.sh) when it is not up, ROOT's judge and desktop, then the agent
     scripts/down.sh                           # stops all of it
 
     scripts/up.sh                             # the stack alone: gateway, decider, Cognee and its models, the learners
@@ -76,8 +76,8 @@ already. Their decisions, and the person's verdicts as outcomes, are kept in `LE
 
 ## The desktop
 
-    scripts/desktop.sh [ROOT]        # the products' MCP servers on loopback, then Caddy; prints http://127.0.0.1:8100/
-    DESKTOP_DEV=1 scripts/desktop.sh # each product from its sibling folder instead of the commit repos.yaml pins
+    scripts/start.sh [ROOT]          # brings the desktop up for ROOT with the agent; prints http://127.0.0.1:8100/ (DESKTOP_PORT)
+    scripts/desktop.sh [ROOT]        # the same without opening the agent in the terminal
 
 A web page that shows what the agent has: the skills it has learned to decide (Cascode), what it remembers (graphboard)
 and how changes to it are judged (Morphogen). It opens on a home screen with one card per product, its status and its
