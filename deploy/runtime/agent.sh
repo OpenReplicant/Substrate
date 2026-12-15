@@ -6,7 +6,7 @@
 #
 #   agent.sh serve      # the container's process: prepare graphboard's scripts, start the session, serve it with ttyd
 #   agent.sh session    # attach to the session (start it when there is none): what start.sh runs in your terminal
-# From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_HARNESS, AGENT_ARGS (more words for the
+# From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_HARNESS, AGENT_WEBSEARCH, AGENT_ARGS (more words for the
 # harness, split on spaces), AGENT_TERMINAL_PORT (ttyd's, on the host's loopback).
 set -eu
 gb=$SUBSTRATE_GRAPHBOARD
@@ -18,6 +18,8 @@ case "${1:-}" in
     # no language servers, no updates.
     if [ "${AGENT_HARNESS:-opencode}" = opencode ]; then
       mkdir -p "$AGENT_ROOT/work" && cd "$AGENT_ROOT/work"
+      # web search (S-278), off unless AGENT_WEBSEARCH names a service: the queries go to Exa's or Parallel's hosted one
+      case "${AGENT_WEBSEARCH:-}" in exa) export OPENCODE_ENABLE_EXA=1 ;; parallel) export OPENCODE_ENABLE_PARALLEL=1 ;; esac
       OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_CLAUDE_CODE=1 OPENCODE_DISABLE_MODELS_FETCH=1 \
       OPENCODE_DISABLE_DEFAULT_PLUGINS=1 OPENCODE_DISABLE_LSP_DOWNLOAD=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
         exec opencode ${AGENT_ARGS:-}

@@ -1,10 +1,12 @@
 # Substrate
 
-Substrate composes three projects into one agent stack that starts blank from a conversation (S-224, S-228):
+Substrate composes four projects into one agent stack that starts blank from a conversation (S-224, S-228):
 
 - **graphboard**: the map and memory: typed graphs whose items cite their sources, with the skills and tools to work them.
 - **Cascode**: the dual-process harness, System 1 skills that compile themselves and call System 2 when needed.
 - **Morphogen**: the judge, which grades changes to skills and configuration (its plugin and MCP server).
+- **Viewspace**: the desktop, one web page of windows: the other three's views (an MCP Apps host) and web UIs, with one
+  sign-in for them all (S-274, S-279).
 
 graphboard's memory beyond the board is **Cognee** (S-246, S-247), run with graphboard's plugins on its own embedded
 stores (SQLite, LanceDB, Ladybug; no Postgres) and two local models on the GPU.
@@ -50,7 +52,8 @@ OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/
 graphboard's and Cascode's hooks on each message. Morphogen's `worker` and `reviewer` are its subagents, beside
 OpenCode's own (`general`, `explore`). It asks before anything outside its rules (`opencode --auto` approves
 all but what they deny). `AGENT_HARNESS=claude` runs graphboard's Claude Code launch instead. The image also has
-little-coder (pi tuned for small local models), for roles a small local model plays. It runs in a tmux session in its container that your terminal and the desktop's Agent
+little-coder (pi tuned for small local models), for roles a small local model plays. Web search is a
+setting, `AGENT_WEBSEARCH` in `.env`: empty (off), `exa` or `parallel`; the queries go to that service's hosted search (S-278). It runs in a tmux session in its container that your terminal and the desktop's Agent
 window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
 and the agent keeps running; `/exit` ends it, and the next attach starts a new one; `scripts/down.sh` stops it.
 
@@ -84,17 +87,42 @@ already. Their decisions, and the person's verdicts as outcomes, are kept in `LE
 ## The desktop
 
     scripts/start.sh [ROOT]          # brings the desktop up for ROOT with the agent; prints http://127.0.0.1:8100/ (DESKTOP_PORT)
+                                     # and where to sign in, http://127.0.0.1:8100/_signin
     scripts/desktop.sh [ROOT]        # the same without opening the agent in the terminal
 
-A web page that brings the parts together as windows (S-271): the agent (its terminal), the skills it has learned to
-decide (Cascode), what it remembers (graphboard, and Cognee's own UI) and how changes to it are judged (Morphogen). It
-opens on a home screen with one card per part and its windows, and the agent's folder. A window is one of two kinds: a
-product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
-agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
-commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`). `start.sh` lists the web UIs
-in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
-as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
-JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
+A web page that brings the parts together as windows (S-271). It opens on a home screen with one card per part and its
+windows, and the agent's folder. A window is one of two kinds: a product's view (below), or an existing program's own
+web UI on its own loopback port, shown in a frame:
+
+| Window | What it is | Port |
+|---|---|---|
+| Agent | the agent's terminal (ttyd) | `AGENT_TERMINAL_PORT` 8806 |
+| Gateway | the model gateway's own UI (Bifrost's): its providers, models, keys and logs (S-278) | `GATEWAY_UI_PORT` 8809 |
+| Cognee | the memory engine's own UI, `cognee/cognee-ui` built from the pinned Cognee commit; sign in as `default_user@example.com` with `COGNEE_PASSWORD` | `COGNEE_UI_PORT` 8807 |
+| Skills, Memory graph, ... | the products' views: what the agent has learned to decide (Cascode), what it remembers (graphboard), how changes to it are judged (Morphogen) | the desktop's own, 8100 |
+
+`start.sh` lists the web UIs in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens
+in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones as tabs.
+Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout JSON and the
+bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
+
+### Signing in
+
+One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). After each `start.sh`, open the address
+it prints, `http://127.0.0.1:8100/_signin`, and sign in as `owner` with `DESKTOP_PASSWORD_OWNER` from `.env`
+(`scripts/settings.sh` makes it). The browser's own prompt asks; the desktop then opens, and the Gateway window opens
+signed in to Bifrost.
+
+- **How:** the browser is given a key, random, made at each start and known only to the desktop's Caddy, in a cookie no
+  page script reads and no other site's request carries. A request to a web UI the desktop serves (`apps.caddy`) with
+  that key gets the user's credential for it (for Bifrost, a session of its admin that `start.sh` signs in for); one
+  without it gets the web UI's own sign-in. The key never reaches the web UI.
+- **More users:** `DESKTOP_USERS` in `.env` names them (empty means `owner`); each signs in with
+  `DESKTOP_PASSWORD_<NAME>`.
+- **Limits:** a new start means a new sign-in. The browser sends the cookie to every page served from `127.0.0.1`,
+  whatever its port. The Agent and Cognee windows are not signed in this way yet.
+- **Later:** an identity provider (Keycloak, or a Caddy auth module) and a secret store in place of the passwords and
+  keys; the windows stay as they are. Bifrost's own single sign-on is in its Enterprise edition only.
 
 The desktop is [Viewspace](https://github.com/OpenReplicant/Viewspace) (S-274), pinned in `repos.yaml` and run by compose's `desktop` service behind its own Caddyfile; `start.sh` gives it Substrate's words and routes (`.state/desktop`). For the products' views it is an MCP Apps host (`docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
 MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view standard), so it also works in any other MCP

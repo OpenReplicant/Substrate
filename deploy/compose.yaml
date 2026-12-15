@@ -250,6 +250,7 @@ services:
       SUBSTRATE_GRAPHBOARD:
       AGENT_ROOT:
       AGENT_HARNESS:
+      AGENT_WEBSEARCH:
       AGENT_ARGS:
       AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
       GRAPHBOARD_GATEWAY_KEY:
@@ -375,6 +376,11 @@ services:
       VIEWSPACE_GEN: /srv/gen
       # the web UIs the desktop shows as windows (start.sh): their origins, for the page's frame-src
       VIEWSPACE_FRAME_SRC: ${DESKTOP_FRAME_SRC:-}
+      # signing in (S-279, Viewspace's README): the users, their keys, their credentials for the web UIs it serves
+      # (apps.caddy); made by start.sh at each start; secrets, by name
+      VIEWSPACE_ACCOUNTS: ${DESKTOP_ACCOUNTS:-}
+      VIEWSPACE_KEYS: ${DESKTOP_KEYS:-}
+      VIEWSPACE_LOGINS: ${DESKTOP_LOGINS:-}
     volumes:
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/web:/srv/web:ro

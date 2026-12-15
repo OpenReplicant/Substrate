@@ -139,6 +139,7 @@ fi
 # container mounts it read-only at /etc/opencode, OpenCode's managed settings, which outrank every other. The model is
 # graphboard.yaml's (the gateway's names), reached on the gateway's OpenAI-compatible /v1.
 agent_harness=$(env_value AGENT_HARNESS || true); export AGENT_HARNESS="${agent_harness:-opencode}"
+AGENT_WEBSEARCH=$(env_value AGENT_WEBSEARCH || true); export AGENT_WEBSEARCH
 mkdir -p "$(operator_dir "$root")/opencode"
 PORT=$(env_value GATEWAY_PORT) R="$root" G="$graphboard" GS="$gskills" H="$harness" M="$morphogen" SK="$skills" \
 D="$ROOT/deploy" C="$container" python3 - "$root/agent-servers.json" "$(operator_dir "$root")/opencode/opencode.json" <<'PY'
@@ -184,6 +185,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
        "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
                       "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
                       "memory_*": "allow", **{t: "allow" for t in allow},
+                      **({"websearch": "allow"} if e.get("AGENT_WEBSEARCH") else {}),
                       "external_directory": {"*": "ask", f"{sk}/**": "allow", f"{e['G']}/**": "allow"},
                       "edit": {"*": "ask", f"{sk}/**": "allow", **{g: "deny" for g in guarded}},
                       "bash": bash}}
@@ -224,19 +226,46 @@ _p() { _v=$(env_value "$1" || true); echo "${_v:-$2}"; }
 export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD_PORT="$(_p DESKTOP_GRAPHBOARD_PORT 8802)" \
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
-  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg"
+  AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
+  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)"
 harness_env
+# Signing in to the desktop (S-279, Viewspace's "Signing in"): each of DESKTOP_USERS (owner) signs in once, at its
+# /_signin, with DESKTOP_PASSWORD_<NAME> (checked against a bcrypt hash made here), and is given a key made here, at
+# each start, known only to the desktop's Caddy; a request to a web UI it serves (apps.caddy) carrying a key gets that
+# user's credential for it: for the gateway's UI, a session of its admin, signed in here. Passwords go to the hash by
+# stdin, never as arguments.
+DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; DESKTOP_LOGINS=""
+_gwt=$(GATEWAY_ADMIN_PASSWORD="$(env_value GATEWAY_ADMIN_PASSWORD || true)" python3 -I -c '
+import json, os, sys, urllib.request
+body = json.dumps({"username": "admin", "password": os.environ["GATEWAY_ADMIN_PASSWORD"]}).encode()
+r = urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/session/login", body, {"Content-Type": "application/json"}), timeout=10)
+print(next(c.split(";")[0][len("token="):] for c in r.headers.get_all("Set-Cookie") or [] if c.startswith("token=")))' \
+  "http://127.0.0.1:$GATEWAY_PORT" 2>/dev/null) || { _gwt=""; echo "start.sh: no session from the gateway: its window shows its own sign-in" >&2; }
+_users=$(env_value DESKTOP_USERS || true)
+for _u in ${_users:-owner}; do
+  case "$_u" in *[!a-z0-9_-]*) echo "start.sh: DESKTOP_USERS: '$_u' is not a name of a-z, 0-9, _ and -" >&2; continue ;; esac
+  _var="DESKTOP_PASSWORD_$(printf '%s' "$_u" | tr 'a-z-' 'A-Z_')"; _pw=$(env_value "$_var" || true)
+  [ -n "$_pw" ] || { echo "start.sh: $_u cannot sign in to the desktop: $_var is empty (scripts/settings.sh makes the owner's)" >&2; continue; }
+  _h=$(printf '%s\n' "$_pw" | "$ENGINE" run --rm -i "${DESKTOP_IMAGE:-docker.io/library/caddy:2.11.7-alpine}" caddy hash-password) || continue
+  _k=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(32))')
+  DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
+"; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
+"; [ -z "$_gwt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/gateway \"Bearer $_gwt\"
+"
+done
+unset _pw _gwt _k _h
+export DESKTOP_ACCOUNTS DESKTOP_KEYS DESKTOP_LOGINS
 services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
-apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT"
+apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 [ -z "${DESKTOP_FIXTURE:-}" ] || { services="$services desktop-fixture"; servers="$servers fixture"; profiles="$profiles --profile desktop-fixture"; }
 ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphogen=$judge_port fixture=$DESKTOP_FIXTURE_PORT"
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
-python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" <<'PY'
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT" <<'PY'
 import json, sys
 gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
 SERVERS = {
@@ -252,14 +281,18 @@ APPS = {
               "about": "The agent you talk to, in its terminal: the same session as the terminal scripts/start.sh opened, so both are one conversation. Shown once start.sh has started it."},
     "cognee": {"title": "Cognee", "window": "Cognee",
                "about": "The memory engine's own UI: its datasets, graph and search. Sign in as default_user@example.com with COGNEE_PASSWORD."},
+    "gateway": {"title": "Gateway", "window": "Bifrost",
+                "about": "The model gateway's own UI (Bifrost): every model call, its providers, models, keys and logs."},
 }
 json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title": "Substrate",
            "lede": "Your agent's workspace: talk to it, see what it has learned to decide, what it remembers, and how changes to it are judged.",
            "startHint": "Start it with scripts/desktop.sh, which starts all three products and this page.",
-           "order": ["agent", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
+           "order": ["agent", "gateway", "cascode", "graphboard", "cognee", "morphogen"]}, open(f"{gen}/config.json", "w"))
 json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
 json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))
+# the web UIs the desktop's Caddy serves itself, so that it may frame them and sign them in (S-279): the gateway's
+open(f"{gen}/apps.caddy", "w").write(f"import app {sys.argv[7]}\n")
 PY
 # what a desktop of another root (or with other options) ran and this one does not
 # (never `rm` with no names: that removes every service)
@@ -268,6 +301,7 @@ _old=$(for s in desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "
 # --remove-orphans: a service this compose file no longer has (desktop-agent, before S-271)
 compose $profiles up -d --wait --remove-orphans $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
 echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
+[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/_signin   (${_users:-owner}, with DESKTOP_PASSWORD_<NAME> from .env; once per start)"
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
 [ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
