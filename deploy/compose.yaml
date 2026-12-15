@@ -358,6 +358,10 @@ services:
       GATEWAY_UI_PORT: ${GATEWAY_UI_PORT:-8809}
       GATEWAY_PORT: ${GATEWAY_PORT:-8090}
       DESKTOP_PORT: ${DESKTOP_PORT:-8100}
+      # the desktop's users, their keys and what each key is signed in as (start.sh, S-279); secrets, by name
+      DESKTOP_ACCOUNTS:
+      DESKTOP_KEYS:
+      GATEWAY_UI_LOGINS:
     volumes:
       - ./gateway-ui/Caddyfile:/etc/caddy/Caddyfile:ro
 

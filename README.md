@@ -93,7 +93,9 @@ opens on a home screen with one card per part and its windows, and the agent's f
 product's view (below), or an existing program's own web UI on its own loopback port, shown in a frame as it is (the
 agent's terminal, ttyd on `AGENT_TERMINAL_PORT` 8806; Cognee's UI, `cognee/cognee-ui` built from the pinned Cognee
 commit, on `COGNEE_UI_PORT` 8807: sign in as `default_user@example.com` with `COGNEE_PASSWORD`; the gateway's UI, Bifrost's, on `GATEWAY_UI_PORT` 8809
-through Caddy so that only the desktop may frame it (S-278): sign in as `admin` with `GATEWAY_ADMIN_PASSWORD`). `start.sh` lists the web UIs
+through Caddy so that only the desktop may frame it (S-278)). Sign in once at `http://127.0.0.1:8809/_signin`, as
+`owner` with `DESKTOP_PASSWORD_OWNER` (start.sh prints the address; `DESKTOP_USERS` names more users, each with
+`DESKTOP_PASSWORD_<NAME>`), and the gateway's window opens signed in (S-279). `start.sh` lists the web UIs
 in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones
 as tabs. Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout
 JSON and the bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.

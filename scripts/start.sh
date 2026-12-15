@@ -229,6 +229,32 @@ export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD
   AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
   GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)" DESKTOP_PORT="$(_p DESKTOP_PORT 8100)"
 harness_env
+# Signing in to the desktop's windows (S-279): each of DESKTOP_USERS (owner) signs in once, with
+# DESKTOP_PASSWORD_<NAME> (the browser's own prompt, at the gateway window's /_signin, checked against a bcrypt hash),
+# and is given a key made here, at each start, known only to the windows' Caddy (deploy/gateway-ui/Caddyfile); a
+# request carrying a key gets the app's credential added on its way: for the gateway's UI, a session of its admin,
+# signed in here. Passwords go to the hash by stdin, never as arguments.
+DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; GATEWAY_UI_LOGINS=""
+_gwt=$(GATEWAY_ADMIN_PASSWORD="$(env_value GATEWAY_ADMIN_PASSWORD || true)" python3 -I -c '
+import json, os, sys, urllib.request
+body = json.dumps({"username": "admin", "password": os.environ["GATEWAY_ADMIN_PASSWORD"]}).encode()
+r = urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/session/login", body, {"Content-Type": "application/json"}), timeout=10)
+print(next(c.split(";")[0][len("token="):] for c in r.headers.get_all("Set-Cookie") or [] if c.startswith("token=")))' \
+  "http://127.0.0.1:$GATEWAY_PORT" 2>/dev/null) || { _gwt=""; echo "start.sh: no session from the gateway: its window shows its own sign-in" >&2; }
+_users=$(env_value DESKTOP_USERS || true)
+for _u in ${_users:-owner}; do
+  case "$_u" in *[!a-z0-9_-]*) echo "start.sh: DESKTOP_USERS: '$_u' is not a name of a-z, 0-9, _ and -" >&2; continue ;; esac
+  _var="DESKTOP_PASSWORD_$(printf '%s' "$_u" | tr 'a-z-' 'A-Z_')"; _pw=$(env_value "$_var" || true)
+  [ -n "$_pw" ] || { echo "start.sh: $_u cannot sign in to the desktop: $_var is empty (scripts/settings.sh makes the owner's)" >&2; continue; }
+  _h=$(printf '%s\n' "$_pw" | "$ENGINE" run --rm -i "${DESKTOP_IMAGE:-docker.io/library/caddy:2.11.7-alpine}" caddy hash-password) || continue
+  _k=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(32))')
+  DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
+"; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
+"; [ -z "$_gwt" ] || GATEWAY_UI_LOGINS="$GATEWAY_UI_LOGINS$_k \"Bearer $_gwt\"
+"
+done
+unset _pw _gwt _k _h
+export DESKTOP_ACCOUNTS DESKTOP_KEYS GATEWAY_UI_LOGINS
 services="judge desktop-cascode desktop-graphboard cognee-ui gateway-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
@@ -273,6 +299,7 @@ _old=$(for s in desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "
 # --remove-orphans: a service this compose file no longer has (desktop-agent, before S-271)
 compose $profiles up -d --wait --remove-orphans $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
 echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
+[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in once, for its windows: http://127.0.0.1:$GATEWAY_UI_PORT/_signin   (${_users:-owner}, DESKTOP_PASSWORD_<NAME> in .env)"
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
 [ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
