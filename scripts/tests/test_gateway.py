@@ -54,6 +54,7 @@ def main():
     client = cfg["client"]
     check("a call needs a key", client["enforce_auth_on_inference"] is True)
     check("no message content is logged", client["disable_content_logging"] is True)
+    check("only its own UI's origin, no \"*\"", client["allowed_origins"] == ["http://127.0.0.1:8809"], client["allowed_origins"])
     text = json.dumps(cfg)
     check("no secret value is in the file", not any(v in text for v in ("or-secret-value", "db-secret-value", "s" * 32)))
     dp = gateway.render({**env, "LLM_FAST_MODEL": "fast.gguf", "DECIDER_MODEL": "decider.gguf", "NVIDIA_API_KEY": "nv-secret-value"})

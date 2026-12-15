@@ -105,7 +105,10 @@ def render(env: dict[str, str]) -> dict:
         "source_of_truth": "config.json",
         # every call logged, without its content; a call needs a key; the call id a caller sends is kept with it
         "client": {"enable_logging": True, "disable_content_logging": True, "enforce_auth_on_inference": True,
-                   "logging_headers": ["x-wb-call", "x-wb-run"], "log_retention_days": 365},
+                   "logging_headers": ["x-wb-call", "x-wb-run"], "log_retention_days": 365,
+                   # the web pages that may call it from a browser: its own UI as the desktop serves it (S-280). Bifrost
+                   # always allows loopback origins; the default, "*", let any site's page call it
+                   "allowed_origins": [f"http://127.0.0.1:{env.get('GATEWAY_UI_PORT') or 8809}"]},
         "providers": providers,
         # SQLite (S-228): the config store on the container's tmpfs, rebuilt from this file at every start, so no
         # stale rule outlives a restart (what `prune` did on Postgres); the call log in the volume gateway-logs
