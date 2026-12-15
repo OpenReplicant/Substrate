@@ -30,17 +30,18 @@ done
 printf '{"name": "graphboard-skills", "description": "graphboard skills for the dogfood agent (copied from the pinned graphboard by start.sh)", "version": "0.0.0"}\n' \
   > "$gskills/.claude-plugin/plugin.json"
 
+# the agent's memory boards are kept in Cognee (S-253), which scripts/memory.sh serves: without it the agent stops at its first read; checked
+# before the gateway and the decider start, so a start that stops here loads no model
+_cg=$(env_value COGNEE_URL || true); _cg=${_cg:-http://127.0.0.1:8096}
+if [ -z "${SUBSTRATE_DRY:-}" ] && ! curl -sf -o /dev/null -m3 "$_cg/health"; then
+  echo "start.sh: Cognee does not answer at $_cg: start scripts/memory.sh first (in another terminal), then this" >&2; exit 1
+fi
+
 # the gateway and the decider (the rest of the stack is not needed for this loop). `compose up` recreates them even
 # when they run, so only when one does not answer
 if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -m3 "http://127.0.0.1:$(env_value GATEWAY_PORT || echo 8090)/health" >/dev/null 2>&1 ||
    ! compose exec -T decider curl -sf -m3 http://127.0.0.1:8080/health >/dev/null 2>&1; }; then
   python3 "$ROOT/scripts/gateway.py" render >/dev/null; compose up -d gateway; [ -n "$(env_value DECIDER_MODEL)" ] && compose --profile decider up -d decider || true
-fi
-
-# the agent's memory boards are kept in Cognee (S-253), which scripts/memory.sh serves: without it the agent stops at its first read
-_cg=$(env_value COGNEE_URL || true); _cg=${_cg:-http://127.0.0.1:8096}
-if [ -z "${SUBSTRATE_DRY:-}" ] && ! curl -sf -o /dev/null -m3 "$_cg/health"; then
-  echo "start.sh: Cognee does not answer at $_cg: start scripts/memory.sh first (in another terminal), then this" >&2; exit 1
 fi
 
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
