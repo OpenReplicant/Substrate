@@ -102,9 +102,11 @@ web UI on its own loopback port, shown in a frame:
 | Skills, Memory graph, ... | the products' views: what the agent has learned to decide (Cascode), what it remembers (graphboard), how changes to it are judged (Morphogen) | the desktop's own, 8100 |
 
 `start.sh` lists the web UIs in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens
-in a tab of its own. A view opens docked and fills the page; a second one opens beside it, and further ones as tabs.
-Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The layout JSON and the
-bridge's log sit in a Developer drawer. One theme, light or dark as the system is, and the views follow it.
+in a tab of its own. The desktop is laid out like a computer's: a home screen with a card per part, a taskbar with Start
+(bottom left) to open any window, and each view opens as a window floating over the home screen (Settings can dock new
+ones instead). Views are named by what they show ("Skills", "Memory graph") with the product as a small badge. The
+layout JSON and the bridge's log sit in the Developer drawer. One theme, light or dark as the system is, and the views
+follow it.
 
 ### Signing in
 
@@ -121,8 +123,10 @@ signed in to Bifrost.
   `DESKTOP_PASSWORD_<NAME>`.
 - **Limits:** a new start means a new sign-in. The browser sends the cookie to every page served from `127.0.0.1`,
   whatever its port. The Agent and Cognee windows are not signed in this way yet.
-- **Later:** an identity provider (Keycloak, or a Caddy auth module) and a secret store in place of the passwords and
-  keys; the windows stay as they are. Bifrost's own single sign-on is in its Enterprise edition only.
+- **Options:** Viewspace also has a sign-in page with one local user or an OpenID Connect provider (`VIEWSPACE_SIGNIN`
+  `portal` or `sso`; tested with Dex) and credentials from a secret store (`VIEWSPACE_CREDENTIALS=endpoint`, with an
+  adapter for OpenBao). Substrate keeps the password and its own list until one is needed (S-282); the windows stay as
+  they are either way. Bifrost's own single sign-on is in its Enterprise edition only.
 
 The desktop is [Viewspace](https://github.com/OpenReplicant/Viewspace) (S-274), pinned in `repos.yaml` and run by compose's `desktop` service behind its own Caddyfile; `start.sh` gives it Substrate's words and routes (`.state/desktop`). For the products' views it is an MCP Apps host (`docs/desktop-plan.md`): each view is an HTML `ui://` resource that a product's own
 MCP server declares (MCP Apps, SEP-1865, stable 2026-01-26, is the view standard), so it also works in any other MCP
