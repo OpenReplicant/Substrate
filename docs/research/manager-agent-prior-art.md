@@ -139,6 +139,67 @@ Putting the agents themselves in the compose file is well supported, and it also
 
 The judge as its own container, with its own user and the held-out answers mounted only there, is the enforcement the open item asks for ("by the operating system ... not by deny rules"). Workers that edit code need the repositories as volumes and one worktree each.
 
+## Pattern 8: a voice front end on the manager (added Dec 14)
+
+On Dec 14, Pete asked whether the voice trial could become the manager. The trial ran in the scratchpad, not the repo:
+- Parakeet for speech to text, the decider choosing reply or delegate, Gemma 4 26B-A4B on the CPU as the talker, and Kokoro for speech.
+- First audio came about 1.8 s after Pete stopped talking. That needed Gemma's cache warmed with partial transcripts and llama.cpp run with `--swa-full`.
+
+Pete's proposal: one mid-level model manages the context on its own loop, delegates every task to the best model behind the gateway within limits, and the speech parts and the decider work inside that context. Every piece of this has been built before. These sources come from search excerpts; the papers were not read in full.
+
+| Source | What it does | Maps onto |
+| --- | --- | --- |
+| [Talker-Reasoner](https://arxiv.org/abs/2410.08328) (Pattern 5) | The Reasoner writes its conclusions to memory and the Talker reads them; a flag makes the Talker wait when it needs System 2. | Graphboard as that memory: the talker answers only from what hooks put in its context. |
+| [SALMONN-duo](https://arxiv.org/pdf/2609.34247) (2026) | A full-duplex front model trained (supervised, then RL with a cost term) to call an async System 2 only when it lacks the knowledge or needs a tool. | The decider's reply/delegate choice, learned by training instead of by calibration. |
+| [Asynchronous Tool Usage for Real-Time Agents](https://arxiv.org/html/2410.21620v1) (Salesforce, 2024) | An event-driven state machine: the agent talks while tools run, answers as soon as any result returns, and gives tasks context by forking (a copy) or spawning (a brief). | The manager on its own loop, woken by speech, results and graph changes. Spawning matches "workers get briefs". |
+| [Speculative Interaction Agents](https://arxiv.org/pdf/2605.13360) and [speculative tool execution on device](https://arxiv.org/pdf/2610.07641) (2026) | Start tool calls while the person is still speaking; reported 1.3–2.2x speedups. | A later step after partial-transcript prefill. |
+| [Gemini Live async function calling](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/live-api/asynchronous-function-calling) | Tools are non-blocking by default; each result is scheduled `INTERRUPT`, `WHEN_IDLE` or `SILENT`. | The terms for whether a returning result is spoken now, at the next pause, or only added to context. |
+| [Pipecat](https://docs.pipecat.ai/pipecat/fundamentals/interruptions) and NVIDIA's [multi-thread voice agent](https://huggingface.co/spaces/nvidia/voice-agent-examples/tree/b38ed38d245fcee001a833e7bdba6603a30afd3b/examples/voice_agent_multi_thread) | Pipecat 1.0 added async function calls (`cancel_on_interruption=False`): the model keeps talking while a call runs. NVIDIA's example puts a LangGraph agent behind a Pipecat pipeline. | The framework for transport, interruptions and turns, in place of a hand-written bridge. |
+| [LiveKit preemptive generation](https://docs.livekit.io/agents/logic/turns/tuning.md) | Starts the model, and optionally TTS, on the transcript before the turn is confirmed; an end-of-turn model decides when the person has finished. | The trial's partial-transcript prefill goes a step further: it warms the cache while the person talks. |
+| LLM routing: [RouteLLM and others](https://www.research.ibm.com/blog/LLM-routers), [LLMRouterBench](https://arxiv.org/html/2601.07206) | Routers trained on benchmarks pick a model per request (Pattern 5 covers routers against cascades). | Picking the worker model as a decider skill whose options are the gateway's models. |
+
+What the sources do not cover:
+- A model router that learns from real outcomes (Pete's labels and real checks), recalibrates (`refit`), and has each change judged by Morphogen on held-out cases.
+- New skills grown from delegations that recur.
+- The whole loop running locally on one 8 GB Pascal GPU and a CPU.
+
+What the Dec 14 voice trials showed (scratchpad, not the repo):
+- **Small talkers broke when they held the loop.**
+  - LFM3-1.7B and K2-Horizon 3.7B, given Pipecat's delegate tool and its 1,100-token instruction, never called the tool. K2 said "I'm delegating it now" anyway.
+  - Gemma, given turns the decider was unsure of, said "Timer set" with nothing set, and made up a saved note.
+- **The same models did well on narrow, context-controlled jobs.**
+  - In a 20-request text trial: the decider routed each turn (0.3–0.5 s), LFM3 on the GPU filled a fixed JSON form (0.4 s), Gemma only talked, and Haiku 5.5 got lookups in a fresh `claude -p` with the person's words verbatim.
+  - 19 of 20 requests went where they should, and Haiku answered every lookup correctly.
+- **Pipecat's backend shares one conversation and gets everything said since the last handoff.** A task with the words verbatim and a pointer to the transcript kept the worker's context small.
+
+## Pattern 9: a System 2 that makes itself unnecessary (added Dec 14)
+
+Pete's framing, Dec 14:
+- Cascode is about System 1 being adequate.
+- System 2 is "an expensive router" that optimises toward cheaper routes taking over for it, by writing rules, training models and calibrating deciders.
+- Above the Cascode instances sits Substrate's manager: it hands task units out, and a separate process picks the workers by evidence. The hope is that a local model can play it.
+
+A search on Dec 14 looked for work since the Dec 10 survey that combines an orchestrator, learned routing, and distillation from the orchestrator's decisions. Figures come from abstracts, plus model summaries of truncated HTML where marked; check them against the papers before citing.
+
+| Source | What it does | How close |
+| --- | --- | --- |
+| [Inter-Cascade](https://arxiv.org/abs/2509.22984) (Wu and others, 2025, rev. Feb 2026) | When the strong model answers a deferred query, it also writes a reusable "strategy"; similar strategies are put in the weak model's prompt later. The strong model goes from "a temporary helper into a long-term teacher". Strong-model calls down up to 48.05%, cost down up to 49.63%. | The closest to a System 2 that teaches. It teaches through retrieval, not training, and gives an overall rate, not a falling one. |
+| [EvoRouter](https://arxiv.org/abs/2610.35690) (Xiao and others, Oct 2026) | A router configures multi-agent serving (models, collaboration modes, agent counts, rounds, skills). It is trained by on-policy distillation from a privileged teacher that uses "routing insights" drawn from measured performance and cost, and loops on its own new trajectories. 68.69% accuracy, 7.23 points over the best routing baseline, 50.95% less compute. | A learned router from measured outcomes, with a self-improvement loop; no manager over projects. |
+| [AgentGate](https://arxiv.org/abs/2604.06696) (Cheng and others, Apr 2026) | A 3B–7B edge router (LoRA): stage one chooses a single-agent call, a multi-agent plan, a direct answer or escalate; stage two fills in the agent, the arguments or the plan. Below a confidence threshold it falls back to a cloud model. Action accuracy 0.94 (summary). | The same split as the trial's decider plus LFM3 form-filler. The fallback teaches nothing. |
+| [Handoff Curves](https://arxiv.org/abs/2610.15993) (Matos, Liu, Zhang; Huawei, Oct 2026) | 34,204 runs over BFCL, tau-retail and MultiWOZ, with routers trained on measured success and cost across three Qwen sizes. Handing off later in a task "does not establish an improvement in utility over initial selection" on BFCL or MultiWOZ. | Evidence for choosing the right worker at the start over switching mid-task. |
+| [Program Distillation](https://arxiv.org/abs/2611.19461) (Zheng, Ren, He; Nov 2026) | "System 2 to System 0": the LLM supplies task knowledge while learning, and a CPU-only program runs the policy in use. 0.728 against PPO's 0.656 and "Jev-like decision models" at 0.239 on its 27-task PDBench. | System 2 leaving behind a program, once. Pete's "writing rules" option at its fullest. |
+| [BoundaryRouter](https://arxiv.org/abs/2605.07180) (Wang and others, May 2026) | Without training, chooses between direct LLM inference and a full agent, using a small memory of both systems' outcomes on seed cases. 60.6% less time than the agent. | Reusing past decisions on similar cases, one of Pete's "techniques". |
+| [LAMaS](https://arxiv.org/abs/2601.10560) (Shi, Zheng, Lou; Jan 2026, rev. Nov 2026) | A learned orchestrator builds a plan of operators for each query; a small model trained on its traces stops work that is no longer needed. Over 50% lower latency. | A small model trained on an orchestrator's own traces. |
+| [Agent distillation survey](https://arxiv.org/abs/2609.36630) (Luo and others, Sep 2026) | A taxonomy of where a teacher agent's knowledge persists: "models, artifacts, or harnesses". | The catalog of how System 2 can teach: models (a trained System 1), artifacts (rules, programs, strategies), harnesses (skills, tools). |
+| Small trained classifiers in the System 1 role: [L2D-Clinical](https://arxiv.org/abs/2604.13285), [DiSRouter](https://arxiv.org/abs/2510.19208), [LLM-to-BERT distillation](https://aclanthology.org/2025.coling-industry.11.pdf) | BERT- or RoBERTa-sized classifiers that learn when to defer to an LLM, or route on labels from measured outcomes. | A BERT-sized System 1, distilled once System 2's labels pile up (Cascode's `plan.md` already lists this route, with Cache & Distil as its prior art). |
+
+What the search did not find:
+- Work measuring the escalation rate falling over time as the cheap path learns, which is Pete's health measure.
+- A manager over projects whose routine decisions compile into a learned System 1.
+- Workers chosen for the manager by measured evidence, as Morphogen does.
+
+The parts exist separately: teaching through strategies or distillation, learned routers from measured outcomes, small classifiers that defer to an LLM, and a router with a fill-in stage and a confidence-gated fallback. The combination, and a falling escalation rate as the stated goal, appear open.
+
 ## Where a manager agent should live
 
 The prior art points to two MAPE-K loops at two levels, not one. Morphogen stays the lower loop over each cell; a stack manager in Substrate is the upper loop over everything, and it is the agent Pete talks to.
