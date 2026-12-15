@@ -141,12 +141,15 @@ fi
 agent_harness=$(env_value AGENT_HARNESS || true); export AGENT_HARNESS="${agent_harness:-opencode}"
 mkdir -p "$(operator_dir "$root")/opencode"
 PORT=$(env_value GATEWAY_PORT) R="$root" G="$graphboard" GS="$gskills" H="$harness" M="$morphogen" SK="$skills" \
-D="$ROOT/deploy" python3 - "$root/agent-servers.json" "$(operator_dir "$root")/opencode/opencode.json" <<'PY'
-import json, os, sys, yaml
+D="$ROOT/deploy" C="$container" python3 - "$root/agent-servers.json" "$(operator_dir "$root")/opencode/opencode.json" <<'PY'
+import glob, json, os, sys, yaml
 e = os.environ
 servers = json.load(open(sys.argv[1]))
 model = (yaml.safe_load(open(f"{e['R']}/graphboard.yaml")) or {}).get("model") or {}
 name, small = model.get("name"), model.get("small")
+if not name and e.get("AGENT_HARNESS") == "opencode" and e.get("C") == "1":
+    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY and delete it "
+             "(start.sh writes one), or set AGENT_HARNESS=claude")
 mcp = {"memory": {"type": "local", "command": ["uv", "run", "--offline", "--quiet", "--script", f"{e['G']}/mcp_server.py",
                                                f"{e['R']}/memory"]}}
 for n, s in servers["mcpServers"].items():
@@ -156,8 +159,17 @@ sk, root, home = e["SK"], e["R"], "/home/agent"
 # Claude Code's rules (agent-servers.json's tools) in OpenCode's words: the last matching rule wins, so denials go last
 bash = {"*": "ask", **{r[5:-1]: "allow" for r in servers["tools"] if r.startswith("Bash(")}}
 guarded = [f"{root}/memory/**", f"{root}/catalog/**", f"{e['G']}/**", f"{root}/graphboard.yaml", f"{root}/same-lines.yaml",
-           f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**"]
+           f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**", f"{home}/.opencode/**"]
 allow = [f"{n}_{t}" for n, tools in servers["allow"].items() for t in tools]
+# Morphogen's agents (worker, reviewer: Claude Code's format) as OpenCode subagents on the manager's model; one whose
+# tools have no Edit or Write edits nothing
+agents = {}
+for f in sorted(glob.glob(f"{e['M']}/agents/*.md")):
+    _, head, body = open(f).read().split("---", 2)
+    meta = yaml.safe_load(head) or {}
+    agents[meta.get("name") or os.path.basename(f)[:-3]] = {
+        "mode": "subagent", "description": meta.get("description", ""), "prompt": body.strip(),
+        **({} if {"Edit", "Write"} & set(meta.get("tools") or ["Edit"]) else {"permission": {"edit": "deny"}})}
 cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share": "disabled",
        "enabled_providers": ["gateway"],
        "provider": {"gateway": {"npm": "@ai-sdk/openai-compatible", "name": "Substrate's gateway",
@@ -168,7 +180,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
        "instructions": [f"{e['D']}/manager/about.md", f"{e['D']}/dogfood-plugin/instructions.md"],
        "plugin": [f"{e['D']}/manager/opencode/substrate.js"],
        "skills": {"paths": [p for p in (f"{e['H']}/plugin/skills", f"{e['M']}/skills", f"{e['GS']}/skills") if os.path.isdir(p)]},
-       "mcp": mcp,
+       "mcp": mcp, "agent": agents,
        "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
                       "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
                       "memory_*": "allow", **{t: "allow" for t in allow},

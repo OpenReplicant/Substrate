@@ -273,6 +273,10 @@ services:
       - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
       - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
       - ${AGENT_OPERATOR:-/nonexistent}/opencode:/etc/opencode:ro   # OpenCode's managed settings (S-275)
+      # the two folders of OpenCode's own settings it always reads (~/.config/opencode, ~/.opencode), read-only: the agent
+      # cannot add a plugin or settings there, even with --auto
+      - ./manager/opencode:/home/agent/.config/opencode:ro
+      - ./manager/opencode:/home/agent/.opencode:ro
       - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro

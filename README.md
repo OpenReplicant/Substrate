@@ -47,7 +47,8 @@ The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270
 boards and the parts' MCP servers and skills, opened by Substrate's text (`deploy/manager/about.md`), and working in a
 plain folder, `ROOT/work`. Its settings are written by `start.sh` into ROOT's operator folder and mounted read-only as
 OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/manager/opencode/substrate.js`) runs
-graphboard's and Cascode's hooks on each message. It asks before anything outside its rules (`opencode --auto` approves
+graphboard's and Cascode's hooks on each message. Morphogen's `worker` and `reviewer` are its subagents, beside
+OpenCode's own (`general`, `explore`). It asks before anything outside its rules (`opencode --auto` approves
 all but what they deny). `AGENT_HARNESS=claude` runs graphboard's Claude Code launch instead. The image also has
 little-coder (pi tuned for small local models), for roles a small local model plays. It runs in a tmux session in its container that your terminal and the desktop's Agent
 window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
