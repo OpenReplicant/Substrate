@@ -1,6 +1,0 @@
-{
-  "name": "duet-bridge-relay",
-  "version": "0.1.0",
-  "description": "Experimental (S-296): catches the replies a Claude Duet thread sends back to duet-bridge and files them where duet_bridge.py reads them, so they never reach this session's conversation",
-  "license": "MIT"
-}

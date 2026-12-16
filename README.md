@@ -145,9 +145,8 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   warning there; `STRICT_PINS=1` makes it a failure.
 - `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, extractor, embedder, desktop).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
-- `deploy/duet-bridge/`: a draft bridge to a Claude Duet thread: an MCP server, a local A2A agent and an HTTP API
-  shaped like Anthropic's Messages API (as ccapi is), sending with `claude -p --cloud` and taking replies through a relay mod;
-  experimental, three checks to run first (`docs/duet-bridge.md`, S-296).
+- [duet-bridge](https://github.com/OpenReplicant/duet-bridge), a repository of its own: a draft bridge from a Claude Code
+  agent to a Claude Duet thread (an MCP server, an A2A agent and a Messages-shaped API; S-296).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.
 - `scripts/manager_shadow.py` and `scripts/manager-replay.sh [TAG]`: the manager's triage in shadow (S-263, S-265); the
