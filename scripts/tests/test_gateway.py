@@ -66,6 +66,13 @@ def main():
           dp["providers"]["openai"]["network_config"]["base_url"] == "http://decider:8080"
           and dp["providers"]["nim"]["keys"][0]["value"] == "env.NVIDIA_API_KEY"
           and "nv-secret-value" not in json.dumps(dp))
+    lp = gateway.render({**env, "NVIDIA_API_KEY": "n", "LOCAL_LLM_MODEL": "m/q-00001-of-00002.gguf"})
+    lk = {k["name"]: provs(k) for k in lp["governance"]["virtual_keys"]}
+    check("the local chat model is a keyless provider at the compose service local-llm, for the agent and System 2 only (S-288)",
+          lp["providers"]["local-llm"]["network_config"]["base_url"] == "http://local-llm:8080"
+          and lk["dogfood:claude-code"].get("local-llm") == ["regex:.*"] and "local-llm" in lk["cascode:decide"]
+          and "local-llm" not in lk["morphogen:judge"] and "local-llm" not in lk["graphboard:bench"]
+          and "local-llm" not in gateway.render(env)["providers"], lk)
     check("the harness's key is read from .env (a container cannot derive one)", dk["value"] == "env.CASCODE_GATEWAY_KEY")
     bare = gateway.render({k: v for k, v in env.items() if k != "GATEWAY_KEY_SECRET"})
     check("no keys without GATEWAY_KEY_SECRET", bare["governance"]["virtual_keys"] == [])

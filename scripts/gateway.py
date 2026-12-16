@@ -5,7 +5,7 @@
     python3 scripts/gateway.py keys       # the callers that get a key
     python3 scripts/gateway.py meter-open|meter-close RUN_ID   # Morphogen's meter: a judged run's key and tag, then its counts through the gateway's API (S-193, S-227)
 
-Providers are the ones this machine has: the decider when DECIDER_MODEL is set, NVIDIA NIM when NVIDIA_API_KEY is,
+Providers are the ones this machine has: the decider when DECIDER_MODEL is set, the local chat model when LOCAL_LLM_MODEL is, NVIDIA NIM when NVIDIA_API_KEY is,
 OpenRouter when OPENROUTER_API_KEY is (free models only, unless GATEWAY_OPENROUTER_MODELS says otherwise). Every call
 is logged by the gateway in its own SQLite file (S-228) without message content; a call with no key is refused; each
 caller has its own virtual key (an hourly cap when GATEWAY_REQUESTS_PER_HOUR is set), named in .env or derived from
@@ -28,7 +28,8 @@ OUT = ROOT / ".state/gateway/config.json"
 
 
 NAMES = ("OPENROUTER_API_KEY", "GATEWAY_OPENROUTER_MODELS", "GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_KEY_SECRET",
-         "GATEWAY_ADMIN_PASSWORD", "GATEWAY_PORT", "ANTHROPIC_MODELS", "NVIDIA_API_KEY", "NIM_MODELS", "DECIDER_MODEL", "JUDGE_MODELS")
+         "GATEWAY_ADMIN_PASSWORD", "GATEWAY_PORT", "ANTHROPIC_MODELS", "NVIDIA_API_KEY", "NIM_MODELS", "DECIDER_MODEL", "JUDGE_MODELS",
+         "LOCAL_LLM_MODEL")
 
 
 def settings() -> dict[str, str]:
@@ -48,9 +49,10 @@ def caller_key(secret: str, caller: str) -> str:
 # owner, 2026-12-06: NIM's free models for test runs); Morphogen's judged runs (S-193) the same, counted by its meter.
 # the agent you talk to (graphboard's Claude Code session, S-231) is a caller too: NIM only, never the Claude login;
 # graphboard's benchmarks (LongMemEval, S-241) answer and judge on NIM's free models, counted apart from the agent
-CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim"), "dogfood:claude-code": ("nim",),
-           "graphboard:bench": ("nim",)}
-LOCAL = ("openai",)
+# the local chat model on the CPU (compose's local-llm, S-288) may be the agent's small model or System 2
+CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim", "local-llm"),
+           "dogfood:claude-code": ("nim", "local-llm"), "graphboard:bench": ("nim",)}
+LOCAL = ("openai", "local-llm")
 FIXED_KEYS = {"cascode:decide": "CASCODE_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller
 
 
@@ -86,6 +88,14 @@ def render(env: dict[str, str]) -> dict:
             "network_config": {"base_url": "https://integrate.api.nvidia.com", "default_request_timeout_in_seconds": 300},
             "custom_provider_config": {"base_provider_type": "openai",
                                        "allowed_requests": {"chat_completion": True, "chat_completion_stream": True}}}
+    # the local chat model on the CPU (compose service local-llm, S-288), OpenAI-compatible, no key: local-llm/<alias>
+    if env.get("LOCAL_LLM_MODEL"):
+        providers["local-llm"] = {
+            "keys": [{"name": "local-llm", "value": "no-key", "models": ["*"], "weight": 1.0}],
+            "network_config": {"base_url": "http://local-llm:8080", "default_request_timeout_in_seconds": 900,
+                               "allow_private_network": True},
+            "custom_provider_config": {"base_provider_type": "openai",
+                                       "allowed_requests": {"chat_completion": True, "chat_completion_stream": True}}}
     # Anthropic with no key of its own: only calls carrying a Claude login can use it
     providers["anthropic"] = {"keys": []}
     allowed = {"anthropic": [m.strip() for m in (env.get("ANTHROPIC_MODELS") or "regex:claude-haiku.*").split(",") if m.strip()],
@@ -93,7 +103,8 @@ def render(env: dict[str, str]) -> dict:
                # a key's allowed models take names or regex:, not "*" (checked 2026-12-06); the decider is named by
                # the id its caller sends, local/<GGUF file name>
                "openai": [f"local/{env.get('DECIDER_MODEL') or ''}"],
-               "nim": [m.strip() for m in (env.get("NIM_MODELS") or "regex:.*").split(",") if m.strip()]}
+               "nim": [m.strip() for m in (env.get("NIM_MODELS") or "regex:.*").split(",") if m.strip()],
+               "local-llm": ["regex:.*"]}
     secret = env.get("GATEWAY_KEY_SECRET") or ""
     # OpenRouter's free tier limits the account (20 calls a minute, 1000 a day: the owner, 2026-11-11, S-87) and
     # answers 429 past it, which handlers take as the gateway's refusal and retry; a cap per caller is optional

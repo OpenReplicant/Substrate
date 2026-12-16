@@ -93,6 +93,53 @@ services:
       interval: 5s
       retries: 60
 
+  # A capable chat model, its weights in RAM (S-288, S-289), profile local-llm, reached through the gateway as
+  # local-llm/<LOCAL_LLM_ALIAS>: AGENT_SMALL_MODEL or SYSTEM2_MODEL may name it. The owner's pick is Qwen4 35B-A3B
+  # Uncensored (AtomicChat, Apache-2.0), AD-IQ3_S, two shards; -m names shard 1. Its second shard is only the per-layer
+  # embedding table, read from disk on demand (--lazy-mode on, as its model card runs it at llama.cpp b12974; b12973
+  # differs only in the Hexagon backend), so it needs ~20 GB of RAM, not 31.
+  # The CUDA build (Pascal-capable) with -ngl 0: the weights stay in RAM and the GPU reads long prompts, in ~0.4 GB of
+  # VRAM beside the decider (5.3 GB) and Cognee's models. Measured 2026-12-15, 16 threads, a GTX 1070 (S-289):
+  #   -ngl 0 on the CPU image              ~7.3 tokens/s out,  ~70 tokens/s reading a 6k-token prompt, no VRAM
+  #   -ngl 0                               ~7.4 tokens/s out, ~130 tokens/s reading, 0.4 GB
+  #   -ngl 0 + MTP, 1 token (this default) ~9 tokens/s out,   ~122 tokens/s reading, 0.9 GB (S-290)
+  #   -ngl 8 --cpu-moe -ub 512             ~8.7 tokens/s out, ~180 tokens/s reading, 1.4 GB (Cognee's extractor may not fit)
+  #   -ngl 99 --cpu-moe (no decider)       ~19 tokens/s out,  ~220 tokens/s reading, 3.2 GB
+  #   -ngl 99 --n-cpu-moe 33 (no decider)  ~21 tokens/s out,  ~290 tokens/s reading, 6.5 GB
+  #   -ngl 99 --cpu-moe --moe-cache-mib 3000 --moe-cache-cpu-share 0.5 + MTP, 1 token (no decider)
+  #                                        ~28 tokens/s out,  ~270 tokens/s reading, 7.2 GB (S-291)
+  # MTP: the model's own next-token head (layer 40) drafts a token that the model checks; 83% are kept with one, 62%
+  # with two (~8 tokens/s), 31% with three (~8). --moe-cache-mib helps only with layers on the GPU and experts in RAM.
+  # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
+  local-llm:
+    profiles: [local-llm]
+    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "[ -n \"$$LOCAL_LLM_MODEL\" ] || { echo 'LOCAL_LLM_MODEL is empty: no local model'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$LOCAL_LLM_MODEL\" --alias \"$$LOCAL_LLM_ALIAS\" --host 0.0.0.0 --port 8080 $$LOCAL_LLM_ARGS"]
+    environment:
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      LOCAL_LLM_ALIAS: ${LOCAL_LLM_ALIAS:-local}
+      LOCAL_LLM_ARGS: ${LOCAL_LLM_ARGS:--ngl 0 --spec-type draft-mtp --spec-draft-n-max 1 --load-mode mmap --lazy-mode on --jinja -t 16 -tb 16 -c 32768 -np 1}
+    devices:
+      - /dev/nvidia0
+      - /dev/nvidiactl
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+    volumes:
+      - ${LOCAL_LLM_MODELS_DIR:-${DECIDER_MODELS_DIR:-/nonexistent}}:/models:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
+      - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
+    ports:
+      - "127.0.0.1:${LOCAL_LLM_PORT:-8190}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$LOCAL_LLM_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 120
+
   # Cognee's memory models (S-247), profile memory; scripts/up.sh starts them with Cognee. Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).
