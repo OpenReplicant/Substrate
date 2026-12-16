@@ -326,9 +326,9 @@ services:
       interval: 2s
       retries: 90
 
-  # Cognee's own web UI (cognee/cognee-ui, built from the commit repos.yaml pins Cognee at) on 127.0.0.1:COGNEE_UI_PORT,
-  # a window of the desktop (S-271). Your browser calls Cognee itself (COGNEE_URL; memory.sh lets this origin in), and you
-  # sign in as default_user@example.com with COGNEE_PASSWORD.
+  # Cognee's own web UI (cognee/cognee-ui, built from the commit repos.yaml pins Cognee at), a window of the desktop (S-271),
+  # signed in by it (S-286): the desktop's Caddy serves it on COGNEE_UI_PORT from COGNEE_UI_SERVER_PORT, and serves Cognee
+  # on COGNEE_UI_API_PORT, which your browser calls (memory.sh lets the UI's origin in); both get default_user's token.
   cognee-ui:
     profiles: [desktop]
     image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
@@ -339,8 +339,8 @@ services:
     tmpfs: [/tmp, /app/.next/cache]
     environment:
       HOSTNAME: 127.0.0.1
-      PORT: ${COGNEE_UI_PORT:-8807}
-      COGNEE_BACKEND_URL: ${COGNEE_URL:-http://127.0.0.1:8096}
+      PORT: ${COGNEE_UI_SERVER_PORT:-8817}
+      COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_UI_API_PORT:-8808}
       NEXT_TELEMETRY_DISABLED: "1"
 
   # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.

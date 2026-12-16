@@ -227,13 +227,15 @@ export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD
   DESKTOP_FIXTURE_PORT="$(_p DESKTOP_FIXTURE_PORT 8804)" SUBSTRATE_VIEWSPACE="$viewspace" \
   DESKTOP_MEMORY="$(python3 "$graphboard/graphboard.py" memory "$root")" \
   AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
-  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)"
+  GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)" \
+  COGNEE_UI_SERVER_PORT="$(_p COGNEE_UI_SERVER_PORT 8817)" COGNEE_UI_API_PORT="$(_p COGNEE_UI_API_PORT 8808)"
 harness_env
 # Signing in to the desktop (S-279, Viewspace's "Signing in"): each of DESKTOP_USERS (owner) signs in before the desktop
 # shows anything (the browser's prompt), with DESKTOP_PASSWORD_<NAME> (checked against a bcrypt hash made here), and is given a key made here, at
 # each start, known only to the desktop's Caddy, with each page; a request to a web UI it serves (apps.caddy) carrying a key gets that
-# user's credential for it: for the gateway's UI, a session of its admin, signed in here. Passwords go to the hash by
-# stdin, never as arguments.
+# user's credential for it: for the gateway's UI, a session of its admin, signed in here; for Cognee's UI and the Cognee
+# it calls (S-286), a token of default_user's, signed in here (it lasts 7 days, memory.sh). Passwords go to the hash and
+# the sign-ins by stdin or environment, never as arguments.
 DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; DESKTOP_LOGINS=""
 _gwt=$(GATEWAY_ADMIN_PASSWORD="$(env_value GATEWAY_ADMIN_PASSWORD || true)" python3 -I -c '
 import json, os, sys, urllib.request
@@ -241,6 +243,11 @@ body = json.dumps({"username": "admin", "password": os.environ["GATEWAY_ADMIN_PA
 r = urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/session/login", body, {"Content-Type": "application/json"}), timeout=10)
 print(next(c.split(";")[0][len("token="):] for c in r.headers.get_all("Set-Cookie") or [] if c.startswith("token=")))' \
   "http://127.0.0.1:$GATEWAY_PORT" 2>/dev/null) || { _gwt=""; echo "start.sh: no session from the gateway: its window shows its own sign-in" >&2; }
+_cgt=$(COGNEE_PASSWORD="$(env_value COGNEE_PASSWORD || true)" python3 -I -c '
+import json, os, sys, urllib.parse, urllib.request
+form = urllib.parse.urlencode({"username": "default_user@example.com", "password": os.environ["COGNEE_PASSWORD"]}).encode()
+print(json.load(urllib.request.urlopen(urllib.request.Request(sys.argv[1] + "/api/v1/auth/login", form), timeout=10))["access_token"])' \
+  "$_cg" 2>/dev/null) || { _cgt=""; echo "start.sh: no token from Cognee: its window shows its own sign-in" >&2; }
 _users=$(env_value DESKTOP_USERS || true)
 for _u in ${_users:-owner}; do
   case "$_u" in *[!a-z0-9_-]*) echo "start.sh: DESKTOP_USERS: '$_u' is not a name of a-z, 0-9, _ and -" >&2; continue ;; esac
@@ -251,9 +258,11 @@ for _u in ${_users:-owner}; do
   DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
 "; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
 "; [ -z "$_gwt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/gateway \"Bearer $_gwt\"
+"; [ -z "$_cgt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/cognee \"Bearer $_cgt\"
+$_k/cognee-api \"Bearer $_cgt\"
 "
 done
-unset _pw _gwt _k _h
+unset _pw _gwt _cgt _k _h
 export DESKTOP_ACCOUNTS DESKTOP_KEYS DESKTOP_LOGINS
 services="judge desktop-cascode desktop-graphboard cognee-ui desktop"; servers="cascode graphboard morphogen"
 profiles="--profile agent --profile desktop"
@@ -271,7 +280,8 @@ fi
 ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphogen=$judge_port fixture=$DESKTOP_FIXTURE_PORT"
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
-python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT" <<'PY'
+python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" \
+  "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT,cognee $COGNEE_UI_PORT 127.0.0.1:$COGNEE_UI_SERVER_PORT,cognee-api $COGNEE_UI_API_PORT ${_cg#http://}" <<'PY'
 import json, sys
 gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
 SERVERS = {
@@ -286,7 +296,7 @@ APPS = {
     "agent": {"title": "Agent", "window": "Terminal",
               "about": "The agent you talk to, in its terminal: the same session as the terminal scripts/start.sh opened, so both are one conversation. Shown once start.sh has started it."},
     "cognee": {"title": "Cognee", "window": "Cognee",
-               "about": "The memory engine's own UI: its datasets, graph and search. Sign in as default_user@example.com with COGNEE_PASSWORD."},
+               "about": "The memory engine's own UI: its datasets, graph and search, signed in as default_user@example.com."},
     "gateway": {"title": "Gateway", "window": "Bifrost",
                 "about": "The model gateway's own UI (Bifrost): every model call, its providers, models, keys and logs."},
 }
@@ -297,8 +307,9 @@ json.dump({"sandboxOrigin": f"http://127.0.0.1:{box}", "agentRoot": root, "title
 json.dump([{"name": n, **SERVERS.get(n, {}), "url": f"/mcp/{n}/mcp"} for n in servers], open(f"{gen}/servers.json", "w"))
 json.dump([{"name": n, **APPS.get(n, {}), "url": u + "/"} for n, u in (a.split("=", 1) for a in apps)], open(f"{gen}/apps.json", "w"))
 open(f"{gen}/servers.caddy", "w").write("".join(f"import mcp {n} 127.0.0.1:{ports[n]}\n" for n in servers))
-# the web UIs the desktop's Caddy serves itself, so that it may frame them and sign them in (S-279): the gateway's
-open(f"{gen}/apps.caddy", "w").write(f"import app {sys.argv[7]}\n")
+# the web UIs the desktop's Caddy serves itself, so that it may frame them and sign them in (S-279): the gateway's, and
+# Cognee's UI with the Cognee it calls (S-286)
+open(f"{gen}/apps.caddy", "w").write("".join(f"import app {a}\n" for a in sys.argv[7].split(",")))
 PY
 # what a desktop of another root (or with other options) ran and this one does not
 # (never `rm` with no names: that removes every service)

@@ -89,6 +89,8 @@ EMBEDDING_MAX_COMPLETION_TOKENS=7680
 ONTOLOGY_REASONING=owl_rl
 # Cognee's own UI (compose's cognee-ui, a desktop window; S-271) calls Cognee from your browser, from this origin
 CORS_ALLOWED_ORIGINS=http://127.0.0.1:$cognee_ui
+# A sign-in's token lasts 7 days, not 1 hour: the desktop signs Cognee's UI in with one start.sh makes at each start (S-286)
+JWT_LIFETIME_SECONDS=604800
 EOF
 chmod 600 "$home/.env"
 
