@@ -205,7 +205,7 @@ ctx = re.search(r"(?:^|\s)(?:-c|--ctx-size)\s+(\d+)", e.get("CTX") or "")
 window = int(ctx.group(1)) if ctx and (name or "").startswith("local-llm/") else 32768
 models = {"providers": {"llamacpp": {
     "api": "openai-completions", "baseUrl": f"http://127.0.0.1:{e.get('PORT') or 8090}/v1",
-    "apiKey": "GRAPHBOARD_GATEWAY_KEY",   # the name of the variable holding the key, not the key
+    "apiKey": "$GRAPHBOARD_GATEWAY_KEY",   # pi reads the variable at run time ($NAME); the key is never written here
     "models": [{"id": name, "name": name, "reasoning": True, "input": ["text"], "contextWindow": window,
                 "maxTokens": 4096, "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}}] if name else []}}}
 if name:
