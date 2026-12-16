@@ -23,7 +23,7 @@ cognee:
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
   branch: main
-  checked: 4240b3d3df862c1f58827eabeb92069503ae0e9c   # 2026-12-15 main, PR #5 merged (views take clicks)
+  checked: dc57a2a1a77101622f8834fae3473553f03b9ea1   # 2026-12-15 main, PR #6 merged (password sign-in guards the whole desktop)
 # Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
 cascode:
   url: https://github.com/OpenReplicant/Cascode

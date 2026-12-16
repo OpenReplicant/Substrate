@@ -229,9 +229,9 @@ export DESKTOP_CASCODE_PORT="$(_p DESKTOP_CASCODE_PORT 8801)" DESKTOP_GRAPHBOARD
   AGENT_TERMINAL_PORT="$(_p AGENT_TERMINAL_PORT 8806)" COGNEE_UI_PORT="$(_p COGNEE_UI_PORT 8807)" COGNEE_URL="$_cg" \
   GATEWAY_UI_PORT="$(_p GATEWAY_UI_PORT 8809)" GATEWAY_PORT="$(_p GATEWAY_PORT 8090)"
 harness_env
-# Signing in to the desktop (S-279, Viewspace's "Signing in"): each of DESKTOP_USERS (owner) signs in once, at its
-# /_signin, with DESKTOP_PASSWORD_<NAME> (checked against a bcrypt hash made here), and is given a key made here, at
-# each start, known only to the desktop's Caddy; a request to a web UI it serves (apps.caddy) carrying a key gets that
+# Signing in to the desktop (S-279, Viewspace's "Signing in"): each of DESKTOP_USERS (owner) signs in before the desktop
+# shows anything (the browser's prompt), with DESKTOP_PASSWORD_<NAME> (checked against a bcrypt hash made here), and is given a key made here, at
+# each start, known only to the desktop's Caddy, with each page; a request to a web UI it serves (apps.caddy) carrying a key gets that
 # user's credential for it: for the gateway's UI, a session of its admin, signed in here. Passwords go to the hash by
 # stdin, never as arguments.
 DESKTOP_ACCOUNTS=""; DESKTOP_KEYS=""; DESKTOP_LOGINS=""
@@ -307,7 +307,7 @@ _old=$(for s in desktop-fixture; do case " $services " in *" $s "*) ;; *) echo "
 # --remove-orphans: a service this compose file no longer has (desktop-agent, before S-271)
 compose $profiles up -d --wait --remove-orphans $services >&2 || { echo "start.sh: the judge or the desktop did not start (scripts/logs.sh SERVICE)" >&2; exit 1; }
 echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's folder $root; scripts/down.sh stops it)"
-[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/_signin   (${_users:-owner}, with DESKTOP_PASSWORD_<NAME> from .env; once per start)"
+[ -z "$DESKTOP_ACCOUNTS" ] || echo "Sign in when the browser asks: ${_users:-owner}, with DESKTOP_PASSWORD_<NAME> from .env"
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
 [ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
