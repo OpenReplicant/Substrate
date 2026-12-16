@@ -106,6 +106,8 @@ services:
   #   -ngl 8 --cpu-moe -ub 512             ~8.7 tokens/s out, ~180 tokens/s reading, 1.4 GB (Cognee's extractor may not fit)
   #   -ngl 99 --cpu-moe (no decider)       ~19 tokens/s out,  ~220 tokens/s reading, 3.2 GB
   #   -ngl 99 --n-cpu-moe 33 (no decider)  ~21 tokens/s out,  ~290 tokens/s reading, 6.5 GB
+  #   -ngl 99 --cpu-moe --moe-cache-mib 3000 --moe-cache-cpu-share 0.5 + MTP, 1 token (no decider)
+  #                                        ~28 tokens/s out,  ~270 tokens/s reading, 7.2 GB (S-291)
   # MTP: the model's own next-token head (layer 40) drafts a token that the model checks; 83% are kept with one, 62%
   # with two (~8 tokens/s), 31% with three (~8). --moe-cache-mib helps only with layers on the GPU and experts in RAM.
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
