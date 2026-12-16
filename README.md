@@ -145,6 +145,8 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   warning there; `STRICT_PINS=1` makes it a failure.
 - `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, extractor, embedder, desktop).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
+- `deploy/duet-browser-plugin/`: a draft Claude Code plugin that hands browsing to a Claude Duet project and takes the
+  answer back as a message; experimental, three checks to run first (`docs/duet-browser.md`, S-296).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.
 - `scripts/manager_shadow.py` and `scripts/manager-replay.sh [TAG]`: the manager's triage in shadow (S-263, S-265); the
