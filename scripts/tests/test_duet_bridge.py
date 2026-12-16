@@ -165,6 +165,65 @@ def main():
             'data: {"type": "message_stop"}'), raw)
         code, out = http("/v1/models")
         check(code == 200 and out["data"][0]["id"] == "duet", out)
+
+        # A2A 1.0, JSON-RPC binding
+        code, card = http("/.well-known/agent-card.json", key=None)
+        check(code == 200 and card["supportedInterfaces"][0]["protocolBinding"] == "JSONRPC"
+              and card["supportedInterfaces"][0]["url"].endswith("/a2a/v1") and card["capabilities"]["streaming"], card)
+        for field in ("name", "description", "supportedInterfaces", "version", "capabilities",
+                      "defaultInputModes", "defaultOutputModes", "skills"):
+            check(field in card, "agent card lacks " + field)
+
+        def rpc_http(method, params, stream=False, version="1.0"):
+            headers = {"content-type": "application/json", "x-api-key": token}
+            if version:
+                headers["a2a-version"] = version
+            body = json.dumps({"jsonrpc": "2.0", "id": 7, "method": method, "params": params}).encode()
+            req = urllib.request.Request(base + "/a2a/v1", data=body, headers=headers)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                raw = r.read().decode()
+            if stream:
+                return [json.loads(l[6:]) for l in raw.splitlines() if l.startswith("data: ")]
+            return json.loads(raw)
+
+        user = {"messageId": "m1", "role": "ROLE_USER", "parts": [{"text": "via a2a"}], "contextId": "ctx-1"}
+        out = rpc_http("SendMessage", {"message": user})
+        task = out["result"]["task"]
+        check(task["status"]["state"] == "TASK_STATE_COMPLETED" and task["contextId"] == "ctx-1"
+              and task["artifacts"][0]["parts"][0]["text"] == "echo: via a2a"
+              and task["status"]["message"]["role"] == "ROLE_AGENT", out)
+        got = rpc_http("GetTask", {"id": task["id"]})["result"]
+        check(got["status"]["state"] == "TASK_STATE_COMPLETED", got)
+        check(rpc_http("GetTask", {"id": "db-20261216-000000-abcdef"})["error"]["code"] == -32001, "missing task")
+        check(rpc_http("CancelTask", {"id": task["id"]})["error"]["code"] == -32002, "cancel")
+        check(rpc_http("SendMessage", {"message": user}, version="0.3")["error"]["code"] == -32009, "version")
+        check(rpc_http("SendMessage", {"message": {**user, "parts": [{"url": "https://x"}]}})["error"]["code"] == -32005, "parts")
+        check(rpc_http("SendMessage", {"message": {**user, "role": "ROLE_AGENT"}})["error"]["code"] == -32602, "role")
+        check(rpc_http("ListTasks", {})["error"]["code"] == -32004, "unsupported")
+        os.environ["FAKE_SILENT"] = "1"
+        out = rpc_http("SendMessage", {"message": user, "configuration": {"returnImmediately": True}})
+        check(out["result"]["task"]["status"]["state"] == "TASK_STATE_WORKING", out)
+        del os.environ["FAKE_SILENT"]
+        events = rpc_http("SendStreamingMessage", {"message": {**user, "parts": [{"text": "streamed"}]}}, stream=True)
+        # The stand-in answers at once, so the stream is one completed task
+        check(len(events) == 1 and events[0]["result"]["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
+              and events[0]["result"]["task"]["artifacts"][0]["parts"][0]["text"] == "echo: streamed", events)
+
+        # A reply that lands while the stream waits: working, then the answer, then completed
+        os.environ["FAKE_SILENT"] = "1"
+        body = json.dumps({"jsonrpc": "2.0", "id": 8, "method": "SendStreamingMessage",
+                           "params": {"message": {**user, "parts": [{"text": "later"}]}}}).encode()
+        req = urllib.request.Request(base + "/a2a/v1", data=body, headers={
+            "content-type": "application/json", "x-api-key": token, "a2a-version": "1.0", "x-duet-timeout": "20"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            first = json.loads(r.readline().decode()[6:])
+            job = first["result"]["task"]["id"]
+            check(first["result"]["task"]["status"]["state"] == "TASK_STATE_WORKING", first)
+            (tmp / "state/inbox" / f"{job}.json").write_text(json.dumps({"id": job, "text": "arrived later"}))
+            rest = [json.loads(l[6:]) for l in r.read().decode().splitlines() if l.startswith("data: ")]
+        del os.environ["FAKE_SILENT"]
+        check(rest[0]["result"]["artifactUpdate"]["artifact"]["parts"][0]["text"] == "arrived later", rest)
+        check(rest[-1]["result"]["statusUpdate"]["status"]["state"] == "TASK_STATE_COMPLETED", rest)
         srv.shutdown()
 
         # The relay mod's parser, where Node is installed

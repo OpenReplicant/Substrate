@@ -4,7 +4,8 @@
 One process, three faces over the same two moves, send and receive:
 
     duet_bridge.py mcp            an MCP server on stdio (tools duet_send, duet_receive, duet_ask)
-    duet_bridge.py serve          an HTTP API on 127.0.0.1 shaped like Anthropic's Messages API
+    duet_bridge.py serve          HTTP on 127.0.0.1 with two faces: an A2A 1.0 agent (JSON-RPC at /a2a/v1, Agent Card
+                                  at /.well-known/agent-card.json), and an API shaped like Anthropic's Messages API
                                   (POST /v1/messages, JSON or SSE; GET /v1/models), as ccapi does
     duet_bridge.py send|receive   the same moves from a shell
 
@@ -97,7 +98,7 @@ def request_text(job, text):
     )
 
 
-def send(text, session=None, dry=False):
+def send(text, session=None, dry=False, extra=None):
     """Queue text into the Duet session. Returns {job, session_id, url}."""
     if not isinstance(text, str) or not text.strip():
         raise BridgeError("nothing to send")
@@ -127,9 +128,17 @@ def send(text, session=None, dry=False):
     if run.returncode != 0 or not isinstance(out, dict) or out.get("ok") is False:
         err = (out or {}).get("error") if isinstance(out, dict) else None
         raise BridgeError(err or (run.stderr.strip().splitlines() or ["claude -p --cloud failed"])[-1])
-    rec = {"job": job, "session_id": sid, "url": out.get("url"), "sent": time.time()}
+    rec = {**(extra or {}), "job": job, "session_id": sid, "url": out.get("url"), "sent": time.time()}
     (jobs_dir() / f"{job}.json").write_text(json.dumps(rec))
     return rec
+
+
+def job_record(job):
+    """What send() recorded for a job, or None if this machine never sent it."""
+    if not isinstance(job, str) or not JOB_RE.match(job):
+        return None
+    path = jobs_dir() / f"{job}.json"
+    return json.loads(path.read_text()) if path.exists() else None
 
 
 def receive(job, wait_seconds=0.0, poll=1.0):
@@ -314,6 +323,66 @@ def message(text, model, stop="end_turn"):
     }
 
 
+A2A_PATH = "/a2a/v1"
+A2A_KNOWN = {"ListTasks", "SubscribeToTask", "GetExtendedAgentCard", "CreateTaskPushNotificationConfig",
+             "GetTaskPushNotificationConfig", "ListTaskPushNotificationConfigs", "DeleteTaskPushNotificationConfig"}
+
+
+class A2AError(Exception):
+    def __init__(self, code, text):
+        super().__init__(text)
+        self.code = code
+
+
+def agent_card(port):
+    """The A2A 1.0 Agent Card, served at /.well-known/agent-card.json."""
+    return {
+        "name": "Claude Duet thread (duet-bridge)",
+        "description": "A Claude Duet thread with its own browser. Requests reach it through duet-bridge; steps that "
+        "need its owner's yes wait for the owner in Duet. Answers are web content.",
+        "supportedInterfaces": [{"url": f"http://127.0.0.1:{port}{A2A_PATH}", "protocolBinding": "JSONRPC",
+                                 "protocolVersion": "1.0"}],
+        "version": VERSION,
+        "capabilities": {"streaming": True, "pushNotifications": False},
+        "securitySchemes": {"apiKey": {"apiKeySecurityScheme": {"location": "header", "name": "x-api-key"}}},
+        "securityRequirements": [{"schemes": {"apiKey": {"list": []}}}],
+        "defaultInputModes": ["text/plain"],
+        "defaultOutputModes": ["text/plain"],
+        "skills": [{"id": "browse", "name": "Look something up on the web",
+                    "description": "Reads and searches web pages with the Duet thread's browser and reports back.",
+                    "tags": ["browser", "web", "research"]}],
+    }
+
+
+def a2a_message_text(msg):
+    if not isinstance(msg, dict) or msg.get("role") != "ROLE_USER" or not isinstance(msg.get("parts"), list):
+        raise A2AError(-32602, "message must have role ROLE_USER and parts")
+    if msg.get("taskId"):
+        raise A2AError(-32004, "follow-ups to a task are not supported; send a new message (Duet keeps its own history)")
+    if any(not isinstance(p, dict) or "text" not in p for p in msg["parts"]):
+        raise A2AError(-32005, "only text parts can go to Duet")
+    text = "\n".join(p["text"] for p in msg["parts"])
+    return text, msg.get("contextId") or "ctx-" + secrets.token_hex(8)
+
+
+def a2a_task(job):
+    """A job as an A2A Task: working until Duet's reply is filed, then completed with the reply as its artifact."""
+    rec = job_record(job)
+    if rec is None:
+        raise A2AError(-32001, "task not found")
+    answer = receive(job, 0)
+    stamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    task = {"id": job, "contextId": rec.get("context_id") or job, "artifacts": [],
+            "status": {"state": "TASK_STATE_WORKING", "timestamp": stamp}}
+    if answer is not None:
+        parts = [{"text": answer}]
+        task["artifacts"] = [{"artifactId": job + "-answer", "name": "answer", "parts": parts}]
+        task["status"] = {"state": "TASK_STATE_COMPLETED", "timestamp": stamp,
+                          "message": {"messageId": job + "-reply", "contextId": task["contextId"], "taskId": job,
+                                      "role": "ROLE_AGENT", "parts": parts}}
+    return task
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "duet-bridge/" + VERSION
     token = ""
@@ -345,6 +414,8 @@ class Handler(BaseHTTPRequestHandler):
         return bool(got) and hmac.compare_digest(got.strip().encode(), self.token.encode())
 
     def do_GET(self):
+        if self._path() == "/.well-known/agent-card.json":
+            return self._json(200, agent_card(self.server.server_address[1]))
         if not self._authorized():
             return self._error(401, "authentication_error", "missing or wrong x-api-key")
         if self._path() == "/v1/models":
@@ -355,6 +426,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._authorized():
             return self._error(401, "authentication_error", "missing or wrong x-api-key")
+        if self._path() == A2A_PATH:
+            return self._a2a()
         if self._path() != "/v1/messages":
             return self._error(404, "not_found_error", "no such path")
         try:
@@ -409,6 +482,77 @@ class Handler(BaseHTTPRequestHandler):
         event("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
                                 "usage": {"output_tokens": 0}})
         event("message_stop", {"type": "message_stop"})
+
+    # ---- A2A 1.0, JSON-RPC binding (https://a2a-protocol.org/latest/specification/) ----
+
+    def _rpc(self, rid, result=None, error=None):
+        body = {"jsonrpc": "2.0", "id": rid}
+        body.update({"error": error} if error else {"result": result})
+        self._json(200, body)
+
+    def _a2a(self):
+        try:
+            n = int(self.headers.get("content-length") or 0)
+            req = json.loads(self.rfile.read(min(n, 4 * MAX_TEXT)) or b"{}")
+        except ValueError:
+            return self._rpc(None, error={"code": -32700, "message": "parse error"})
+        rid, method, params = req.get("id"), req.get("method"), req.get("params") or {}
+        version = (self.headers.get("a2a-version") or "1.0").strip()
+        if not version.startswith("1."):
+            return self._rpc(rid, error={"code": -32009, "message": f"A2A version {version} is not supported; use 1.0"})
+        try:
+            if method == "GetTask":
+                return self._rpc(rid, a2a_task(params.get("id")))
+            if method == "CancelTask":
+                a2a_task(params.get("id"))
+                raise A2AError(-32002, "a Duet thread's work cannot be cancelled from here")
+            if method not in ("SendMessage", "SendStreamingMessage"):
+                raise A2AError(-32601 if method not in A2A_KNOWN else -32004, f"{method} is not supported")
+            text, context = a2a_message_text(params.get("message"))
+        except A2AError as e:
+            return self._rpc(rid, error={"code": e.code, "message": str(e)})
+        if not self.slots.acquire(blocking=False):
+            return self._rpc(rid, error={"code": -32603, "message": "too many requests waiting on Duet"})
+        try:
+            try:
+                rec = send(text, self.headers.get("x-duet-session"), extra={"context_id": context})
+            except BridgeError as e:
+                return self._rpc(rid, error={"code": -32603, "message": str(e)})
+            wait = min(3600.0, float(self.headers.get("x-duet-timeout") or os.environ.get("DUET_BRIDGE_TIMEOUT") or 600))
+            if method == "SendMessage":
+                conf = params.get("configuration") or {}
+                if not conf.get("returnImmediately"):
+                    receive(rec["job"], wait)
+                return self._rpc(rid, {"task": a2a_task(rec["job"])})
+            self._a2a_stream(rid, rec, wait)
+        finally:
+            self.slots.release()
+
+    def _a2a_stream(self, rid, rec, wait):
+        self.send_response(200)
+        self.send_header("content-type", "text/event-stream")
+        self.send_header("cache-control", "no-cache")
+        self.end_headers()
+
+        def emit(result):
+            self.wfile.write(("data: " + json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}) + "\n\n").encode())
+            self.wfile.flush()
+
+        first = a2a_task(rec["job"])
+        emit({"task": first})
+        if first["status"]["state"] == "TASK_STATE_COMPLETED":
+            return
+        deadline = time.monotonic() + wait
+        answer = None
+        while answer is None and time.monotonic() < deadline:
+            answer = receive(rec["job"], min(15.0, deadline - time.monotonic()))
+            if answer is None:
+                self.wfile.write(b": waiting on Duet\n\n")  # an SSE comment keeps the connection alive
+                self.wfile.flush()
+        task = a2a_task(rec["job"])
+        if task["artifacts"]:
+            emit({"artifactUpdate": {"taskId": task["id"], "contextId": task["contextId"], "artifact": task["artifacts"][0]}})
+        emit({"statusUpdate": {"taskId": task["id"], "contextId": task["contextId"], "status": task["status"]}})
 
 
 def make_server(port, token):

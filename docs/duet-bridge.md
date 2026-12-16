@@ -1,13 +1,15 @@
-# duet-bridge: Claude Duet as an MCP server and a Messages-shaped API (S-296, a draft)
+# duet-bridge: Claude Duet as an MCP server, an A2A agent and a Messages-shaped API (S-296, a draft)
 
 The owner, 2026-12-16: "i'm thinking we should write a wrapper specifically for exposing an own-browser instance of duet
 as a sub-agent or tool so it can be used by my claude code agent." Then: "i want an MCP server basically that can talk
-to a Duet webapp and handle its i/o ... which could also be turned into an API endpoint like "ccapi" (on github)".
+to a Duet webapp and handle its i/o ... which could also be turned into an API endpoint like "ccapi" (on github)". Asked whether an agent API standard would fit better than a chat API, the owner chose to keep both:
+the Messages shape and A2A.
 
-**In short:** `deploy/duet-bridge/duet_bridge.py` is one process with two faces over the same two moves, send and
-receive: an MCP server on stdio (`duet_send`, `duet_receive`, `duet_ask`) and an HTTP API on 127.0.0.1 shaped like
-Anthropic's Messages API (`POST /v1/messages` with JSON or SSE, `GET /v1/models`, an `x-api-key` kept in a mode-600
-file), as [ccapi][ccapi] is. It sends on a documented path and receives on one Duet already has; it does **not** script
+**In short:** `deploy/duet-bridge/duet_bridge.py` is one process with three faces over the same two moves, send and
+receive: an MCP server on stdio (`duet_send`, `duet_receive`, `duet_ask`); an [A2A 1.0][a2a] agent on 127.0.0.1
+(JSON-RPC at `/a2a/v1`, Agent Card at `/.well-known/agent-card.json`), where each request is a task that is working
+until Duet answers; and an API shaped like Anthropic's Messages API (`POST /v1/messages` with JSON or SSE,
+`GET /v1/models`), as [ccapi][ccapi] is. Both HTTP faces take an `x-api-key` kept in a mode-600 file. It sends on a documented path and receives on one Duet already has; it does **not** script
 the claude.ai web page, because Anthropic's terms forbid that (next section). Three checks with a real Duet thread
 come before anyone relies on it.
 
@@ -72,7 +74,7 @@ Run it:
     export DUET_BRIDGE_REPLY_TO="duet relay"    # the relay session's Remote Control name
     claude --plugin-dir deploy/duet-bridge/relay-mod --remote-control "duet relay"   # leave it running
     claude mcp add duet-bridge -- python3 /path/to/deploy/duet-bridge/duet_bridge.py mcp
-    python3 deploy/duet-bridge/duet_bridge.py token && python3 deploy/duet-bridge/duet_bridge.py serve   # the HTTP face
+    python3 deploy/duet-bridge/duet_bridge.py token && python3 deploy/duet-bridge/duet_bridge.py serve   # A2A and Messages on 127.0.0.1:18788
 
 Settings live in the environment only (ids, not secrets): `DUET_BRIDGE_SESSION`, `DUET_BRIDGE_REPLY_TO`, optionally
 `DUET_BRIDGE_REPLY_SESSION` (the relay's session id), `DUET_BRIDGE_PORT` (18788), `DUET_BRIDGE_TIMEOUT` (600 s),
@@ -81,6 +83,16 @@ Settings live in the environment only (ids, not secrets): `DUET_BRIDGE_SESSION`,
 `x-duet-timeout` per request. The server binds to 127.0.0.1 only and allows four requests waiting at once (429 after).
 The tests (`scripts/tests/test_duet_bridge.py`) are offline: a stand-in `claude` plays Duet and the relay, and they
 drive the MCP server over stdio and the HTTP API over a socket.
+
+**The A2A face.** `SendMessage` (text parts, role `ROLE_USER`) starts a task whose id is the job id; it waits for
+Duet's answer unless `configuration.returnImmediately` is set, and returns the task `TASK_STATE_WORKING` or
+`TASK_STATE_COMPLETED` with the answer as its artifact and status message. `SendStreamingMessage` streams the task,
+then an `artifactUpdate` and a `statusUpdate`, with SSE comments to keep the connection open while it waits.
+`GetTask` reads a task. Not supported: follow-ups to a task (Duet keeps its own history, so send a new message),
+`CancelTask` (Duet's work can't be stopped from here), `ListTasks`, `SubscribeToTask`, push notifications and
+non-text parts. The bridge can't tell when Duet is waiting on its owner, so no task is ever `TASK_STATE_INPUT_REQUIRED`;
+the answer says so in words. MCP's own long-running calls ([MCP tasks][mcptasks]) would let `duet_ask` hand back a
+task the same way; not built yet.
 
 **Different from ccapi.** ccapi runs a Claude Code session in tmux and answers each request through a subagent, with
 client tool calls passed back as `tool_use`. Here the model is a Duet thread with its own tools and browser, so the
@@ -129,5 +141,7 @@ pages only, with the reply sent back the same way.
 [proj]: https://code.claude.com/docs/en/claude-projects
 [env]: https://code.claude.com/docs/en/cloud-environments#installed-tools
 [ccapi]: https://github.com/S-kkipie/ccapi
+[a2a]: https://a2a-protocol.org/latest/specification/
+[mcptasks]: https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks
 [terms]: https://www.anthropic.com/legal/terms
 [mods]: https://code.claude.com/docs/en/plugins/mods/api#send-and-receive-messages-between-sessions
