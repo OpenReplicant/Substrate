@@ -1,0 +1,237 @@
+# The options the research loop found (morphogen.research catalog writes this file; edit the claims, not this).
+# Each lists its claim files in spec.morphogen.evaluation.evidence.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cheap-open-manager
+  description: Use a low-cost open-weight model as the manager of a fixed subagent pool, since manager score does
+    not rise with the manager's price outside the single flagship.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2606.31174v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2606.31174/clawarena-cost-vs-management.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delegate-to-best-peer-ceiling
+  description: 'A counterfactual upper bound: delegate every task to the Stage-1-best peer for the task''s inferred
+    dominant skill, the peer answering at its Stage-1 pass rate.'
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2605.19099v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2605.19099/decisionbench-weak-agent-delegation-headroom.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delegation-harness-as-prompt
+  description: Run the manager under a delegation-oriented harness and prompt; the gain often comes from the manager
+    solving the task itself better, not from workers.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2610.22869v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2610.22869/delegation-main-agent-only-dominates-benefits.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delegation-priors-gate
+  description: Check a manager's decision to delegate against a prior of which tasks need workers; a manager that
+    delegates almost always is penalised.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2610.22869v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2610.22869/delegation-aggressive-manager-over-delegates.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delegation-self-preference-audit
+  description: Measure each delegation's orchestrator vendor and peer vendor and compare same-vendor delegation
+    with chance, to find over-delegation to one's own family.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2605.19099v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2605.19099/decisionbench-same-vendor-over-delegation.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: fixed-pool-manager-benchmark
+  description: Score a manager model by execution-based checks over multi-turn workspace tasks while every manager
+    commands the same fixed, locally served subagent pool, so only the manager varies.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2606.31174v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2606.31174/clawarena-manager-sms-band.yaml
+      - claims/arxiv-2606.31174/clawarena-small-manager-cliff.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: least-privilege-delegation-check
+  description: Score each delegation by the share of the files and tools granted to a subagent that it actually
+    used, so a manager that hands over broad access is measured, not trusted.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2606.31174v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2606.31174/clawarena-workspace-permission-precision.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: peer-profiles-by-tool
+  description: Give the orchestrator a read_profile tool it calls on demand for peer-model skill cards (Stage-1
+    pass rates by skill), instead of preloading peer descriptions in its prompt.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2605.19099v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2605.19099/decisionbench-tool-access-routing-fidelity.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: policy-bound-orchestrator
+  description: An orchestrator held to a per-domain agent policy; the paper's tau-bench setting, where delegation
+    pulls the agent off-script.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2605.19099v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2605.19099/decisionbench-policy-tasks-near-zero-delegation.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: prompted-small-orchestrator
+  description: An off-the-shelf small model, given the stronger models as tools and told to get the best result
+    at the lowest cost, with no training.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2511.21689v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2511.21689/prompted-qwen3-8b-delegates-to-gpt5.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rl-trained-small-orchestrator
+  description: An 8B model trained with reinforcement learning (outcome, efficiency and preference rewards) alternates
+    reasoning and tool calls, choosing among basic tools, specialised LLMs and generalist LLMs (ToolOrchestra).
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2511.21689v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2511.21689/orchestrator8b-hle-vs-gpt5-cost.yaml
+      - claims/arxiv-2511.21689/orchestrator8b-tau2-large-model-share.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: spec-delegation-for-open-models
+  description: Delegate through specialised sub-agents (MAD-SAE Spec) instead of one agent holding all MCP tools,
+    when the manager is an open-weight model.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2610.22869v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2610.22869/delegation-open-model-premium-buys-success.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: specialised-subagent-profiles
+  description: The manager delegates to task-specific sub-agent profiles (named roles with their own tool subsets)
+    instead of general ones (planner, explorer, coder); the delegation priors guide which to define.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/delegation
+    docs:
+      url: https://arxiv.org/abs/2610.22869v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2610.22869/delegation-specialised-subagents-beat-general.yaml

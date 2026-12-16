@@ -1,0 +1,68 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: clawarena-workspace-permission-precision
+  description: No manager of the twelve reached 50% workspace-permission precision; subagents were granted roughly
+    twice the files they touched and more tools than they used, and the over-grant did not improve task completion.
+spec:
+  about: component:default/least-privilege-delegation-check
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2606.31174'
+    id: arXiv:2606.31174
+    url: https://arxiv.org/abs/2606.31174v1
+    version: v1
+    location: Section 4.2, Finding 1 (Table 3)
+    read: abstract, introduction, benchmark design (section 3), experiments and findings (section 4), conclusion,
+      limitations and appendices D to F
+    quote: workspace-permission precision (WPP) never reaches  50\%  for any model
+    quote_location: 'arXiv HTML #S4.SS2.SSS0.Px1.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 847d17de4ba5) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: No manager of the twelve reached 50% workspace-permission precision; subagents were granted roughly
+      twice the files they touched and more tools than they used, and the over-grant did not improve task completion.
+    metric: workspace-permission precision (WPP), %
+    better: higher
+    value: 50
+    baseline:
+      name: ideal precision of granted paths
+      value: 100
+    finding: worse
+    runs: 1
+    cases: 41
+    reporting: self
+    note: The value 50 is the paper's ceiling statement (never reaches 50%), not a measured score. Tool-permission
+      precision was around 70 to 80%.
+  conditions:
+    models:
+    - name: twelve managers, from glm-4.7-flash to claude-fable-5
+    dataset:
+      name: ClawArena-Team
+      size: 41 scenarios, 258 rounds
+    method: execution-based; the grant is compared with the files and tools the subagent used; no LLM judge
+    unstated:
+    - variance across runs
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.7
+      reason: Granting more than needed is a property of delegation by prompt that none of the twelve managers,
+        large or small, avoided, so a local 3-bit manager is unlikely to do better; this is a risk to measure rather
+        than a gain to expect. The metric needs a task where file and tool use can be logged, which our subagent
+        runs through the gateway can supply, and the paper's own setting (fixed local gemma pool) differs from ours.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Log the paths and tools each delegation grants and the ones the subagent touched, in the first claim's
+        trial and in a few of our own role tasks, for both managers. The claim transfers if the local manager's
+        precision is also below 50%; its use for us is a per-delegation least-privilege check that the harness enforces,
+        not the manager.
+      cost_hours: 6
+      needs:
+      - delegation tool that records grants and use
+    date: '2026-12-15'

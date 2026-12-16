@@ -1,0 +1,71 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: orchestrator8b-tau2-large-model-share
+  description: On tau2-Bench the RL-trained Orchestrator-8B called GPT-5 in only about 40% of steps, used cheaper
+    models or tools for the rest, and still outperformed an agent that used the large model at every step.
+spec:
+  about: component:default/rl-trained-small-orchestrator
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2511.21689'
+    id: arXiv:2511.21689
+    url: https://arxiv.org/abs/2511.21689v1
+    version: v1
+    location: Section 1
+    read: abstract, introduction, method, results (sections 1 to 6) and appendix A
+    quote: calling a large model (GPT-5) in only  \sim 40% of the steps and utilizing cheaper models or tools for
+      the rest, yet still exceeding the performance of an agent that uses the large model for every step.
+    quote_location: 'arXiv HTML #S1.p5.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 25fe57fc32e9) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: On tau2-Bench the RL-trained Orchestrator-8B called GPT-5 in only about 40% of steps, used cheaper
+      models or tools for the rest, and still outperformed an agent that used the large model at every step.
+    metric: share of steps that call the large model (GPT-5)
+    better: lower
+    value: 0.4
+    finding: better
+    runs: null
+    cases: null
+    reporting: self
+    note: The 40% is approximate ("\\sim"); the accuracy difference is in the paper's tables, not in this sentence.
+  conditions:
+    models:
+    - name: Orchestrator-8B
+      size: 8B
+      tuned: RL
+    - name: GPT-5
+      capability: frontier API model
+    dataset:
+      name: tau2-Bench
+    method: function-calling agent benchmark; the paper's own evaluation
+    unstated:
+    - number of tasks
+    - runs
+    - step counts
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.2
+      reason: A trained policy learned when to call the large model; our manager is prompted and the paper's own
+        prompted baselines over-delegate (98% to GPT-5 or GPT-5-mini for GPT-5, 73% for Qwen3-8B). tau2-Bench is
+        customer-service function calling, closer to small-business role work than HLE, which helps a little. Acceptance
+        here is by tests and a judge, not an environment reward.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Measure the share of manager steps that go to the strongest gateway model on a set of role tasks, with
+        and without a skill that sets a delegation budget; the claim holds in direction if the prompted manager
+        keeps that share near or below 40% at the large model's pass rate.
+      cost_hours: 10
+      needs:
+      - local manager
+      - a budget skill
+      - role tasks with acceptance tests
+      - the delegation log
+    date: '2026-12-15'

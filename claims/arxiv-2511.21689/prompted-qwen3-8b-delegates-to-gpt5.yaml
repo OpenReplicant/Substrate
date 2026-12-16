@@ -1,0 +1,71 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: prompted-qwen3-8b-delegates-to-gpt5
+  description: A prompted, untrained Qwen3-8B orchestrator, told to keep cost lowest, delegated to GPT-5 in 73%
+    of cases on 300 HLE problems; the paper calls this a bias, and shows its RL-trained orchestrator spreads calls
+    more evenly.
+spec:
+  about: component:default/prompted-small-orchestrator
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2511.21689'
+    id: arXiv:2511.21689
+    url: https://arxiv.org/abs/2511.21689v1
+    version: v1
+    location: Appendix A, Figure 3
+    read: abstract, introduction, method, results (sections 1 to 6) and appendix A
+    quote: When Qwen3-8B serves as the orchestrator, it exhibits a strong tendency to delegate the task to GPT-5
+      (73% of the cases).
+    quote_location: 'arXiv HTML #A1.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 25fe57fc32e9) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: A prompted, untrained Qwen3-8B orchestrator, told to keep cost lowest, delegated to GPT-5 in 73%
+      of cases on 300 HLE problems; the paper calls this a bias, and shows its RL-trained orchestrator spreads calls
+      more evenly.
+    metric: share of cases delegated to the strongest model (GPT-5)
+    better: lower
+    value: 0.73
+    finding: none-stated
+    runs: 1
+    cases: 300
+    reporting: self
+    note: A description of a baseline's behaviour used to motivate training; no accuracy is attached to the 73%.
+      The paper's name for it is self-enhancement bias [11], though Qwen3-8B is not a variant of GPT-5.
+  conditions:
+    models:
+    - name: Qwen3-8B
+      size: 8B
+      tuned: untuned
+    - name: GPT-5, GPT-5-mini, Qwen3-32B, Qwen2.5-Coder-32B as the tools
+    dataset:
+      name: HLE subset
+      size: 300 problems
+    method: same prompt template as section 4; max_tokens 32,000, temperature 0
+    unstated:
+    - the prompt text
+    - how a delegation was counted
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.6
+      reason: 'This is a prompted-only small orchestrator, which is our condition, and over-reliance on the strongest
+        tool is a behaviour not tied to model size, so a prompted Qwen4 35B-A3B plausibly shows it too. Against
+        it: our manager sees a different model list and skills that can say when to delegate, the model is larger
+        and a mixture-of-experts, and one 300-case run at temperature 0 is thin.'
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Give the prompted local manager the gateway's models as subagents on 100 tasks; log which model each
+        task unit goes to; the claim holds if more than half the units go to the strongest model.
+      cost_hours: 4
+      needs:
+      - local Qwen4 35B-A3B under llama.cpp
+      - the manager's delegation log
+      - 100 tasks
+    date: '2026-12-15'

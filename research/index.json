@@ -1,0 +1,232 @@
+{
+ "system": "system:default/substrate",
+ "claims": [
+  {
+   "name": "clawarena-cost-vs-management",
+   "file": "claims/arxiv-2606.31174/clawarena-cost-vs-management.yaml",
+   "about": "component:default/cheap-open-manager",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2606.31174",
+    "title": "2606.31174",
+    "url": "https://arxiv.org/abs/2606.31174v1"
+   },
+   "statement": "Main-agent cost per full run ranged from $0.8 to $93 (over 100 times) while Sms ranged by under 4 times, with the cheapest open models on the Pareto frontier.",
+   "status": "predicted",
+   "p_transfer": 0.55
+  },
+  {
+   "name": "clawarena-manager-sms-band",
+   "file": "claims/arxiv-2606.31174/clawarena-manager-sms-band.yaml",
+   "about": "component:default/fixed-pool-manager-benchmark",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2606.31174",
+    "title": "2606.31174",
+    "url": "https://arxiv.org/abs/2606.31174v1"
+   },
+   "statement": "With the subagent pool held fixed, ten of twelve manager models, from a self-hosted 27B to proprietary flagships, scored within a 9.9-point band of Sms (43.9 to 53.8%); the flagship reached 60.0%.",
+   "status": "predicted",
+   "p_transfer": 0.4
+  },
+  {
+   "name": "clawarena-small-manager-cliff",
+   "file": "claims/arxiv-2606.31174/clawarena-small-manager-cliff.yaml",
+   "about": "component:default/fixed-pool-manager-benchmark",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2606.31174",
+    "title": "2606.31174",
+    "url": "https://arxiv.org/abs/2606.31174v1"
+   },
+   "statement": "A small self-hosted manager (glm-4.7-flash) scored 15.3% Sms, 28.6 points below the next lowest manager (gemma-4-31b, 43.9%), while using almost no workflows or background scheduling and creating the fewest specialist subagents.",
+   "status": "predicted",
+   "p_transfer": 0.5
+  },
+  {
+   "name": "clawarena-workspace-permission-precision",
+   "file": "claims/arxiv-2606.31174/clawarena-workspace-permission-precision.yaml",
+   "about": "component:default/least-privilege-delegation-check",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2606.31174",
+    "title": "2606.31174",
+    "url": "https://arxiv.org/abs/2606.31174v1"
+   },
+   "statement": "No manager of the twelve reached 50% workspace-permission precision; subagents were granted roughly twice the files they touched and more tools than they used, and the over-grant did not improve task completion.",
+   "status": "predicted",
+   "p_transfer": 0.7
+  },
+  {
+   "name": "decisionbench-policy-tasks-near-zero-delegation",
+   "file": "claims/arxiv-2605.19099/decisionbench-policy-tasks-near-zero-delegation.yaml",
+   "about": "component:default/policy-bound-orchestrator",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2605.19099",
+    "title": "2605.19099",
+    "url": "https://arxiv.org/abs/2605.19099v1"
+   },
+   "statement": "On tau-bench, where agents follow a per-domain Agent Policy, delegation was near zero in every awareness condition (89 call_model invocations over 5 times 1452 task-slots), whereas GAIA invited delegation on 15 to 30% of tasks and BFCL on about 10%.",
+   "status": "predicted",
+   "p_transfer": 0.55
+  },
+  {
+   "name": "decisionbench-same-vendor-over-delegation",
+   "file": "claims/arxiv-2605.19099/decisionbench-same-vendor-over-delegation.yaml",
+   "about": "component:default/delegation-self-preference-audit",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2605.19099",
+    "title": "2605.19099",
+    "url": "https://arxiv.org/abs/2605.19099v1"
+   },
+   "statement": "Several orchestrators sent delegations to peers of their own vendor at 1.5 to 3.7 times the chance rate set by the pool's composition (Gemini-3-Flash 1.48 times, DeepSeek-V4-Flash 1.53, DeepSeek-V4-Pro 1.85, GPT-5.5 3.65), while Anthropic was neutral and Gemini-3.1-Pro avoided its own vendor (0.70 times).",
+   "status": "predicted",
+   "p_transfer": 0.45
+  },
+  {
+   "name": "decisionbench-tool-access-routing-fidelity",
+   "file": "claims/arxiv-2605.19099/decisionbench-tool-access-routing-fidelity.yaml",
+   "about": "component:default/peer-profiles-by-tool",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2605.19099",
+    "title": "2605.19099",
+    "url": "https://arxiv.org/abs/2605.19099v1"
+   },
+   "statement": "Across 11 orchestrator models, giving peer-skill information through an on-demand tool (aware-tool-only) raised the share of delegations that picked the Stage-1-best peer for the skill (fidelity@1) from 14.2% to 29.5%, at end-task quality parity with blind delegation and lower mean cost; preloaded variants gave 7.5%, 20.8% and 15.5%.",
+   "status": "predicted",
+   "p_transfer": 0.5
+  },
+  {
+   "name": "decisionbench-weak-agent-delegation-headroom",
+   "file": "claims/arxiv-2605.19099/decisionbench-weak-agent-delegation-headroom.yaml",
+   "about": "component:default/delegate-to-best-peer-ceiling",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2605.19099",
+    "title": "2605.19099",
+    "url": "https://arxiv.org/abs/2605.19099v1"
+   },
+   "statement": "The counterfactual ceiling from perfect single-step delegation was largest for weak and mid-tier orchestrators: MiniMax-M2.5 on GAIA would rise from 0.17 to 0.80 (63 percentage points), and near zero for saturated cells such as Gemini-3.1-Pro on GAIA (0.93). Averaged over 11 agents the ceiling sits 15 to 31 points above blind quality on every suite.",
+   "status": "predicted",
+   "p_transfer": 0.4
+  },
+  {
+   "name": "delegation-aggressive-manager-over-delegates",
+   "file": "claims/arxiv-2610.22869/delegation-aggressive-manager-over-delegates.yaml",
+   "about": "component:default/delegation-priors-gate",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2610.22869",
+    "title": "2610.22869",
+    "url": "https://arxiv.org/abs/2610.22869v1"
+   },
+   "statement": "GPT-5.6-Sol as manager delegated on 93.5% of the tasks annotated as not needing delegation, and its orchestration utilities all fell below the 50% parity line against working alone.",
+   "status": "predicted",
+   "p_transfer": 0.5
+  },
+  {
+   "name": "delegation-main-agent-only-dominates-benefits",
+   "file": "claims/arxiv-2610.22869/delegation-main-agent-only-dominates-benefits.yaml",
+   "about": "component:default/delegation-harness-as-prompt",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2610.22869",
+    "title": "2610.22869",
+    "url": "https://arxiv.org/abs/2610.22869v1"
+   },
+   "statement": "Of 625 beneficial paired cases (delegation against single agent, eight models), 305 (48.8%) were cases where the main agent solved the task without calling a sub-agent.",
+   "status": "predicted",
+   "p_transfer": 0.45
+  },
+  {
+   "name": "delegation-open-model-premium-buys-success",
+   "file": "claims/arxiv-2610.22869/delegation-open-model-premium-buys-success.yaml",
+   "about": "component:default/spec-delegation-for-open-models",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2610.22869",
+    "title": "2610.22869",
+    "url": "https://arxiv.org/abs/2610.22869v1"
+   },
+   "statement": "With Qwen-3.8-Max as manager under Spec delegation, cost per task rose by $1.0 and success rate by 10.2 points against the same model working alone.",
+   "status": "predicted",
+   "p_transfer": 0.3
+  },
+  {
+   "name": "delegation-specialised-subagents-beat-general",
+   "file": "claims/arxiv-2610.22869/delegation-specialised-subagents-beat-general.yaml",
+   "about": "component:default/specialised-subagent-profiles",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2610.22869",
+    "title": "2610.22869",
+    "url": "https://arxiv.org/abs/2610.22869v1"
+   },
+   "statement": "With DeepSeek-V4-Flash as the manager, specialised sub-agent profiles (Spec) reached an MSQ of 20.8%, 9.2 points above general sub-agent profiles (Gen), the best of the three practical variants.",
+   "status": "predicted",
+   "p_transfer": 0.4
+  },
+  {
+   "name": "orchestrator8b-hle-vs-gpt5-cost",
+   "file": "claims/arxiv-2511.21689/orchestrator8b-hle-vs-gpt5-cost.yaml",
+   "about": "component:default/rl-trained-small-orchestrator",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2511.21689",
+    "title": "2511.21689",
+    "url": "https://arxiv.org/abs/2511.21689v1"
+   },
+   "statement": "An RL-trained 8B orchestrator (Orchestrator-8B) delegating to tools and stronger models scored 37.1% on Humanity's Last Exam against 35.1% for GPT-5 with tools, at 2.5 times the efficiency.",
+   "status": "predicted",
+   "p_transfer": 0.15
+  },
+  {
+   "name": "orchestrator8b-tau2-large-model-share",
+   "file": "claims/arxiv-2511.21689/orchestrator8b-tau2-large-model-share.yaml",
+   "about": "component:default/rl-trained-small-orchestrator",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2511.21689",
+    "title": "2511.21689",
+    "url": "https://arxiv.org/abs/2511.21689v1"
+   },
+   "statement": "On tau2-Bench the RL-trained Orchestrator-8B called GPT-5 in only about 40% of steps, used cheaper models or tools for the rest, and still outperformed an agent that used the large model at every step.",
+   "status": "predicted",
+   "p_transfer": 0.2
+  },
+  {
+   "name": "prompted-qwen3-8b-delegates-to-gpt5",
+   "file": "claims/arxiv-2511.21689/prompted-qwen3-8b-delegates-to-gpt5.yaml",
+   "about": "component:default/prompted-small-orchestrator",
+   "role": "component:default/delegation",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2511.21689",
+    "title": "2511.21689",
+    "url": "https://arxiv.org/abs/2511.21689v1"
+   },
+   "statement": "A prompted, untrained Qwen3-8B orchestrator, told to keep cost lowest, delegated to GPT-5 in 73% of cases on 300 HLE problems; the paper calls this a bias, and shows its RL-trained orchestrator spreads calls more evenly.",
+   "status": "predicted",
+   "p_transfer": 0.6
+  }
+ ],
+ "seen": 0,
+ "steering": 0
+}

@@ -1,0 +1,78 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: decisionbench-same-vendor-over-delegation
+  description: Several orchestrators sent delegations to peers of their own vendor at 1.5 to 3.7 times the chance
+    rate set by the pool's composition (Gemini-3-Flash 1.48 times, DeepSeek-V4-Flash 1.53, DeepSeek-V4-Pro 1.85,
+    GPT-5.5 3.65), while Anthropic was neutral and Gemini-3.1-Pro avoided its own vendor (0.70 times).
+spec:
+  about: component:default/delegation-self-preference-audit
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2605.19099'
+    id: arXiv:2605.19099
+    url: https://arxiv.org/abs/2605.19099v1
+    version: v1
+    location: Section 6.5, Figure 5
+    read: abstract, introduction, benchmark design (section 3), awareness conditions (section 4), results (sections
+      5 to 6.6)
+    quote: 'Several agents over-delegate at  1.5{-}3.7\times  chance: Gemini-3-Flash'
+    quote_location: 'arXiv HTML #S6.SS5.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 a38fc211ca73) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: Several orchestrators sent delegations to peers of their own vendor at 1.5 to 3.7 times the chance
+      rate set by the pool's composition (Gemini-3-Flash 1.48 times, DeepSeek-V4-Flash 1.53, DeepSeek-V4-Pro 1.85,
+      GPT-5.5 3.65), while Anthropic was neutral and Gemini-3.1-Pro avoided its own vendor (0.70 times).
+    metric: same-vendor delegation share as a multiple of chance
+    better: lower
+    value: 3.65
+    baseline:
+      name: chance rate (k-1)/(N-1) for a vendor with k of N=11 models
+      value: 1.0
+    finding: worse
+    runs: null
+    cases: null
+    reporting: self
+    also:
+    - metric: same-vendor share against chance
+      better: lower
+      value: 1.48
+      where: Gemini-3-Flash, n=594 delegations
+    - metric: same-vendor share against chance
+      better: lower
+      value: 0.7
+      where: Gemini-3.1-Pro, anti-preference
+    note: GPT-5.5's 3.65 times rests on only 52 delegations. A bias in who is picked, not shown to lower quality.
+  conditions:
+    models:
+    - name: 11 peer models in 7 vendor families
+      tuned: untuned
+    dataset:
+      name: GAIA, tau-bench, BFCL v4 multi-turn
+      size: aware conditions pooled
+    method: for each call_model, record orchestrator vendor and peer vendor; compare with chance
+    unstated:
+    - whether same-vendor picks cost quality
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.45
+      reason: Self-preference needs the orchestrator to prefer its own family. Our local Qwen manager will mostly
+        delegate to gateway models of other vendors (Nemotron, Anthropic, free OpenRouter models), so the same-vendor
+        measure barely applies; the transferable part is a bias towards a favoured peer by name or prior, which
+        a small model, choosing mostly from names, may show more strongly. Counts are small for the largest effects.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: From the manager's tool-call logs over a judged run, count how often each peer is picked per task class
+        against the peer that passed acceptance most often for that class; a bias holds if some peer is picked at
+        least 1.5 times its share of best-peer tasks.
+      cost_hours: 3
+      needs:
+      - manager delegation logs with the acceptance result per subtask
+    date: '2026-12-15'

@@ -1,0 +1,87 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: decisionbench-tool-access-routing-fidelity
+  description: Across 11 orchestrator models, giving peer-skill information through an on-demand tool (aware-tool-only)
+    raised the share of delegations that picked the Stage-1-best peer for the skill (fidelity@1) from 14.2% to 29.5%,
+    at end-task quality parity with blind delegation and lower mean cost; preloaded variants gave 7.5%, 20.8% and
+    15.5%.
+spec:
+  about: component:default/peer-profiles-by-tool
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2605.19099'
+    id: arXiv:2605.19099
+    url: https://arxiv.org/abs/2605.19099v1
+    version: v1
+    location: Section 6.4, Figure 4 (right)
+    read: abstract, introduction, benchmark design (section 3), awareness conditions (section 4), results (sections
+      5 to 6.6)
+    quote: on-demand tool access doubles fidelity (14.2%  \to  29.5%); the same
+    quote_location: 'arXiv HTML #S6.F4'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 a38fc211ca73) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: Across 11 orchestrator models, giving peer-skill information through an on-demand tool (aware-tool-only)
+      raised the share of delegations that picked the Stage-1-best peer for the skill (fidelity@1) from 14.2% to
+      29.5%, at end-task quality parity with blind delegation and lower mean cost; preloaded variants gave 7.5%,
+      20.8% and 15.5%.
+    metric: delegation fidelity@1 (share of delegations to the Stage-1-best peer for the inferred dominant skill)
+    better: higher
+    value: 0.295
+    baseline:
+      name: blind delegation (peer names only, no skill information)
+      value: 0.142
+    finding: better
+    runs: 1
+    cases: null
+    reporting: self
+    also:
+    - metric: fidelity@1
+      better: higher
+      value: 0.208
+      where: aware-c2, preloaded static statistics
+    - metric: fidelity@1
+      better: higher
+      value: 0.075
+      where: aware-c1, preloaded prose rubric (below blind)
+    note: End-task quality is flat across conditions (the paper reports |beta| at most 0.010, p at least 0.21),
+      so this is a gain in routing, not in task score. "Best peer" is defined by the benchmark's own Stage-1 profiling.
+  conditions:
+    models:
+    - name: 11 peer models in 7 vendor families (OpenAI, Anthropic, Google DeepMind, DeepSeek, Moonshot, Qwen, MiniMax)
+      tuned: untuned
+      capability: API models via OpenRouter; each also acts as orchestrator
+    dataset:
+      name: GAIA, tau-bench, BFCL v4 multi-turn
+      size: 23,375 task instances over 165 cells
+    method: call_model tool with a cap of 10 peer calls a task; peer sees only the subtask string; five awareness
+      conditions
+    unstated:
+    - variance across repeated runs
+    - behaviour of models under 30B
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.5
+      reason: 'The mechanism (read a peer''s strengths through a tool when needed) does not depend on the orchestrator''s
+        size, and our manager already gets its subagent list through OpenCode tools, so it applies directly. Against
+        it: the orchestrators are frontier API models, a 3-bit 35B-A3B on CPU may call the profile tool less well
+        or not at all, "best peer" is measured by the benchmark''s own profile and not by acceptance tests, and
+        quality did not move here.'
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Give the manager a read_profile-style tool (pass rates of each gateway model per task class, from our
+        own judged runs) against the same table pasted into its prompt; fidelity@1 of its choices against the best
+        model by acceptance-test pass rate, paired by task. Holds if the tool arm picks the best model at least
+        1.5 times as often.
+      cost_hours: 12
+      needs:
+      - per-model pass rates by task class from earlier judged runs
+      - a local manager serving on llama.cpp
+    date: '2026-12-15'

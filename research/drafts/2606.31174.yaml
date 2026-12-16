@@ -1,0 +1,137 @@
+# Drafted by the research-loop skill (Claude Sonnet 5.5 subagent in Claude Code), 2026-12-15, from the arXiv HTML of v1.
+paper: arXiv:2606.31174v1
+read: abstract, introduction, benchmark design (section 3), experiments and findings (section 4), conclusion, limitations and appendices D to F
+claims:
+  - name: clawarena-manager-sms-band
+    option:
+      name: fixed-pool-manager-benchmark
+      description: Score a manager model by execution-based checks over multi-turn workspace tasks while every manager commands the same fixed, locally served subagent pool, so only the manager varies.
+    role: delegation
+    location: Section 4.2, main results (Table 3)
+    quote: "Between these two endpoints, ten models sit in a tight  9.9 -point band ( 43.9 – 53.8\\% )."
+    claim:
+      statement: With the subagent pool held fixed, ten of twelve manager models, from a self-hosted 27B to proprietary flagships, scored within a 9.9-point band of Sms (43.9 to 53.8%); the flagship reached 60.0%.
+      metric: Subagent-Management Score (Sms), %
+      better: higher
+      value: 53.8
+      baseline: {name: lowest of the ten clustered managers (gemma-4-31b), value: 43.9}
+      finding: matches
+      runs: 1
+      cases: 41
+      reporting: self
+      note: Self-hosted qwen3.6-27b scored 46.4% and gemma-4-31b 43.9% (Table 3); the pool itself is gemma-4-31b-it (llm, vlm) and gemma-4-e4b-it (omni).
+    conditions:
+      models:
+        - {name: claude-fable-5}
+        - {name: gemini-3.5-flash}
+        - {name: glm-5.2}
+        - {name: qwen3.6-27b, size: 27B}
+        - {name: gemma-4-31b, size: 31B}
+      engine: {name: vLLM (self-hosted managers and subagent pool)}
+      dataset: {name: ClawArena-Team, size: "41 scenarios, 258 rounds"}
+      method: the manager only prompts, creates and runs subagents with tools; no manager training; one run of all twelve managers
+      unstated: [variance across runs, confidence intervals]
+    prediction:
+      p_transfer: 0.4
+      reason: The finding that a mid-size open manager lands close to proprietary ones carries over in direction only if our Qwen4 35B-A3B at 3 bits behaves like the 27B dense qwen3.6-27b, which ran at full precision on vLLM and GPUs. A 3-active-billion MoE at IQ3 on CPU is likely weaker at tool-call formatting and long contexts, and the benchmark scores no stronger worker than a 31B. One run, self-reported, and the tasks are workspace-file tasks, not our small-business and software work.
+    trial:
+      plan: Run a small sample of ClawArena-Team scenarios, once the code and data are released, with Qwen4 35B-A3B as the manager and the paper's gemma pool replaced by our gateway models, beside the current Nemotron manager. Re-use its execution-based checks and its management metrics (tool and workspace permission precision) as acceptance. The claim holds if the local manager scores within 10 Sms points of Nemotron on the same scenarios.
+      cost_hours: 24
+      needs: [benchmark code and data released, a subagent pool served through the gateway, llama.cpp serving Qwen4 35B-A3B with tool calls]
+  - name: clawarena-small-manager-cliff
+    option:
+      name: fixed-pool-manager-benchmark
+      description: Score a manager model by execution-based checks over multi-turn workspace tasks while every manager commands the same fixed, locally served subagent pool, so only the manager varies.
+    role: delegation
+    location: Section 4.2, main results (Table 3)
+    quote: "a  28.6 -point cliff from the bottom of the cluster (gemma-4-31b,  43.9\\% ) down to glm-4.7-flash ( 15.3\\% )"
+    claim:
+      statement: A small self-hosted manager (glm-4.7-flash) scored 15.3% Sms, 28.6 points below the next lowest manager (gemma-4-31b, 43.9%), while using almost no workflows or background scheduling and creating the fewest specialist subagents.
+      metric: Subagent-Management Score (Sms), %
+      better: higher
+      value: 15.3
+      baseline: {name: gemma-4-31b as manager, value: 43.9}
+      finding: worse
+      runs: 1
+      cases: 41
+      reporting: self
+      note: glm-4.7-flash completed 89 of 258 rounds against 146 to 171 for the other capable managers (Table 3). The paper does not state its size.
+    conditions:
+      models:
+        - {name: glm-4.7-flash}
+        - {name: gemma-4-31b, size: 31B}
+      engine: {name: vLLM (self-hosted)}
+      dataset: {name: ClawArena-Team, size: "41 scenarios, 258 rounds"}
+      method: unmodified model as manager with the benchmark's tools; one run
+      unstated: [variance across runs, context length served, quantisation]
+    prediction:
+      p_transfer: 0.5
+      reason: This is the risk side of our question; a small MoE manager collapsed while a 27B to 31B dense model did not. Our candidate (35B-A3B, 3-bit, CPU) is close to the failed model in active parameters and far from the dense ones, so a cliff is plausible, but Qwen4 may be stronger than glm-4.7-flash at tool use. The paper gives no reason for the collapse beyond behaviour counts, and it is one run.
+    trial:
+      plan: Run the same sampled scenarios with Qwen4 35B-A3B and compare its rounds passed and its use of background runs and workflows with the paper's 89 of 258 for glm-4.7-flash and 157 of 258 for qwen3.6-27b. The claim transfers (the cliff appears) if it passes fewer than half the rounds the current Nemotron manager passes.
+      cost_hours: 24
+      needs: [benchmark code and data released, llama.cpp serving Qwen4 35B-A3B with tool calls]
+  - name: clawarena-cost-vs-management
+    option:
+      name: cheap-open-manager
+      description: Use a low-cost open-weight model as the manager of a fixed subagent pool, since manager score does not rise with the manager's price outside the single flagship.
+    role: delegation
+    location: Section 4.2, Finding 2 (Figure 2)
+    quote: "Cost spans over  100\\times  ($0.8 to $93 per run) while Sms spans under  4\\times ."
+    claim:
+      statement: Main-agent cost per full run ranged from $0.8 to $93 (over 100 times) while Sms ranged by under 4 times, with the cheapest open models on the Pareto frontier.
+      metric: ratio of highest to lowest main-agent cost per run, against the Sms ratio
+      better: higher
+      value: 100
+      baseline: {name: Sms spread across the same twelve managers, value: 4}
+      finding: differs
+      runs: 1
+      cases: 41
+      reporting: self
+      note: Self-hosted models are priced at OpenRouter reference rates, not at real cost; the ratios are the paper's wording (over 100x, under 4x), not exact values.
+    conditions:
+      models:
+        - {name: claude-fable-5}
+        - {name: deepseek-v4-pro}
+        - {name: glm-4.7-flash}
+      dataset: {name: ClawArena-Team, size: "41 scenarios, 258 rounds"}
+      method: cost computed from token counts at list prices; one run each
+      unstated: [variance across runs]
+    prediction:
+      p_transfer: 0.55
+      reason: Our manager cost is zero in money on the free NIM tier and local CPU, so the claim bears on whether cheap managers lose little, which the paper's twelve models support apart from its bottom model. The gain rests on cached-input discounts and fast API models that a CPU run at a few tokens per second does not share, so wall time, not price, is our cost. Single run, self-reported.
+    trial:
+      plan: Record manager wall time and tokens per scenario as well as score for each manager in the trial of the first claim, and plot score against wall time. It holds if the local manager is within 10 Sms points of the NIM manager at a wall time we can accept (set by the owner).
+      cost_hours: 4
+      needs: [the first claim's trial running, wall-time logging in the harness]
+  - name: clawarena-workspace-permission-precision
+    option:
+      name: least-privilege-delegation-check
+      description: Score each delegation by the share of the files and tools granted to a subagent that it actually used, so a manager that hands over broad access is measured, not trusted.
+    role: delegation
+    location: Section 4.2, Finding 1 (Table 3)
+    quote: "workspace-permission precision (WPP) never reaches  50\\%  for any model"
+    claim:
+      statement: No manager of the twelve reached 50% workspace-permission precision; subagents were granted roughly twice the files they touched and more tools than they used, and the over-grant did not improve task completion.
+      metric: workspace-permission precision (WPP), %
+      better: higher
+      value: 50
+      baseline: {name: ideal precision of granted paths, value: 100}
+      finding: worse
+      runs: 1
+      cases: 41
+      reporting: self
+      note: The value 50 is the paper's ceiling statement (never reaches 50%), not a measured score. Tool-permission precision was around 70 to 80%.
+    conditions:
+      models:
+        - {name: "twelve managers, from glm-4.7-flash to claude-fable-5"}
+      dataset: {name: ClawArena-Team, size: "41 scenarios, 258 rounds"}
+      method: execution-based; the grant is compared with the files and tools the subagent used; no LLM judge
+      unstated: [variance across runs]
+    prediction:
+      p_transfer: 0.7
+      reason: Granting more than needed is a property of delegation by prompt that none of the twelve managers, large or small, avoided, so a local 3-bit manager is unlikely to do better; this is a risk to measure rather than a gain to expect. The metric needs a task where file and tool use can be logged, which our subagent runs through the gateway can supply, and the paper's own setting (fixed local gemma pool) differs from ours.
+    trial:
+      plan: Log the paths and tools each delegation grants and the ones the subagent touched, in the first claim's trial and in a few of our own role tasks, for both managers. The claim transfers if the local manager's precision is also below 50%; its use for us is a per-delegation least-privilege check that the harness enforces, not the manager.
+      cost_hours: 6
+      needs: [delegation tool that records grants and use]
