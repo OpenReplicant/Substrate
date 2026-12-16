@@ -97,7 +97,7 @@ web UI on its own loopback port, shown in a frame:
 |---|---|---|
 | Agent | the agent's terminal (ttyd) | `AGENT_TERMINAL_PORT` 8806 |
 | Gateway | the model gateway's own UI (Bifrost's): its providers, models, keys and logs (S-278) | `GATEWAY_UI_PORT` 8809 |
-| Cognee | the memory engine's own UI, `cognee/cognee-ui` built from the pinned Cognee commit; sign in as `default_user@example.com` with `COGNEE_PASSWORD` | `COGNEE_UI_PORT` 8807 |
+| Cognee | the memory engine's own UI, `cognee/cognee-ui` built from the pinned Cognee commit; signed in by the desktop as `default_user@example.com` | `COGNEE_UI_PORT` 8807 |
 | Skills, Memory graph, ... | the products' views: what the agent has learned to decide (Cascode), what it remembers (graphboard), how changes to it are judged (Morphogen) | the desktop's own, 8100 |
 
 `start.sh` lists the web UIs in `.state/desktop/apps.json`, and the page may frame only those origins. Each also opens
@@ -112,11 +112,12 @@ follow it.
 One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). Open the address `start.sh` prints,
 `http://127.0.0.1:8100/`: the browser's own prompt asks before the desktop shows anything; sign in as `owner` with
 `DESKTOP_PASSWORD_OWNER` from `.env` (`scripts/settings.sh` makes it). The desktop then opens, and the Gateway window
-opens signed in to Bifrost. The browser remembers the password until it is closed, so a restart needs no new sign-in.
+opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example.com`. The browser remembers the password until it is closed, so a restart needs no new sign-in.
 
 - **How:** the browser is given a key, random, made at each start and known only to the desktop's Caddy, in a cookie no
   page script reads and no other site's request carries. A request to a web UI the desktop serves (`apps.caddy`) with
-  that key gets the user's credential for it (for Bifrost, a session of its admin that `start.sh` signs in for); one
+  that key gets the user's credential for it (for Bifrost, a session of its admin that `start.sh` signs in for; for Cognee's UI and the Cognee it calls, a token of
+  `default_user`'s, made the same way, which lasts 7 days); one
   without it gets the web UI's own sign-in. The key never reaches the web UI.
 - **More users:** `DESKTOP_USERS` in `.env` names them (empty means `owner`); each signs in with
   `DESKTOP_PASSWORD_<NAME>`.
