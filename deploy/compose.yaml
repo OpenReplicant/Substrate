@@ -93,6 +93,32 @@ services:
       interval: 5s
       retries: 60
 
+  # A capable chat model on the CPU and in RAM (S-288), profile local-llm, reached through the gateway as
+  # local-llm/<LOCAL_LLM_ALIAS>: AGENT_SMALL_MODEL or SYSTEM2_MODEL may name it. The owner's pick is Qwen4 35B-A3B
+  # Uncensored (AtomicChat, Apache-2.0), AD-IQ3_S, two shards; -m names shard 1. Its second shard is only the per-layer
+  # embedding table, read from disk on demand (--lazy-mode on, as its model card runs it at llama.cpp b12974; b12973
+  # differs only in the Hexagon backend), so it needs ~20 GB of RAM, not 31. Measured 2026-12-15 (16 threads): ~7
+  # tokens/s out, 35 to 70 tokens/s reading a prompt. No GPU: the decider and Cognee's models hold it.
+  local-llm:
+    profiles: [local-llm]
+    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b12973}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "[ -n \"$$LOCAL_LLM_MODEL\" ] || { echo 'LOCAL_LLM_MODEL is empty: no local model'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$LOCAL_LLM_MODEL\" --alias \"$$LOCAL_LLM_ALIAS\" --host 0.0.0.0 --port 8080 $$LOCAL_LLM_ARGS"]
+    environment:
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      LOCAL_LLM_ALIAS: ${LOCAL_LLM_ALIAS:-local}
+      LOCAL_LLM_ARGS: ${LOCAL_LLM_ARGS:--ngl 0 --load-mode mmap --lazy-mode on --jinja -t 16 -tb 16 -c 32768 -np 1}
+    volumes:
+      - ${LOCAL_LLM_MODELS_DIR:-${DECIDER_MODELS_DIR:-/nonexistent}}:/models:ro
+    ports:
+      - "127.0.0.1:${LOCAL_LLM_PORT:-8190}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$LOCAL_LLM_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 120
+
   # Cognee's memory models (S-247), profile memory; scripts/up.sh starts them with Cognee. Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).

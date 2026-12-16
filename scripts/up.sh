@@ -25,6 +25,7 @@ export COGNEE_HOME_DIR COGNEE_VENV COGNEE_FACTCHECK_ARGS LEARNER_HOME_DIR="$lhom
   SUBSTRATE_HARNESS="$harness" UV_PYTHON_DIR="$(uv_python_dir)"
 services="gateway extractor embedder cognee"
 [ -z "$(env_value DECIDER_MODEL || true)" ] || services="$services decider"
+[ -z "$(env_value LOCAL_LLM_MODEL || true)" ] || services="$services local-llm"
 if [ "$learn" = 1 ]; then
   [ -n "$(env_value SYSTEM2_MODEL || true)$(env_value CASCODE_S2_MODEL || true)" ] ||
     { echo "$0: SYSTEM2_MODEL is empty: the learner hands its unsure decisions to it (--no-learner to start without)" >&2; exit 1; }
@@ -38,6 +39,6 @@ if curl -sf -o /dev/null -m3 "http://127.0.0.1:${_p:-8096}/health" && [ -z "$(co
   echo "$0: something outside compose already serves 127.0.0.1:${_p:-8096} (a Cognee from scripts/memory.sh?): stop it, then this" >&2; exit 1
 fi
 # shellcheck disable=SC2086
-compose --profile decider --profile memory up -d --wait $services >&2
+compose --profile decider --profile local-llm --profile memory up -d --wait $services >&2
 [ -n "$(env_value COGNEE_API_KEY || true)" ] || { _p=$(env_value COGNEE_PORT || true); cognee_key "http://127.0.0.1:${_p:-8096}"; }
 echo "$0: the stack is up ($services); scripts/logs.sh SERVICE for a log, scripts/down.sh to stop it"
