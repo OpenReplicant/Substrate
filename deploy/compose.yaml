@@ -101,10 +101,13 @@ services:
   # The CUDA build (Pascal-capable) with -ngl 0: the weights stay in RAM and the GPU reads long prompts, in ~0.4 GB of
   # VRAM beside the decider (5.3 GB) and Cognee's models. Measured 2026-12-15, 16 threads, a GTX 1070 (S-289):
   #   -ngl 0 on the CPU image              ~7.3 tokens/s out,  ~70 tokens/s reading a 6k-token prompt, no VRAM
-  #   -ngl 0 (this default)                ~7.4 tokens/s out, ~130 tokens/s reading, 0.4 GB
+  #   -ngl 0                               ~7.4 tokens/s out, ~130 tokens/s reading, 0.4 GB
+  #   -ngl 0 + MTP, 1 token (this default) ~9 tokens/s out,   ~122 tokens/s reading, 0.9 GB (S-290)
   #   -ngl 8 --cpu-moe -ub 512             ~8.7 tokens/s out, ~180 tokens/s reading, 1.4 GB (Cognee's extractor may not fit)
   #   -ngl 99 --cpu-moe (no decider)       ~19 tokens/s out,  ~220 tokens/s reading, 3.2 GB
   #   -ngl 99 --n-cpu-moe 33 (no decider)  ~21 tokens/s out,  ~290 tokens/s reading, 6.5 GB
+  # MTP: the model's own next-token head (layer 40) drafts a token that the model checks; 83% are kept with one, 62%
+  # with two (~8 tokens/s), 31% with three (~8). --moe-cache-mib helps only with layers on the GPU and experts in RAM.
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
   local-llm:
     profiles: [local-llm]
@@ -116,7 +119,7 @@ services:
     environment:
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
       LOCAL_LLM_ALIAS: ${LOCAL_LLM_ALIAS:-local}
-      LOCAL_LLM_ARGS: ${LOCAL_LLM_ARGS:--ngl 0 --load-mode mmap --lazy-mode on --jinja -t 16 -tb 16 -c 32768 -np 1}
+      LOCAL_LLM_ARGS: ${LOCAL_LLM_ARGS:--ngl 0 --spec-type draft-mtp --spec-draft-n-max 1 --load-mode mmap --lazy-mode on --jinja -t 16 -tb 16 -c 32768 -np 1}
     devices:
       - /dev/nvidia0
       - /dev/nvidiactl
