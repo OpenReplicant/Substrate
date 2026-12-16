@@ -6,6 +6,7 @@
 #   scripts/trials/harness-polyglot/run.sh OUT_DIR       # results in OUT_DIR/results.jsonl; run again to resume
 #   python3 scripts/trials/harness-polyglot/summarize.py OUT_DIR/results.jsonl
 #
+# rpc_client.py is little-coder's (https://github.com/itayinbarr/little-coder, v1.20.0, Apache-2.0), unchanged.
 # Needs the stack up with local-llm (scripts/up.sh) and the agent idle: one slot, the same cores. ONLY=a,b runs some.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
