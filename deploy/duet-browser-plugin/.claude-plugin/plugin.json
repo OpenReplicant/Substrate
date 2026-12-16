@@ -1,6 +1,0 @@
-{
-  "name": "duet-browser",
-  "version": "0.1.0",
-  "description": "Hand browser work from a Claude Code session to a Claude Duet project, whose task threads have their own cloud browser; the result comes back as a message from that session (docs/duet-browser.md). Experimental: the reply path is not documented by Anthropic.",
-  "license": "MIT"
-}

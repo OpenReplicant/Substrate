@@ -1,0 +1,4 @@
+{
+  "description": "duet-bridge relay: file Duet's replies in the spool directory",
+  "modules": ["./register.js"]
+}
