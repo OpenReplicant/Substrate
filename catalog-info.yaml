@@ -193,3 +193,15 @@ spec:
     # hooks, plugins and agents. Against it: its auto mode refuses other providers' models, and it ties the manager to
     # one vendor's harness.
     evaluation: {}
+---
+# A role the manager plays (S-239): what the research loop's claims bear on (research/watch.yaml).
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delegation
+  description: Choosing which task units to hand to which model or worker, with what acceptance criteria, and judging what comes back; the manager plays it.
+spec:
+  type: role
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate

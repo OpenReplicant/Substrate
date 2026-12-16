@@ -1,0 +1,156 @@
+# Drafted by the research-loop skill (Claude Sonnet 5.5 subagent in Claude Code), 2026-12-15, from the arXiv HTML of v1.
+paper: arXiv:2610.22869v1
+read: abstract, introduction, benchmark and setup (sections 1, 3, 4, 5), main results and analysis (sections 6, 7)
+claims:
+  - name: delegation-specialised-subagents-beat-general
+    option: {name: specialised-subagent-profiles, description: "The manager delegates to task-specific sub-agent profiles (named roles with their own tool subsets) instead of general ones (planner, explorer, coder); the delegation priors guide which to define."}
+    role: delegation
+    location: Section 6, MAD-SAE Variants Comparison, Table 1(a)
+    quote: "yielding a peak MSQ of 20.8%. The result outperform Gen by 9.2 points, the counterpart with general sub-agent profiles."
+    claim:
+      statement: With DeepSeek-V4-Flash as the manager, specialised sub-agent profiles (Spec) reached an MSQ of 20.8%, 9.2 points above general sub-agent profiles (Gen), the best of the three practical variants.
+      metric: MSQ (the paper's composite index of delegation appropriateness and orchestration utilities)
+      better: higher
+      value: 20.8
+      baseline: {name: Gen (general sub-agent profiles), value: null}
+      finding: better
+      effect_size: {value: 9.2, kind: absolute, note: percentage points of MSQ}
+      runs: null
+      cases: 166
+      reporting: self
+      note: MSQ is the paper's own index. Gen under-delegated (UDR 52.8%) and Plan-1st over-delegated, so Spec's edge is partly about when to delegate, not only about who receives the task.
+    conditions:
+      models: [{name: DeepSeek-V4-Flash-0731, size: 284B}]
+      dataset: {name: MS-Eval, size: "166 tasks from Toolathlon-Gym, 8 work scenarios, many MCP servers"}
+      method: single-turn autonomous runs; 128K context, 100 steps, 7200 s per agent; delegation priors as ground truth; tests-based task success
+      unstated: [number of runs, variance, the inference engine, hardware]
+    prediction:
+      p_transfer: 0.4
+      reason: >-
+        The mechanism (a manager with named, narrow worker roles delegates more appropriately than with generic
+        roles) does not depend on model size and matches what Cascode's task units already assume. Against it: a
+        284B cloud manager, a composite index the paper defined itself, one run, and a 20.8% absolute score, so the
+        margin may sit inside noise. A 3B-active quantised manager on CPU may follow the role list worse than a
+        284B one.
+    trial:
+      plan: >-
+        Run the same set of 20 to 30 of our tasks (small-business role work and software development) twice with the
+        Qwen4 manager, once with a general worker list (explorer, coder, planner) and once with role-specific
+        workers; score by tests and the judge. Holds if specialised workers raise acceptance by a clear margin
+        (at least 10 points) or cut under- or over-delegation as counted against our own priors.
+      cost_hours: 12
+      needs: [the Qwen4 manager running under OpenCode, a task set with acceptance tests, a worker list per role]
+
+  - name: delegation-open-model-premium-buys-success
+    option: {name: spec-delegation-for-open-models, description: "Delegate through specialised sub-agents (MAD-SAE Spec) instead of one agent holding all MCP tools, when the manager is an open-weight model."}
+    role: delegation
+    location: Section 7, Trade-off Analysis, Figure 3
+    quote: "Qwen-3.8-Max, for instance, trades a $1.0 cost increase for a 10.2-point rise in Success Rates (SR)."
+    claim:
+      statement: With Qwen-3.8-Max as manager under Spec delegation, cost per task rose by $1.0 and success rate by 10.2 points against the same model working alone.
+      metric: success rate (SR), change from single-agent to delegation
+      better: higher
+      value: 10.2
+      baseline: {name: Qwen-3.8-Max single agent (SA), value: null}
+      finding: better
+      effect_size: {value: 10.2, kind: absolute, note: percentage points of success rate}
+      runs: null
+      cases: 166
+      reporting: self
+      also:
+        - {metric: cost per task, better: lower, value: 1.0, where: "an increase of $1.0 per task over SA"}
+      note: Across nearly all models delegation costs more than working alone (from +$0.1 for GLM-5.3-Flash to +$4.2 for GPT-5.6-Sol per task); only Kimi-K3 cut cost.
+    conditions:
+      models: [{name: Qwen-3.8-Max, capability: open-weight frontier model through an API}]
+      dataset: {name: MS-Eval, size: "166 tasks from Toolathlon-Gym"}
+      method: delegation (Spec) against a single agent holding all tools, same budgets; 128K context, 100 steps
+      unstated: [number of runs, variance, model size]
+    prediction:
+      p_transfer: 0.3
+      reason: >-
+        The gain comes from context offloading and parallelism on tasks that overflow one agent's 100 steps and
+        128K window; our manager's own context on CPU is far smaller and slower, so offloading should matter more,
+        but a weak manager may also delegate badly (the paper finds closed models lose by it). The model is a
+        frontier open-weight one by API, a single run, and success is a pass rate on a benchmark the authors built.
+        Our manager is not trained for the role.
+    trial:
+      plan: >-
+        On tasks that need several MCP servers, compare the Qwen4 manager working alone against the same manager
+        delegating to gateway models, same acceptance tests. Holds if delegation raises the pass rate by about
+        10 points or more; record cost per task and manager context tokens as well.
+      cost_hours: 16
+      needs: [the Qwen4 manager on llama.cpp, a task set whose tasks need two or more MCP servers, a cost meter for the gateway]
+
+  - name: delegation-aggressive-manager-over-delegates
+    option: {name: delegation-priors-gate, description: "Check a manager's decision to delegate against a prior of which tasks need workers; a manager that delegates almost always is penalised."}
+    role: delegation
+    location: Section 6, Models Comparison
+    quote: "GPT-5.6-Sol exhibits the most aggressive delegation behavior, with a massive ODR of 93.5%."
+    claim:
+      statement: GPT-5.6-Sol as manager delegated on 93.5% of the tasks annotated as not needing delegation, and its orchestration utilities all fell below the 50% parity line against working alone.
+      metric: over-delegation rate (ODR), the share of no-need tasks in which the manager invoked at least one sub-agent
+      better: lower
+      value: 93.5
+      baseline: {name: ideal (delegates only where the delegation prior says it is needed), value: 0}
+      finding: worse
+      runs: null
+      cases: 77
+      reporting: self
+      note: The 77 no-need tasks are the ones the authors annotated as efficient for the main agent alone; the annotation is theirs.
+    conditions:
+      models: [{name: GPT-5.6-Sol, capability: closed frontier model through an API}]
+      dataset: {name: MS-Eval, size: "77 no-need tasks of 166"}
+      method: Spec delegation; sub-agent invoked at least once counts as delegated
+      unstated: [number of runs, model size]
+    prediction:
+      p_transfer: 0.5
+      reason: >-
+        Whether a manager delegates too much or too little is a behaviour of the prompt and the model, and the
+        paper shows it varies widely between managers (UDR from 8.9% for GLM-5.3 to over half for Gen), so a small
+        local manager is likely to be off in one direction; which one the paper cannot say, since it did not test a
+        small model. Our setting rewards delegation more (a small manager lacks the capability), so the ODR
+        number itself will not carry over, only the need to measure both rates.
+    trial:
+      plan: >-
+        Label 30 of our tasks as needing a worker or not (by hand, before the run), run the Qwen4 manager, and
+        count under- and over-delegation. Holds if either rate exceeds 40%, which would mean the manager's
+        decision to delegate needs a gate (the decider) rather than trust.
+      cost_hours: 6
+      needs: [labelled tasks, the Qwen4 manager running, a count of worker calls per task]
+
+  - name: delegation-main-agent-only-dominates-benefits
+    option: {name: delegation-harness-as-prompt, description: "Run the manager under a delegation-oriented harness and prompt; the gain often comes from the manager solving the task itself better, not from workers."}
+    role: delegation
+    location: Section 7, Case Study
+    quote: "It accounts for 305 cases (48.8% of all benefits)."
+    claim:
+      statement: Of 625 beneficial paired cases (delegation against single agent, eight models), 305 (48.8%) were cases where the main agent solved the task without calling a sub-agent.
+      metric: share of beneficial cases that are main-agent-only
+      better: higher
+      value: 48.8
+      baseline: {name: "other beneficial categories (context offloading 148 efficient successes, delegated parallelism 88 efficient successes and 41 failure-to-success)"}
+      finding: differs
+      runs: null
+      cases: 625
+      reporting: self
+      note: The same behaviour also appears in 254 adverse cases of 703. The text calls this a better single-agent solution, not an effect of delegation.
+    conditions:
+      models: [{name: "eight models: GPT-5.6-Sol, Claude-Sonnet-5, Qwen3.8-Max, Kimi-K3, GLM-5.3, MiniMax-M3, GLM-5.3-Flash, DeepSeek-V4-Flash-0731"}]
+      dataset: {name: MS-Eval, size: "166 tasks, 8 models; 625 beneficial and 703 adverse cases"}
+      method: pairs of Spec and single-agent runs per task and model, classified into a taxonomy by the authors
+      unstated: [who classified the cases and how, number of runs, agreement between classifiers]
+    prediction:
+      p_transfer: 0.45
+      reason: >-
+        A harness's own prompt (plan first, decide whether to delegate) changing how the manager works alone is a
+        plausible effect for any model, and our OpenCode manager has such a prompt. But the benefit counts are
+        paired single runs that may be noise (a run differs from a rerun with no change at all), the taxonomy is
+        the authors', and a 3B-active manager may not gain from a longer harness prompt. The finding bears on how
+        to read our trials: a pass-rate gain from delegation must be separated from the effect of the prompt.
+    trial:
+      plan: >-
+        In the delegation trial, add an arm with the delegation prompt and the worker list but workers disabled,
+        and compare it with the plain manager and the full delegating manager. Holds if the prompt-only arm
+        recovers at least a third of the delegating arm's gain.
+      cost_hours: 8
+      needs: [the Qwen4 manager on OpenCode, the two prompts, tasks with acceptance tests, at least 3 runs an arm]

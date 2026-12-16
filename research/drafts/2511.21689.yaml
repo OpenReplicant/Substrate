@@ -1,0 +1,119 @@
+# Drafted by the research-loop skill (Claude Sonnet 5.5 subagent in Claude Code), 2026-12-15, from the arXiv HTML of v1.
+paper: arXiv:2511.21689v1
+read: abstract, introduction, method, results (sections 1 to 6) and appendix A
+claims:
+  - name: orchestrator8b-hle-vs-gpt5-cost
+    option: {name: rl-trained-small-orchestrator, description: "An 8B model trained with reinforcement learning (outcome, efficiency and preference rewards) alternates reasoning and tool calls, choosing among basic tools, specialised LLMs and generalist LLMs (ToolOrchestra)."}
+    role: delegation
+    location: Abstract; section 4, Table 1
+    quote: "On HLE, Orchestrator achieves a score of 37.1%, outperforming GPT-5 (35.1%) while being 2.5x more efficient."
+    claim:
+      statement: >-
+        An RL-trained 8B orchestrator (Orchestrator-8B) delegating to tools and stronger models scored 37.1% on
+        Humanity's Last Exam against 35.1% for GPT-5 with tools, at 2.5 times the efficiency.
+      metric: HLE score (percent)
+      better: higher
+      value: 37.1
+      baseline: {name: GPT-5 with tools, value: 35.1}
+      finding: better
+      runs: null
+      cases: null
+      reporting: self
+      also:
+        - {metric: cost efficiency relative to GPT-5, better: higher, value: 2.5, where: "as stated; the cost in cents is in Table 1"}
+      note: The orchestrator is trained with RL on the benchmark's task family; no prompted 8B baseline matches it (Qwen3-8B scores 4.7 on HLE with basic tools only).
+    conditions:
+      models:
+        - {name: Orchestrator-8B, size: 8B, tuned: "RL (GRPO-style) on 16 H100 GPUs"}
+        - {name: "GPT-5, GPT-5-mini, Claude Opus 4.1, Qwen3-32B, Qwen2.5-Coder-32B and others as tools", capability: frontier API models}
+      dataset: {name: Humanity's Last Exam (also FRAMES and tau2-Bench)}
+      method: multi-turn tool calling, at most 50 turns; the paper's own evaluation
+      unstated: [runs and variance, the cost in cents here (Table 1 not quoted)]
+    prediction:
+      p_transfer: 0.15
+      reason: >-
+        The gain comes from RL training of the orchestrator, which we do not do; the paper's prompted small
+        orchestrator (Qwen3-8B) does far worse. Our manager is prompted only, on a 35B-A3B model at 3 bits, on
+        business and software tasks rather than HLE, with a different tool set. A single self-reported evaluation.
+        Only the direction (a small manager can match a large model alone at lower cost) could carry over, not the size.
+    trial:
+      plan: >-
+        Same task set, same acceptance by tests and a judge: the large model alone against the prompted local manager
+        delegating to it; the claim holds in direction if the manager matches the large model's pass rate at lower cost.
+      cost_hours: 12
+      needs: [Qwen4 35B-A3B GGUF running under llama.cpp, a task set with tests, the gateway's cost accounting]
+  - name: prompted-qwen3-8b-delegates-to-gpt5
+    option: {name: prompted-small-orchestrator, description: "An off-the-shelf small model, given the stronger models as tools and told to get the best result at the lowest cost, with no training."}
+    role: delegation
+    location: Appendix A, Figure 3
+    quote: "When Qwen3-8B serves as the orchestrator, it exhibits a strong tendency to delegate the task to GPT-5 (73% of the cases)."
+    claim:
+      statement: >-
+        A prompted, untrained Qwen3-8B orchestrator, told to keep cost lowest, delegated to GPT-5 in 73% of cases on
+        300 HLE problems; the paper calls this a bias, and shows its RL-trained orchestrator spreads calls more evenly.
+      metric: share of cases delegated to the strongest model (GPT-5)
+      better: lower
+      value: 0.73
+      finding: none-stated
+      runs: 1
+      cases: 300
+      reporting: self
+      note: A description of a baseline's behaviour used to motivate training; no accuracy is attached to the 73%. The paper's name for it is self-enhancement bias [11], though Qwen3-8B is not a variant of GPT-5.
+    conditions:
+      models:
+        - {name: Qwen3-8B, size: 8B, tuned: untuned}
+        - {name: "GPT-5, GPT-5-mini, Qwen3-32B, Qwen2.5-Coder-32B as the tools"}
+      dataset: {name: HLE subset, size: "300 problems"}
+      method: "same prompt template as section 4; max_tokens 32,000, temperature 0"
+      unstated: [the prompt text, how a delegation was counted]
+    prediction:
+      p_transfer: 0.6
+      reason: >-
+        This is a prompted-only small orchestrator, which is our condition, and over-reliance on the strongest tool is
+        a behaviour not tied to model size, so a prompted Qwen4 35B-A3B plausibly shows it too. Against it: our
+        manager sees a different model list and skills that can say when to delegate, the model is larger and a
+        mixture-of-experts, and one 300-case run at temperature 0 is thin.
+    trial:
+      plan: >-
+        Give the prompted local manager the gateway's models as subagents on 100 tasks; log which model each task
+        unit goes to; the claim holds if more than half the units go to the strongest model.
+      cost_hours: 4
+      needs: [local Qwen4 35B-A3B under llama.cpp, the manager's delegation log, 100 tasks]
+  - name: orchestrator8b-tau2-large-model-share
+    option: {name: rl-trained-small-orchestrator}
+    role: delegation
+    location: Section 1
+    quote: "calling a large model (GPT-5) in only  \\sim 40% of the steps and utilizing cheaper models or tools for the rest, yet still exceeding the performance of an agent that uses the large model for every step."
+    claim:
+      statement: >-
+        On tau2-Bench the RL-trained Orchestrator-8B called GPT-5 in only about 40% of steps, used cheaper models or
+        tools for the rest, and still outperformed an agent that used the large model at every step.
+      metric: share of steps that call the large model (GPT-5)
+      better: lower
+      value: 0.4
+      finding: better
+      runs: null
+      cases: null
+      reporting: self
+      note: The 40% is approximate ("\\sim"); the accuracy difference is in the paper's tables, not in this sentence.
+    conditions:
+      models:
+        - {name: Orchestrator-8B, size: 8B, tuned: RL}
+        - {name: GPT-5, capability: frontier API model}
+      dataset: {name: tau2-Bench}
+      method: function-calling agent benchmark; the paper's own evaluation
+      unstated: [number of tasks, runs, step counts]
+    prediction:
+      p_transfer: 0.2
+      reason: >-
+        A trained policy learned when to call the large model; our manager is prompted and the paper's own prompted
+        baselines over-delegate (98% to GPT-5 or GPT-5-mini for GPT-5, 73% for Qwen3-8B). tau2-Bench is customer-service
+        function calling, closer to small-business role work than HLE, which helps a little. Acceptance here is by
+        tests and a judge, not an environment reward.
+    trial:
+      plan: >-
+        Measure the share of manager steps that go to the strongest gateway model on a set of role tasks, with and
+        without a skill that sets a delegation budget; the claim holds in direction if the prompted manager keeps that
+        share near or below 40% at the large model's pass rate.
+      cost_hours: 10
+      needs: [local manager, a budget skill, role tasks with acceptance tests, the delegation log]

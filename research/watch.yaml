@@ -1,0 +1,17 @@
+# What the research loop watches for Substrate (morphogen.research watch). One topic per open question; each names the
+# map's roles it bears on and the phrases searched for in arXiv titles and abstracts.
+system: system:default/substrate
+owner: group:default/openreplicant
+# This system's conditions, which every prediction is made against.
+conditions: >-
+  The manager today: OpenCode 1.19.6 on NVIDIA NIM's free tier (Nemotron 3.5 Super VL 120B-A12B), delegating to
+  subagents on the gateway's models (NIM, OpenRouter's free models, Anthropic). The candidate local manager: Qwen4
+  35B-A3B (Uncensored, AD-IQ3_S) on the CPU with llama.cpp b12973, 16 threads and 31 GB of RAM; a GTX 1070 (8 GB,
+  Pascal) holds the decision model. Not trained for the role: prompting, skills and tools only. Tasks: an SMB's
+  role-specific work and Substrate's own development; acceptance by tests and Morphogen's judge, not by the manager.
+topics:
+  - name: small-manager
+    question: Can a small local model be the manager that delegates task units to stronger models, judged by acceptance criteria (owner, 2026-12-15)?
+    roles: [delegation]
+    terms: [orchestrator model, subagent delegation, model orchestration, LLM manager agent, weak-to-strong delegation, task delegation benchmark]
+    categories: [cs.CL, cs.AI, cs.LG, cs.MA]

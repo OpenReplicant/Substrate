@@ -1,0 +1,87 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: decisionbench-weak-agent-delegation-headroom
+  description: 'The counterfactual ceiling from perfect single-step delegation was largest for weak and mid-tier
+    orchestrators: MiniMax-M2.5 on GAIA would rise from 0.17 to 0.80 (63 percentage points), and near zero for saturated
+    cells such as Gemini-3.1-Pro on GAIA (0.93). Averaged over 11 agents the ceiling sits 15 to 31 points above
+    blind quality on every suite.'
+spec:
+  about: component:default/delegate-to-best-peer-ceiling
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2605.19099'
+    id: arXiv:2605.19099
+    url: https://arxiv.org/abs/2605.19099v1
+    version: v1
+    location: Section 6.6, Figure 6 and its caption
+    read: abstract, introduction, benchmark design (section 3), awareness conditions (section 4), results (sections
+      5 to 6.6)
+    quote: 'largest for weak / mid-tier agents (MiniMax-M2.5 on GAIA:  0.17{\to}0.80 ,'
+    quote_location: 'arXiv HTML #S6.F6'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 a38fc211ca73) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: 'The counterfactual ceiling from perfect single-step delegation was largest for weak and mid-tier
+      orchestrators: MiniMax-M2.5 on GAIA would rise from 0.17 to 0.80 (63 percentage points), and near zero for
+      saturated cells such as Gemini-3.1-Pro on GAIA (0.93). Averaged over 11 agents the ceiling sits 15 to 31 points
+      above blind quality on every suite.'
+    metric: GAIA quality of MiniMax-M2.5 (blind actual against counterfactual ceiling)
+    better: higher
+    value: 0.8
+    baseline:
+      name: MiniMax-M2.5 blind (no skill information)
+      value: 0.17
+    finding: better
+    runs: null
+    cases: null
+    reporting: self
+    also:
+    - metric: mean quality over 11 agents
+      better: higher
+      value: 0.675
+      where: GAIA ceiling against 0.407 blind actual
+    - metric: mean quality over 11 agents
+      better: higher
+      value: 0.849
+      where: BFCL ceiling against 0.536 blind actual
+    note: A ceiling, not a measured gain. It assumes the peer answers at its pass rate on a task's single dominant
+      skill, with no cost of the subtask hand-off, and the paper says measured awareness deliveries captured only
+      a fraction of it.
+  conditions:
+    models:
+    - name: 11 peer models; MiniMax-M2.5 the weak case, Gemini-3.1-Pro the saturated case
+      tuned: untuned
+    dataset:
+      name: GAIA, tau-bench, BFCL v4 multi-turn
+      size: blind Stage-2 tasks
+    method: counterfactual computed from Stage-1 pass rates, not run
+    unstated:
+    - whether any real orchestrator comes near the ceiling
+    - uncertainty of the ceiling
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.4
+      reason: 'The direction suits our case: a weak local manager has the most to gain from handing work to stronger
+        models. But the figure is a computed bound, and the paper''s measured lifts for the largest-headroom agents
+        were small; the best peer per skill is known from profiling, which we have not built; GAIA-style QA is unlike
+        our role and software tasks; and a 3-bit CPU manager is weaker than any model in the pool, so it may mis-state
+        a subtask or ignore the returned work.'
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Run the local manager alone against the manager delegating to a gateway model with the best known pass
+        rate for the task class, on the same small-business and software tasks, accepted by tests and the judge.
+        The claim holds if the delegating arm closes at least half of the gap between the manager alone and the
+        strong model alone.
+      cost_hours: 16
+      needs:
+      - a local manager serving on llama.cpp
+      - a set of tasks with tests
+      - gateway budget for the strong models
+    date: '2026-12-15'

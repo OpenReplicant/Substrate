@@ -1,0 +1,76 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: decisionbench-policy-tasks-near-zero-delegation
+  description: On tau-bench, where agents follow a per-domain Agent Policy, delegation was near zero in every awareness
+    condition (89 call_model invocations over 5 times 1452 task-slots), whereas GAIA invited delegation on 15 to
+    30% of tasks and BFCL on about 10%.
+spec:
+  about: component:default/policy-bound-orchestrator
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2605.19099'
+    id: arXiv:2605.19099
+    url: https://arxiv.org/abs/2605.19099v1
+    version: v1
+    location: Section 5, "Where delegation actually fires"
+    read: abstract, introduction, benchmark design (section 3), awareness conditions (section 4), results (sections
+      5 to 6.6)
+    quote: (89 invocations in  5{\times}1452  task-slots), as agents adhere to
+    quote_location: 'arXiv HTML #S6.SS1.SSS0.Px3.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 a38fc211ca73) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: On tau-bench, where agents follow a per-domain Agent Policy, delegation was near zero in every awareness
+      condition (89 call_model invocations over 5 times 1452 task-slots), whereas GAIA invited delegation on 15
+      to 30% of tasks and BFCL on about 10%.
+    metric: call_model invocations in tau-bench over five conditions
+    value: 89
+    finding: none-stated
+    runs: 1
+    cases: 7260
+    reporting: self
+    also:
+    - metric: blind delegation rate per task
+      value: 0.41
+      where: GAIA
+    - metric: blind delegation rate per task
+      value: 0.02
+      where: tau-bench
+    note: A description of under-delegation, not a comparison. The paper says delegation on tau-bench pulls the
+      agent off-script and that the cross-suite lift correlation between GAIA and tau-bench is negative (Spearman
+      -0.38).
+  conditions:
+    models:
+    - name: 11 peer models as orchestrators
+      tuned: untuned
+    dataset:
+      name: tau-bench (airline and retail)
+      size: 1452 tasks in each of 5 conditions
+    method: call_model available, system prompt carries the domain policy
+    unstated:
+    - rates for a manager that is told it may delegate
+    - rates for small orchestrators
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.55
+      reason: A small model told to follow a procedure will tend to stay in it and not delegate, and our skills
+        and CLAUDE.md-style rules add a policy of the same kind, so under-delegation is a live risk for a prompted
+        manager. The rates were measured on frontier models and tau-bench scripts, so the size of the effect is
+        unknown here; the point holds if our manager delegates rarely on tasks it can attempt.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Log how often the local manager calls a subagent over the small-business and software tasks with and
+        without a skill that states when to delegate; the claim holds if delegation under 5% of tasks that later
+        fail acceptance.
+      cost_hours: 4
+      needs:
+      - a local manager serving on llama.cpp
+      - task set with acceptance tests
+    date: '2026-12-15'

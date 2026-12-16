@@ -1,0 +1,77 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: orchestrator8b-hle-vs-gpt5-cost
+  description: An RL-trained 8B orchestrator (Orchestrator-8B) delegating to tools and stronger models scored 37.1%
+    on Humanity's Last Exam against 35.1% for GPT-5 with tools, at 2.5 times the efficiency.
+spec:
+  about: component:default/rl-trained-small-orchestrator
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2511.21689'
+    id: arXiv:2511.21689
+    url: https://arxiv.org/abs/2511.21689v1
+    version: v1
+    location: Abstract; section 4, Table 1
+    read: abstract, introduction, method, results (sections 1 to 6) and appendix A
+    quote: On HLE, Orchestrator achieves a score of 37.1%, outperforming GPT-5 (35.1%) while being 2.5x more efficient.
+    quote_location: 'arXiv HTML #abstract1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 25fe57fc32e9) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: An RL-trained 8B orchestrator (Orchestrator-8B) delegating to tools and stronger models scored 37.1%
+      on Humanity's Last Exam against 35.1% for GPT-5 with tools, at 2.5 times the efficiency.
+    metric: HLE score (percent)
+    better: higher
+    value: 37.1
+    baseline:
+      name: GPT-5 with tools
+      value: 35.1
+    finding: better
+    runs: null
+    cases: null
+    reporting: self
+    also:
+    - metric: cost efficiency relative to GPT-5
+      better: higher
+      value: 2.5
+      where: as stated; the cost in cents is in Table 1
+    note: The orchestrator is trained with RL on the benchmark's task family; no prompted 8B baseline matches it
+      (Qwen3-8B scores 4.7 on HLE with basic tools only).
+  conditions:
+    models:
+    - name: Orchestrator-8B
+      size: 8B
+      tuned: RL (GRPO-style) on 16 H100 GPUs
+    - name: GPT-5, GPT-5-mini, Claude Opus 4.1, Qwen3-32B, Qwen2.5-Coder-32B and others as tools
+      capability: frontier API models
+    dataset:
+      name: Humanity's Last Exam (also FRAMES and tau2-Bench)
+    method: multi-turn tool calling, at most 50 turns; the paper's own evaluation
+    unstated:
+    - runs and variance
+    - the cost in cents here (Table 1 not quoted)
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.15
+      reason: The gain comes from RL training of the orchestrator, which we do not do; the paper's prompted small
+        orchestrator (Qwen3-8B) does far worse. Our manager is prompted only, on a 35B-A3B model at 3 bits, on business
+        and software tasks rather than HLE, with a different tool set. A single self-reported evaluation. Only the
+        direction (a small manager can match a large model alone at lower cost) could carry over, not the size.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: 'Same task set, same acceptance by tests and a judge: the large model alone against the prompted local
+        manager delegating to it; the claim holds in direction if the manager matches the large model''s pass rate
+        at lower cost.'
+      cost_hours: 12
+      needs:
+      - Qwen4 35B-A3B GGUF running under llama.cpp
+      - a task set with tests
+      - the gateway's cost accounting
+    date: '2026-12-15'

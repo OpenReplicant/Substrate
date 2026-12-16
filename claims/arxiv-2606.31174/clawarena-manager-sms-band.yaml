@@ -1,0 +1,81 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: clawarena-manager-sms-band
+  description: With the subagent pool held fixed, ten of twelve manager models, from a self-hosted 27B to proprietary
+    flagships, scored within a 9.9-point band of Sms (43.9 to 53.8%); the flagship reached 60.0%.
+spec:
+  about: component:default/fixed-pool-manager-benchmark
+  role: component:default/delegation
+  source:
+    kind: preprint
+    title: '2606.31174'
+    id: arXiv:2606.31174
+    url: https://arxiv.org/abs/2606.31174v1
+    version: v1
+    location: Section 4.2, main results (Table 3)
+    read: abstract, introduction, benchmark design (section 3), experiments and findings (section 4), conclusion,
+      limitations and appendices D to F
+    quote: Between these two endpoints, ten models sit in a tight  9.9 -point band ( 43.9 – 53.8\% ).
+    quote_location: 'arXiv HTML #S4.SS2.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 847d17de4ba5) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: With the subagent pool held fixed, ten of twelve manager models, from a self-hosted 27B to proprietary
+      flagships, scored within a 9.9-point band of Sms (43.9 to 53.8%); the flagship reached 60.0%.
+    metric: Subagent-Management Score (Sms), %
+    better: higher
+    value: 53.8
+    baseline:
+      name: lowest of the ten clustered managers (gemma-4-31b)
+      value: 43.9
+    finding: matches
+    runs: 1
+    cases: 41
+    reporting: self
+    note: Self-hosted qwen3.6-27b scored 46.4% and gemma-4-31b 43.9% (Table 3); the pool itself is gemma-4-31b-it
+      (llm, vlm) and gemma-4-e4b-it (omni).
+  conditions:
+    models:
+    - name: claude-fable-5
+    - name: gemini-3.5-flash
+    - name: glm-5.2
+    - name: qwen3.6-27b
+      size: 27B
+    - name: gemma-4-31b
+      size: 31B
+    engine:
+      name: vLLM (self-hosted managers and subagent pool)
+    dataset:
+      name: ClawArena-Team
+      size: 41 scenarios, 258 rounds
+    method: the manager only prompts, creates and runs subagents with tools; no manager training; one run of all
+      twelve managers
+    unstated:
+    - variance across runs
+    - confidence intervals
+  assessments:
+  - system: system:default/substrate
+    status: predicted
+    prediction:
+      p_transfer: 0.4
+      reason: The finding that a mid-size open manager lands close to proprietary ones carries over in direction
+        only if our Qwen4 35B-A3B at 3 bits behaves like the 27B dense qwen3.6-27b, which ran at full precision
+        on vLLM and GPUs. A 3-active-billion MoE at IQ3 on CPU is likely weaker at tool-call formatting and long
+        contexts, and the benchmark scores no stronger worker than a 31B. One run, self-reported, and the tasks
+        are workspace-file tasks, not our small-business and software work.
+      by: research-loop draft (Claude Sonnet 5.5 subagent, Claude Code); not yet reviewed by the owner
+      date: '2026-12-15'
+      before_outcome: true
+    trial:
+      plan: Run a small sample of ClawArena-Team scenarios, once the code and data are released, with Qwen4 35B-A3B
+        as the manager and the paper's gemma pool replaced by our gateway models, beside the current Nemotron manager.
+        Re-use its execution-based checks and its management metrics (tool and workspace permission precision) as
+        acceptance. The claim holds if the local manager scores within 10 Sms points of Nemotron on the same scenarios.
+      cost_hours: 24
+      needs:
+      - benchmark code and data released
+      - a subagent pool served through the gateway
+      - llama.cpp serving Qwen4 35B-A3B with tool calls
+    date: '2026-12-15'
