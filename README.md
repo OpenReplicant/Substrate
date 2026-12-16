@@ -52,7 +52,8 @@ OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/
 graphboard's and Cascode's hooks on each message. Morphogen's `worker` and `reviewer` are its subagents, beside
 OpenCode's own (`general`, `explore`). It asks before anything outside its rules (`opencode --auto` approves
 all but what they deny). `AGENT_HARNESS=claude` runs graphboard's Claude Code launch instead. The image also has
-little-coder (pi tuned for small local models), for roles a small local model plays. Web search is a
+little-coder (pi tuned for small local models), for roles a small local model plays; `AGENT_HARNESS=little-coder`
+runs the agent on it through the gateway, without MCP servers yet (S-295). Web search is a
 setting, `AGENT_WEBSEARCH` in `.env`: empty (off), `exa` or `parallel`; the queries go to that service's hosted search (S-278). It runs in a tmux session in its container that your terminal and the desktop's Agent
 window (a web terminal, ttyd) both attach to, so the two are one conversation (S-271). Ctrl-b d leaves the terminal
 and the agent keeps running; `/exit` ends it, and the next attach starts a new one; `scripts/down.sh` stops it.

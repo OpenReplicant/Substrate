@@ -24,6 +24,14 @@ case "${1:-}" in
       OPENCODE_DISABLE_DEFAULT_PLUGINS=1 OPENCODE_DISABLE_LSP_DOWNLOAD=1 OPENCODE_DISABLE_AUTOUPDATE=1 \
         exec opencode ${AGENT_ARGS:-}
     fi
+    # AGENT_HARNESS=little-coder (S-295): its models from start.sh (mounted at /etc/little-coder), the model's thinking
+    # "high" (Qwen4's template refuses pi's default "medium"), in the plain working folder; its own permission gate
+    if [ "${AGENT_HARNESS:-}" = little-coder ]; then
+      mkdir -p "$AGENT_ROOT/work" && cd "$AGENT_ROOT/work"
+      model=$(python3 -c 'import json; print(json.load(open("/etc/little-coder/models.json")).get("default", ""))')
+      [ -n "$model" ] || { echo "agent.sh: little-coder needs a model: graphboard.yaml names none" >&2; exit 1; }
+      LITTLE_CODER_MODELS_FILE=/etc/little-coder/models.json exec little-coder --model "$model:high" ${AGENT_ARGS:-}
+    fi
     exec "$gb/graphboard.py" agent "$AGENT_ROOT" ${AGENT_ARGS:-} ;;
   session) exec tmux new-session -A -s agent sh "$0" run ;;
   serve)

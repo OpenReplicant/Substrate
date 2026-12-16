@@ -321,6 +321,7 @@ services:
       - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
       - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
       - ${AGENT_OPERATOR:-/nonexistent}/opencode:/etc/opencode:ro   # OpenCode's managed settings (S-275)
+      - ${AGENT_OPERATOR:-/nonexistent}/little-coder:/etc/little-coder:ro   # little-coder's models (S-295)
       # the two folders of OpenCode's own settings it always reads (~/.config/opencode, ~/.opencode), read-only: the agent
       # cannot add a plugin or settings there, even with --auto
       - ./manager/opencode:/home/agent/.config/opencode:ro
