@@ -134,7 +134,8 @@ if learner or old is not None or (url and url != (yaml.safe_load(open(path)) or 
     open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
 PY
 fi
-# The manager's harness (S-275): OpenCode by default, AGENT_HARNESS=claude for graphboard's Claude Code launch. OpenCode's
+# The manager's harness (S-275): OpenCode by default, AGENT_HARNESS=claude for graphboard's Claude Code launch,
+# AGENT_HARNESS=little-coder for pi tuned for small local models (S-295). OpenCode's
 # settings are written from the same servers and rules as agent-servers.json, in the operator's folder: the agent's
 # container mounts it read-only at /etc/opencode, OpenCode's managed settings, which outrank every other. The model is
 # graphboard.yaml's (the gateway's names), reached on the gateway's OpenAI-compatible /v1.
@@ -192,6 +193,26 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
 with open(sys.argv[2], "w") as f:
     json.dump(cfg, f, indent=1)
 PY
+# AGENT_HARNESS=little-coder (S-295): pi tuned for small local models, on graphboard.yaml's model through the gateway, as
+# its "llamacpp" provider (the one its small-model tuning reads); the window is the local model's -c. No MCP servers.
+mkdir -p "$(operator_dir "$root")/little-coder"
+PORT=$(env_value GATEWAY_PORT) R="$root" CTX="$(env_value LOCAL_LLM_ARGS || true)" \
+python3 - "$(operator_dir "$root")/little-coder/models.json" <<'PY'
+import json, os, re, sys, yaml
+e = os.environ
+name = ((yaml.safe_load(open(f"{e['R']}/graphboard.yaml")) or {}).get("model") or {}).get("name")
+ctx = re.search(r"(?:^|\s)(?:-c|--ctx-size)\s+(\d+)", e.get("CTX") or "")
+window = int(ctx.group(1)) if ctx and (name or "").startswith("local-llm/") else 32768
+models = {"providers": {"llamacpp": {
+    "api": "openai-completions", "baseUrl": f"http://127.0.0.1:{e.get('PORT') or 8090}/v1",
+    "apiKey": "GRAPHBOARD_GATEWAY_KEY",   # the name of the variable holding the key, not the key
+    "models": [{"id": name, "name": name, "reasoning": True, "input": ["text"], "contextWindow": window,
+                "maxTokens": 4096, "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}}] if name else []}}}
+if name:
+    models["default"] = f"llamacpp/{name}"
+with open(sys.argv[1], "w") as f:
+    json.dump(models, f, indent=1)
+PY
 # Cognee's access control is on (S-250): graphboard sends COGNEE_API_KEY (memory.sh makes it on its first start)
 COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); [ -z "$COGNEE_API_KEY" ] || export COGNEE_API_KEY
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
@@ -202,8 +223,11 @@ export PYTHONPATH="$harness${PYTHONPATH:+:$PYTHONPATH}"
 if [ -n "${SUBSTRATE_DRY:-}" ]; then
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("servers:", *d["mcpServers"]); print("plugins:", *d["plugins"], sep="\n  ")' "$root/agent-servers.json"
   [ "$container" = 1 ] && where=" (compose's agent; its judge on 127.0.0.1:$judge_port)" || where=" (on the host)"
-  [ "$AGENT_HARNESS" = opencode ] && [ "$container" = 1 ] && run="opencode $* in $root/work, its settings $(operator_dir "$root")/opencode/opencode.json" ||
-    run="$graphboard/graphboard.py agent $root $*"
+  case "$AGENT_HARNESS/$container" in
+    opencode/1) run="opencode $* in $root/work, its settings $(operator_dir "$root")/opencode/opencode.json" ;;
+    little-coder/1) run="little-coder $* in $root/work, its models $(operator_dir "$root")/little-coder/models.json" ;;
+    *) run="$graphboard/graphboard.py agent $root $*" ;;
+  esac
   echo "would run: $run$where"; exit 0
 fi
 [ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2

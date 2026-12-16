@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "enabled_providers": ["llamacpp"],
+  "provider": {
+    "llamacpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "llama.cpp",
+      "options": {"baseURL": "http://127.0.0.1:8190/v1", "apiKey": "noop"},
+      "models": {"qwen4-35b-a3b": {"name": "Qwen4 35B-A3B (local llama.cpp)", "limit": {"context": 65536, "output": 4096}}}
+    }
+  },
+  "model": "llamacpp/qwen4-35b-a3b",
+  "permission": {"edit": "allow", "bash": "allow", "webfetch": "allow", "external_directory": "allow"}
+}
