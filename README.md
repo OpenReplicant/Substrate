@@ -87,7 +87,6 @@ already. Their decisions, and the person's verdicts as outcomes, are kept in `LE
 ## The desktop
 
     scripts/start.sh [ROOT]          # brings the desktop up for ROOT with the agent; prints http://127.0.0.1:8100/ (DESKTOP_PORT)
-                                     # and where to sign in, http://127.0.0.1:8100/_signin
     scripts/desktop.sh [ROOT]        # the same without opening the agent in the terminal
 
 A web page that brings the parts together as windows (S-271). It opens on a home screen with one card per part and its
@@ -110,10 +109,10 @@ follow it.
 
 ### Signing in
 
-One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). After each `start.sh`, open the address
-it prints, `http://127.0.0.1:8100/_signin`, and sign in as `owner` with `DESKTOP_PASSWORD_OWNER` from `.env`
-(`scripts/settings.sh` makes it). The browser's own prompt asks; the desktop then opens, and the Gateway window opens
-signed in to Bifrost.
+One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). Open the address `start.sh` prints,
+`http://127.0.0.1:8100/`: the browser's own prompt asks before the desktop shows anything; sign in as `owner` with
+`DESKTOP_PASSWORD_OWNER` from `.env` (`scripts/settings.sh` makes it). The desktop then opens, and the Gateway window
+opens signed in to Bifrost. The browser remembers the password until it is closed, so a restart needs no new sign-in.
 
 - **How:** the browser is given a key, random, made at each start and known only to the desktop's Caddy, in a cookie no
   page script reads and no other site's request carries. A request to a web UI the desktop serves (`apps.caddy`) with
