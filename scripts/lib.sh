@@ -182,6 +182,35 @@ sys.stdout.write(json.load(urllib.request.urlopen(made))["key"])' "$1" | sec_put
     echo "$0: made COGNEE_API_KEY (Cognee's key for this stack)" >&2
 }
 
+# The agent's own Cognee user (S-310): an agent of Cognee's default user (Cognee's /api/v1/agents), made once, its key kept
+# in the secrets slot as COGNEE_AGENT_KEY. Then, at every start, the person's key gives it read and write, never delete or
+# share, on every dataset the person can read, so boards made before it reach it. Later ones reach it without this:
+# Cognee shares a dataset the agent makes with the person, and graphboard_cognee shares one the person makes with their
+# agents. Keys go on stdin, never on a command line.
+cognee_agent() {
+  _i=0; until curl -sf -o /dev/null "$1/health"; do _i=$((_i + 1)); [ "$_i" -lt 300 ] || return 1; sleep 2; done
+  if [ -z "$(env_value COGNEE_AGENT_KEY || true)" ]; then
+    # kept only when Cognee made it: a failed call leaves the slot empty, never an empty key
+    _made=$(env_value COGNEE_API_KEY | python3 -I -c '
+import json, sys, urllib.request
+url, key = sys.argv[1], sys.stdin.read().strip()
+made = urllib.request.Request(url + "/api/v1/agents/create?name=agent", b"", {"X-Api-Key": key}, method="POST")
+sys.stdout.write(json.load(urllib.request.urlopen(made))["agentApiKey"])' "$1") && [ -n "$_made" ] || return 1
+    printf '%s' "$_made" | sec_put COGNEE_AGENT_KEY; _made=""
+    echo "$0: made COGNEE_AGENT_KEY (the agent's own Cognee user)" >&2
+  fi
+  env_value COGNEE_API_KEY | python3 -I -c '
+import json, sys, urllib.request
+url, key = sys.argv[1], sys.stdin.read().strip()
+ask = lambda path, body=None: json.load(urllib.request.urlopen(urllib.request.Request(
+    url + path, body and json.dumps(body).encode(), {"X-Api-Key": key, "content-type": "application/json"})))
+agent = next(a["agentId"] for a in ask("/api/v1/agents/list") if a["agentEmail"] == "agent@cognee.agent")
+datasets = [d["id"] for d in ask("/api/v1/datasets")]
+for permission in ("read", "write") if datasets else ():
+    ask(f"/api/v1/permissions/datasets/{agent}?permission_name={permission}", datasets)
+print(f"{sys.argv[0]}: the agent reads and writes {len(datasets)} dataset(s)", file=sys.stderr)' "$1"
+}
+
 # the harness's environment (the MCP server, the skills reader, `cascode serve`), built once per pin, with the system's
 # python3.12 so that the runtime image (Ubuntu 24.04, like the host) runs it unchanged (S-267)
 harness_venv() {
