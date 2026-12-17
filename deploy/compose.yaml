@@ -341,7 +341,11 @@ services:
       - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
-      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:ro
+      # the branches folder read-only (S-302), so main is the operator's and always current here (a file bind mount kept
+      # the main of the container's start: git replaces the file on every update); the agent's own branches, agent/*, in
+      # the one folder it may write
+      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:ro
+      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent
 
   # The desktop (D4; docs/desktop-plan.md; S-269): the products' MCP servers for one agent's root, the agent's
   # environments, and Caddy in front of them. scripts/start.sh brings them up with that root's judge (whose server is

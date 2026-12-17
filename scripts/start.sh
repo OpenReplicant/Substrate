@@ -241,7 +241,7 @@ if [ -n "${SUBSTRATE_DRY:-}" ]; then
   echo "would run: $run$where"; exit 0
 fi
 [ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2
-mkdir -p "$skills/.git/morphogen"
+mkdir -p "$skills/.git/morphogen" "$skills/.git/refs/heads/agent"   # the agent's branches, agent/* (S-302)
 [ -f "$skills/.git/refs/heads/main" ] ||
   { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root

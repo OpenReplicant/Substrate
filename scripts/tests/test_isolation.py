@@ -94,4 +94,12 @@ assert "${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal" in mounts("age
 assert "${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal:ro" in mounts("desktop"), mounts("desktop")
 assert '[ -s "$_tc" ] ||' in start and 'chmod 700 "$root.terminal"' in start
 assert '$_k/agent \\"Basic ' in start and "unix//run/agent-terminal/ttyd.sock" in start
+# S-302: main is read-only to the agent through its folder, not the one file (git replaces the file on every update, so
+# a file bind mount went stale); the agent's branches are agent/*, the one folder it may write
+am = mounts("agent")
+heads = "${AGENT_SKILLS:-/nonexistent}/.git/refs/heads"
+assert f"{heads}:{heads}:ro" in am, am
+assert f"{heads}/agent:{heads}/agent" in am, am
+assert not any(m.startswith(f"{heads}/main") for m in am), am
+assert '"$skills/.git/refs/heads/agent"' in start
 print("test_isolation: ok")
