@@ -6,7 +6,7 @@
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: 6c4ab597a6737f21d38e04d2459299a3bdf1a164   # 2026-12-14 main after #142 (an operator file outside the project; neighbours doc)
+  checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143 (gitsafe, held-out answers never beside a candidate, --tools)
 # graphboard, the map and memory (S-224, S-225, S-239). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
