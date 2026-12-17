@@ -292,7 +292,7 @@ services:
       retries: 60
 
   # The agent you talk to (the manager, S-270: graphboard's agent with Substrate's opening text), in one tmux session
-  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd on 127.0.0.1:AGENT_TERMINAL_PORT) both
+  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd, served by the desktop's Caddy) both
   # attach to, so they are one conversation (S-271; deploy/runtime/agent.sh). It keeps running when both close;
   # scripts/down.sh stops it. It sees its root, its own home (ROOT.home, at /home/agent), the parts it runs read-only,
   # and nothing else of the host (S-266): not ~/.claude, not .env, not ROOT.operator. Read-only too: the judge's records
@@ -310,7 +310,7 @@ services:
       AGENT_HARNESS:
       AGENT_WEBSEARCH:
       AGENT_ARGS:
-      AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
+      AGENT_TERMINAL_CREDENTIAL:
       GRAPHBOARD_GATEWAY_KEY:
       COGNEE_API_KEY:
       CASCODE_SKILLS:
@@ -319,12 +319,13 @@ services:
       PYTHONPATH:
     entrypoint: ["sh", "${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh", "serve"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${AGENT_TERMINAL_PORT:-8806}/"]
+      test: ["CMD-SHELL", "curl -s -o /dev/null --unix-socket /run/agent-terminal/ttyd.sock http://agent/"]
       interval: 2s
       retries: 300
     volumes:
       - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
       - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
+      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal   # ttyd's socket (S-301)
       - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:ro
@@ -444,6 +445,7 @@ services:
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/caddy:/srv/caddy:ro   # the parts its toggles choose (sign-in, files)
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/web:/srv/web:ro
       - ../.state/desktop:/srv/gen:ro
+      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal:ro   # the agent's terminal, its Agent window (S-301)
 
 volumes:
   gateway-logs:

@@ -127,7 +127,9 @@ follow it.
 One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). Open the address `start.sh` prints,
 `http://127.0.0.1:8100/`: the browser's own prompt asks before the desktop shows anything; sign in as `owner` with
 `DESKTOP_PASSWORD_OWNER` from `.env` (`scripts/settings.sh` makes it). The desktop then opens, and the Gateway window
-opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example.com`. The browser remembers the password until it is closed, so a restart needs no new sign-in.
+opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example.com`, the Agent window to the agent's
+terminal (S-301: ttyd on a socket in `ROOT.terminal`, with a credential kept in `ROOT.operator/agent-terminal`; with no
+key it asks for a password nobody is given). The browser remembers the password until it is closed, so a restart needs no new sign-in.
 
 - **How:** the browser is given a key, random, made at each start and known only to the desktop's Caddy, in a cookie no
   page script reads and no other site's request carries. A request to a web UI the desktop serves (`apps.caddy`) with
@@ -137,7 +139,7 @@ opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example
 - **More users:** `DESKTOP_USERS` in `.env` names them (empty means `owner`); each signs in with
   `DESKTOP_PASSWORD_<NAME>`.
 - **Limits:** a new start means a new sign-in. The browser sends the cookie to every page served from `127.0.0.1`,
-  whatever its port. The Agent and Cognee windows are not signed in this way yet.
+  whatever its port.
 - **Options:** Viewspace also has a sign-in page with one local user or an OpenID Connect provider (`VIEWSPACE_SIGNIN`
   `portal` or `sso`; tested with Dex) and credentials from a secret store (`VIEWSPACE_CREDENTIALS=endpoint`, with an
   adapter for OpenBao). Substrate keeps the password and its own list until one is needed (S-282); the windows stay as

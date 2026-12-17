@@ -246,11 +246,21 @@ mkdir -p "$skills/.git/morphogen"
   { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
+# the agent's terminal (S-301): ttyd on a socket in ROOT.terminal (only you may open it), its credential kept in the
+# operator's folder, made once (a new one would recreate the agent's container and end its session); the desktop's
+# Caddy adds it for a signed-in user. Your terminal attaches with compose exec and needs none.
+mkdir -p "$root.terminal"; chmod 700 "$root.terminal"
+AGENT_TERMINAL_CREDENTIAL=""
+if [ "$container" = 1 ]; then
+  _tc="$(operator_dir "$root")/agent-terminal"
+  [ -s "$_tc" ] || python3 -I -c 'import secrets; print("agent:" + secrets.token_urlsafe(24))' > "$_tc"; chmod 600 "$_tc"
+  AGENT_TERMINAL_CREDENTIAL=$(cat "$_tc")
+fi
 export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" AGENT_JUDGE_TOOLS="$JUDGE_TOOLS" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
   UV_PYTHON_DIR="$(uv_python_dir)" JUDGE_DIR JUDGE_PODMAN_DIR JUDGE_CONTAINER_HOST
 # its secrets go by name (compose's environment lists them), never as values on a command line
-export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
+export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH AGENT_TERMINAL_CREDENTIAL
 
 # The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
 # windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
@@ -291,6 +301,7 @@ for _u in ${_users:-owner}; do
   _k=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(32))')
   DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
 "; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
+"; [ "$container" != 1 ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/agent \"Basic $(printf '%s' "$AGENT_TERMINAL_CREDENTIAL" | base64 | tr -d '\n')\"
 "; [ -z "$_gwt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/gateway \"Bearer $_gwt\"
 "; [ -z "$_cgt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/cognee \"Bearer $_cgt\"
 $_k/cognee-api \"Bearer $_cgt\"
@@ -303,6 +314,8 @@ profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
 apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
+# the agent's terminal is one of them, served from ttyd's socket (S-301)
+_agent_app=""; [ "$container" != 1 ] || _agent_app="agent $AGENT_TERMINAL_PORT unix//run/agent-terminal/ttyd.sock,"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 if [ -n "${DESKTOP_FIXTURE:-}" ]; then
   # Viewspace's test server, in Go: built once per pin (needs Go on the host only for this)
@@ -315,7 +328,7 @@ ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphog
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
 python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" \
-  "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT,cognee $COGNEE_UI_PORT 127.0.0.1:$COGNEE_UI_SERVER_PORT,cognee-api $COGNEE_UI_API_PORT ${_cg#http://}" <<'PY'
+  "${_agent_app}gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT,cognee $COGNEE_UI_PORT 127.0.0.1:$COGNEE_UI_SERVER_PORT,cognee-api $COGNEE_UI_API_PORT ${_cg#http://}" <<'PY'
 import json, sys
 gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
 SERVERS = {

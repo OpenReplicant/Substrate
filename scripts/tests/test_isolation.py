@@ -83,4 +83,15 @@ assert 'AGENT_JUDGE_TOOLS="$JUDGE_TOOLS"' in start and '"--tools", e["JT"]' in s
 
 # services the agent's network reaches with no credential and no count publish no port (the gateway is the way in)
 assert not svc["local-llm"].get("ports"), svc["local-llm"].get("ports")
+# S-301: the agent's terminal has no TCP port (only a socket in ROOT.terminal, which the desktop's Caddy serves) and a
+# credential, which Caddy adds for a signed-in user only; the credential is made once, so the container is not recreated
+agent_sh = (root / "deploy/runtime/agent.sh").read_text()
+ttyd = next(l for l in agent_sh.splitlines() if l.strip().startswith("exec ttyd"))
+assert "-i /run/agent-terminal/ttyd.sock" in ttyd and '-c "$cred"' in ttyd and " -p " not in ttyd, ttyd
+assert "AGENT_TERMINAL_PORT" not in svc["agent"]["environment"], svc["agent"]["environment"]
+assert "--unix-socket /run/agent-terminal/ttyd.sock" in svc["agent"]["healthcheck"]["test"][1]
+assert "${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal" in mounts("agent"), mounts("agent")
+assert "${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal:ro" in mounts("desktop"), mounts("desktop")
+assert '[ -s "$_tc" ] ||' in start and 'chmod 700 "$root.terminal"' in start
+assert '$_k/agent \\"Basic ' in start and "unix//run/agent-terminal/ttyd.sock" in start
 print("test_isolation: ok")
