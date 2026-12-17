@@ -11,7 +11,7 @@ morphogen:
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: 524754c973e07da65163a1bbcec2df6c7dd1000c   # 2026-12-15 #18 (agent-servers.json names another agent: about, workspace; stacked on #17, the prompt hook skips task notifications)
+  checked: 9449766e99f4d0c3696c695ee5ccaecef8483d76   # 2026-12-17 main after #19 (agent-servers.json may deny tools: S-300)
 # Cognee, the memory engine (S-246, S-247), run with graphboard's plugins in compose's cognee (scripts/memory.sh prepares it); its venv comes from its
 # own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
 cognee:
