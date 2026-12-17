@@ -27,12 +27,15 @@ def check(name, ok, detail=""):
 
 
 def main():
-    env = {"OPENROUTER_API_KEY": "or-secret-value", "GATEWAY_KEY_SECRET": "s" * 32}
+    env = {"OPENROUTER_API_KEY": "or-secret-value", "GATEWAY_KEY_SECRET": "s" * 32}   # a key nothing reads any more
     cfg = gateway.render(env)
     keys = {k["name"]: k for k in cfg["governance"]["virtual_keys"]}
     check("every caller has a key, and only they do", sorted(keys) == gateway.callers(), sorted(keys))
     check("keys are distinct", len({k["value"] for k in keys.values()}) == len(keys))
-    check("the providers are configured", sorted(cfg["providers"]) == ["anthropic", "openrouter"], sorted(cfg["providers"]))
+    every = gateway.render({**env, "DECIDER_MODEL": "d.gguf", "NVIDIA_API_KEY": "n", "LOCAL_LLM_MODEL": "m.gguf"})
+    check("every provider configured is one some caller may use (analysis 4.4: no dead config)",
+          set(every["providers"]) == {p for ps in gateway.CALLERS.values() for p in ps}, sorted(every["providers"]))
+    check("no provider without its key or model", cfg["providers"] == {}, sorted(cfg["providers"]))
     check("its stores are SQLite files, no database server (S-228)",
           cfg["config_store"]["type"] == cfg["logs_store"]["type"] == "sqlite"
           and cfg["logs_store"]["config"]["path"].startswith("/app/logs/"), (cfg["config_store"], cfg["logs_store"]))
@@ -50,7 +53,6 @@ def main():
     check("its key is derived from GATEWAY_KEY_SECRET, not stored", bk["morphogen:judge"]["value"].startswith("sk-bf-"))
     check("no caller reaches Anthropic since the old assistant retired (S-194)",
           not any(p["provider"] == "anthropic" for k in bk.values() for p in k["provider_configs"]))
-    check("Anthropic has no key of its own (only a caller's Claude login reaches it)", cfg["providers"]["anthropic"] == {"keys": []})
     client = cfg["client"]
     check("a call needs a key", client["enforce_auth_on_inference"] is True)
     check("no message content is logged", client["disable_content_logging"] is True)

@@ -6,12 +6,12 @@
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
-  checked: 6c4ab597a6737f21d38e04d2459299a3bdf1a164   # 2026-12-14 main after #142 (an operator file outside the project; neighbours doc)
+  checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143 (gitsafe, held-out answers never beside a candidate, --tools)
 # graphboard, the map and memory (S-224, S-225, S-239). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
   branch: main
-  checked: 524754c973e07da65163a1bbcec2df6c7dd1000c   # 2026-12-15 #18 (agent-servers.json names another agent: about, workspace; stacked on #17, the prompt hook skips task notifications)
+  checked: 9449766e99f4d0c3696c695ee5ccaecef8483d76   # 2026-12-17 main after #19 (agent-servers.json may deny tools: S-300)
 # Cognee, the memory engine (S-246, S-247), run with graphboard's plugins in compose's cognee (scripts/memory.sh prepares it); its venv comes from its
 # own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
 cognee:

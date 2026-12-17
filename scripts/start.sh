@@ -2,7 +2,7 @@
 # Start blank, from a conversation (S-224): the stack (scripts/up.sh, when something in it does not answer), then
 # the manager (S-270: graphboard's agent launch with Substrate's opening text, deploy/manager/about.md, and a plain
 # working folder, ROOT/work) over a fresh root, in its own container (compose's agent; S-266, S-267), with the dual-process
-# harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin, its judge in a container of its own
+# harness (cascode MCP server and its Cascode plugin) and Morphogen's plugin, its judge in a container of its own
 # (compose's judge), at the commits repos.yaml pins. The agent decides what to do from what you say: map, grow skills, improve them.
 #
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing
@@ -52,6 +52,8 @@ fi
 skills_repo "$skills"
 # the operator's file, empty until the operator writes held-out answers in it: Morphogen refuses a MORPHOGEN_LOCAL that names no file
 _op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/morphogen.local.yaml"; chmod 600 "$_op/morphogen.local.yaml"; }
+# Each candidate runs in a container of its own, never beside the judge and the held-out answers (S-297; lib.sh)
+judge_sandbox "$root"
 
 # The agent and its tools run in a container (compose's agent; S-266, S-267) that sees its root and the pinned parts
 # read-only, nothing else of the host; the judge (Morphogen's server) in another (compose's judge), reached over loopback.
@@ -59,14 +61,18 @@ _op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/m
 container=$(env_value AGENT_CONTAINER || true); container=${container:-1}; judge_url=""
 _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}   # the judge runs either way: the desktop's Morphogen
 [ "$container" = 1 ] && judge_url="http://127.0.0.1:$judge_port/mcp"
+# Cascode's server: in the container, the agent uses the desktop's (compose's desktop-cascode, the same skills and state),
+# so the harness's gateway key is in no file or process the agent can read (S-299). AGENT_CONTAINER=0: a child, with the key.
+_dcp=$(env_value DESKTOP_CASCODE_PORT || true); cascode_url=""
+[ "$container" = 1 ] && cascode_url="http://127.0.0.1:${_dcp:-8801}/mcp"
 
-# the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
+# the agent's extra servers and plugins (graphboard's agent-servers.json); on the host it holds the gateway key: mode 600, never shown
 umask 077
-KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+KEY=$([ -n "$cascode_url" ] || env_value CASCODE_GATEWAY_KEY) CASCODE_URL="$cascode_url" MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" JT="$JUDGE_TOOLS" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
-cfg = {"mcpServers": {"cascode": {
+cfg = {"mcpServers": {"cascode": {"type": "http", "url": e["CASCODE_URL"]} if e.get("CASCODE_URL") else {
           "command": f"{e['H']}/.venv/bin/cascode",
           "args": ["mcp", "--skills", e["SK"], "--state", f"{e['R']}/memory/.cascode"],
           "env": {"CASCODE_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",
@@ -74,14 +80,17 @@ cfg = {"mcpServers": {"cascode": {
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"type": "http", "url": e["JUDGE_URL"]} if e.get("JUDGE_URL") else
-                                   {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
+                                   {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp", "--tools", e["JT"]],
                                     "env": {"MORPHOGEN_PROJECT": e["SK"],
                                             # the operator's file outside the agent's folders (S-243): a forged one in the
                                             # skills folder is never read (Morphogen #142); the scorer finds the harness
                                             "MORPHOGEN_LOCAL": f"{e['OP']}/morphogen.local.yaml", "CASCODE_HOME": e["H"]}}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
-                 # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
+                 # read-only; probe (practice answers) stays manual
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
+       # a verdict is a person's call (scripts/judge.sh), never the agent's (S-300): denied, not asked about, even with
+       # --auto, in case a judge serves them (lib.sh's JUDGE_TOOLS keeps them off the agent's; read by graphboard #19 on)
+       "deny": {"morphogen": ["judge", "judge_change", "measure", "tune", "improve", "evidence_note"]},
        "plugins": [f"{e['H']}/plugin", e["M"], e["D"], e["G"]],
        # the skills folder is the agent's to change: it drafts a candidate on a branch and commits it for the judge (S-241);
        # merging to main stays the operator's. Read by graphboard's agent.py (dirs, tools) from its commit 2026-12-12 on.
@@ -101,12 +110,13 @@ PY
 # CLAUDE.md (checked 2026-12-09). Friction goes in the agent's memory notes (the root folder is write-protected by graphboard; S-235).
 # The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
 # written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
-# AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml to use your login.
-if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
+# AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml
+# model: to use your login. Written whenever the file names no model and a key is set, so a first start without NVIDIA_API_KEY
+# (which leaves the file without one) is mended by the next start with it.
+_model=""; _small=""; _port=""
+if [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
   _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL); _small=$(env_value AGENT_SMALL_MODEL)
-  printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n%s  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
-    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}" "${_small:+  small: $_small
-}" > "$root/graphboard.yaml"
+  _model=${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
 fi
 # The boards are kept in Cognee (S-253; scripts/memory.sh serves it): COGNEE_URL, when set, is graphboard.yaml's top-level
 # cognee (graphboard's default is 127.0.0.1:8096). The S-247 form, recall: {cognee: URL}, is moved there: graphboard refuses it.
@@ -116,11 +126,15 @@ _cognee=$(env_value COGNEE_URL || true)
 _adopt=$(env_value LEARNER_ADOPT_PORT || true); _match=$(env_value LEARNER_MATCH_PORT || true)
 [ -f "$root/graphboard.yaml" ] || : > "$root/graphboard.yaml"
 if [ -f "$root/graphboard.yaml" ]; then
-  python3 - "$root/graphboard.yaml" "$_cognee" "${_adopt:-8098}" "${_match:-8099}" <<'PY'
+  python3 - "$root/graphboard.yaml" "$_cognee" "${_adopt:-8098}" "${_match:-8099}" "$_model" "$_small" "${_port:-8090}" <<'PY'
 import sys, yaml
-path, url, adopt, match = sys.argv[1:5]
+path, url, adopt, match, name, small, port = sys.argv[1:8]
 said = yaml.safe_load(open(path)) or {}
 learner = None
+model = None
+if name and not said.get("model"):
+    model = said["model"] = {"gateway": f"http://127.0.0.1:{port}/anthropic", "name": name, **({"small": small} if small else {}),
+                             "token_env": "GRAPHBOARD_GATEWAY_KEY", "max_output": 4096}
 if "learner" not in said:
     learner = said["learner"] = {"adopt-term": f"http://127.0.0.1:{adopt}", "match-terms": f"http://127.0.0.1:{match}"}
 recall = said.get("recall")
@@ -130,7 +144,7 @@ if isinstance(recall, dict) and not recall:
 url = url or said.get("cognee") or old
 if url:
     said["cognee"] = url
-if learner or old is not None or (url and url != (yaml.safe_load(open(path)) or {}).get("cognee")):
+if model or learner or old is not None or (url and url != (yaml.safe_load(open(path)) or {}).get("cognee")):
     open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
 PY
 fi
@@ -150,8 +164,8 @@ servers = json.load(open(sys.argv[1]))
 model = (yaml.safe_load(open(f"{e['R']}/graphboard.yaml")) or {}).get("model") or {}
 name, small = model.get("name"), model.get("small")
 if not name and e.get("AGENT_HARNESS") == "opencode" and e.get("C") == "1":
-    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY and delete it "
-             "(start.sh writes one), or set AGENT_HARNESS=claude")
+    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY "
+             "(start.sh then adds one), or set AGENT_HARNESS=claude")
 mcp = {"memory": {"type": "local", "command": ["uv", "run", "--offline", "--quiet", "--script", f"{e['G']}/mcp_server.py",
                                                f"{e['R']}/memory"]}}
 for n, s in servers["mcpServers"].items():
@@ -163,6 +177,7 @@ bash = {"*": "ask", **{r[5:-1]: "allow" for r in servers["tools"] if r.startswit
 guarded = [f"{root}/memory/**", f"{root}/catalog/**", f"{e['G']}/**", f"{root}/graphboard.yaml", f"{root}/same-lines.yaml",
            f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**", f"{home}/.opencode/**"]
 allow = [f"{n}_{t}" for n, tools in servers["allow"].items() for t in tools]
+deny = [f"{n}_{t}" for n, tools in servers.get("deny", {}).items() for t in tools]
 # Morphogen's agents (worker, reviewer: Claude Code's format) as OpenCode subagents on the manager's model; one whose
 # tools have no Edit or Write edits nothing
 agents = {}
@@ -185,7 +200,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
        "mcp": mcp, "agent": agents,
        "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
                       "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
-                      "memory_*": "allow", **{t: "allow" for t in allow},
+                      "memory_*": "allow", **{t: "allow" for t in allow}, **{t: "deny" for t in deny},
                       **({"websearch": "allow"} if e.get("AGENT_WEBSEARCH") else {}),
                       "external_directory": {"*": "ask", f"{sk}/**": "allow", f"{e['G']}/**": "allow"},
                       "edit": {"*": "ask", f"{sk}/**": "allow", **{g: "deny" for g in guarded}},
@@ -231,16 +246,26 @@ if [ -n "${SUBSTRATE_DRY:-}" ]; then
   echo "would run: $run$where"; exit 0
 fi
 [ -x "$morphogen/.venv/bin/morphogen-mcp" ] || uv sync -q --project "$morphogen" >&2
-mkdir -p "$skills/.git/morphogen"
+mkdir -p "$skills/.git/morphogen" "$skills/.git/refs/heads/agent"   # the agent's branches, agent/* (S-302)
 [ -f "$skills/.git/refs/heads/main" ] ||
   { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
-export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
+# the agent's terminal (S-301): ttyd on a socket in ROOT.terminal (only you may open it), its credential kept in the
+# operator's folder, made once (a new one would recreate the agent's container and end its session); the desktop's
+# Caddy adds it for a signed-in user. Your terminal attaches with compose exec and needs none.
+mkdir -p "$root.terminal"; chmod 700 "$root.terminal"
+AGENT_TERMINAL_CREDENTIAL=""
+if [ "$container" = 1 ]; then
+  _tc="$(operator_dir "$root")/agent-terminal"
+  [ -s "$_tc" ] || python3 -I -c 'import secrets; print("agent:" + secrets.token_urlsafe(24))' > "$_tc"; chmod 600 "$_tc"
+  AGENT_TERMINAL_CREDENTIAL=$(cat "$_tc")
+fi
+export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" AGENT_JUDGE_TOOLS="$JUDGE_TOOLS" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
-  UV_PYTHON_DIR="$(uv_python_dir)"
+  UV_PYTHON_DIR="$(uv_python_dir)" JUDGE_DIR JUDGE_PODMAN_DIR JUDGE_CONTAINER_HOST
 # its secrets go by name (compose's environment lists them), never as values on a command line
-export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
+export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH AGENT_TERMINAL_CREDENTIAL
 
 # The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
 # windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
@@ -281,6 +306,7 @@ for _u in ${_users:-owner}; do
   _k=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(32))')
   DESKTOP_ACCOUNTS="$DESKTOP_ACCOUNTS$_u $_h
 "; DESKTOP_KEYS="$DESKTOP_KEYS$_u $_k
+"; [ "$container" != 1 ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/agent \"Basic $(printf '%s' "$AGENT_TERMINAL_CREDENTIAL" | base64 | tr -d '\n')\"
 "; [ -z "$_gwt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/gateway \"Bearer $_gwt\"
 "; [ -z "$_cgt" ] || DESKTOP_LOGINS="$DESKTOP_LOGINS$_k/cognee \"Bearer $_cgt\"
 $_k/cognee-api \"Bearer $_cgt\"
@@ -293,6 +319,8 @@ profiles="--profile agent --profile desktop"
 # the windows: each a web UI on its own loopback origin; the page may frame only these (DESKTOP_FRAME_SRC, Viewspace's CSP)
 apps="cognee=http://127.0.0.1:$COGNEE_UI_PORT gateway=http://127.0.0.1:$GATEWAY_UI_PORT"
 [ "$container" != 1 ] || apps="agent=http://127.0.0.1:$AGENT_TERMINAL_PORT $apps"
+# the agent's terminal is one of them, served from ttyd's socket (S-301)
+_agent_app=""; [ "$container" != 1 ] || _agent_app="agent $AGENT_TERMINAL_PORT unix//run/agent-terminal/ttyd.sock,"
 DESKTOP_FRAME_SRC=$(for a in $apps; do printf '%s ' "${a#*=}"; done); export DESKTOP_FRAME_SRC="${DESKTOP_FRAME_SRC% }"
 if [ -n "${DESKTOP_FIXTURE:-}" ]; then
   # Viewspace's test server, in Go: built once per pin (needs Go on the host only for this)
@@ -305,7 +333,7 @@ ports="cascode=$DESKTOP_CASCODE_PORT graphboard=$DESKTOP_GRAPHBOARD_PORT morphog
 # Viewspace knows no product (S-274): what each part is, in words, goes in its JSON files; servers.caddy routes
 # /mcp/NAME/ to each server
 python3 - "$gen" "$(_p DESKTOP_SANDBOX_PORT 8101)" "$servers" "$root" "$apps" "$ports" \
-  "gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT,cognee $COGNEE_UI_PORT 127.0.0.1:$COGNEE_UI_SERVER_PORT,cognee-api $COGNEE_UI_API_PORT ${_cg#http://}" <<'PY'
+  "${_agent_app}gateway $GATEWAY_UI_PORT 127.0.0.1:$GATEWAY_PORT,cognee $COGNEE_UI_PORT 127.0.0.1:$COGNEE_UI_SERVER_PORT,cognee-api $COGNEE_UI_API_PORT ${_cg#http://}" <<'PY'
 import json, sys
 gen, box, servers, root, apps, ports = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5].split(), dict(p.split("=") for p in sys.argv[6].split())
 SERVERS = {

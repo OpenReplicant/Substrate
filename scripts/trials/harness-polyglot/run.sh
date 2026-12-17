@@ -11,12 +11,12 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(mkdir -p "$1" && cd "$1" && pwd)
-port=$(grep -s '^LOCAL_LLM_PORT=' "$here/../../../.env" | cut -d= -f2)   # not a secret: the one key
-url=${LLM_URL:-http://127.0.0.1:${port:-8190}}
+# local-llm publishes no port (S-298): the trial joins compose's network and calls it by name
+url=${LLM_URL:-http://local-llm:8080}
 poly="$out/polyglot"   # Aider's exercises at a fixed commit
 [ -d "$poly" ] || { git clone -q https://github.com/Aider-AI/polyglot-benchmark "$poly" &&
   git -C "$poly" checkout -q 7e0611e77b54e2dea774cdc0aa00cf9f7ed6144f; }
-exec podman run --rm --name harness-polyglot --network host --userns keep-id --user "$(id -u):$(id -g)" \
+exec podman run --rm --name harness-polyglot --network "${TRIAL_NETWORK:-substrate_default}" --userns keep-id --user "$(id -u):$(id -g)" \
   --security-opt no-new-privileges --cap-drop ALL -e LLM_URL="$url" -e ONLY="${ONLY:-}" \
   -v "$here:/trial:ro,Z" -v "$poly:/data:ro,Z" -v "$out:/out:Z" \
   --entrypoint sh localhost/substrate-runtime:dev /trial/inside.sh

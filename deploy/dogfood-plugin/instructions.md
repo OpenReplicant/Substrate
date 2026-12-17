@@ -28,7 +28,7 @@ stack gets in the way, so what blocks you matters as much as what you make.
 
 ## Where things are
 
-- `skills/`: the skills you grow, a git repo that is Morphogen's project: draft a change on a branch and commit it there; the user merges. `memory/`: your long-term memory board (use the memory tools).
+- `skills/`: the skills you grow, a git repo that is Morphogen's project: draft a change on a branch named `agent/<something>` (the only branches you can make: the rest, `main` included, are read-only to you) and commit it there; the user merges. `memory/`: your long-term memory board (use the memory tools).
 - `memory/notes/`: your FRICTION notes (rule 3), the user reads them.
 - `work/`: your working folder, a plain folder for your own files. Your own state is in `skills/`, `memory/` and what the user says.
 - The stack runs on the user's machine, in containers you cannot see into: the model gateway (127.0.0.1:8090), memory (Cognee,

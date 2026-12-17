@@ -8,7 +8,8 @@ ENV_FILE="${SUBSTRATE_ENV_FILE:-$ROOT/.env}"   # a contract run points the env b
 # a value as written in .env (empty if unset)
 env_file_value() {
   [ -f "$ENV_FILE" ] || return 0   # no .env yet (before bootstrap or up.sh): every setting is empty
-  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | tr -d '"'"'"
+  # the quotes around the value go (one pair, double or single); quotes inside it stay
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e t -e "s/^'\(.*\)'\$/\1/"
 }
 
 # is NAME one of the secrets (deploy/secrets.txt)?
@@ -58,15 +59,7 @@ compose() {
   # one container at a time (S-269): Podman 4.9, creating several keep-id containers at once, gave some a user
   # namespace with only the user's id in it ("no mapping found for uid 0") and once crashed its API service
   export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
-  # a GPU for Ollama, when this machine has one and .env says so (S-84): deploy/compose.<OLLAMA_GPU>.yaml as well
-  _gpu=$(env_value OLLAMA_GPU)
-  if [ -z "$_gpu" ]; then
-    "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" --env-file "$ENV_FILE" "$@"
-  elif [ -f "$ROOT/deploy/compose.$_gpu.yaml" ]; then
-    "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" -f "$ROOT/deploy/compose.$_gpu.yaml" --env-file "$ENV_FILE" "$@"
-  else
-    echo "OLLAMA_GPU '$_gpu' has no deploy/compose.$_gpu.yaml" >&2; return 1
-  fi
+  "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" --env-file "$ENV_FILE" "$@"
 }
 
 
@@ -78,9 +71,13 @@ say() { printf '\n== %s\n' "$*"; }
 
 # A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
 # the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
+# a part's field in repos.yaml (FIELD of PART), read only inside that part: a part without it has none, never the next one's
+part_field() { awk -v n="$1:" -v f="$2:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&$1==f{print $2; exit}' "$ROOT/repos.yaml"; }
+pin_of() { part_field "$1" checked; }
+
 pinned() {
-  _pin=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{u=$2} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")
-  _url=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{print $2; exit}' "$ROOT/repos.yaml")
+  _pin=$(pin_of "$1")
+  _url=$(part_field "$1" url)
   [ -n "$_pin" ] || { echo "$0: no pin for $1 in repos.yaml" >&2; exit 1; }
   _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
   if [ ! -f "$_dir/.exported" ]; then
@@ -102,6 +99,12 @@ pinned() {
   echo "$_dir"
 }
 
+# The judge's tools the agent may call (S-298): reading the map and the evidence, and probe (practice cases, never the
+# held-out answers). The judge's server serves these and no others (Morphogen's --tools), because the agent can reach
+# its port: judge, judge_change, measure (a score on the held-out answers at any commit), tune, improve and evidence_note
+# are the operator's, through scripts/judge.sh.
+JUDGE_TOOLS=status,structure_check,structure_scope,structure_render,probe,evidence_query,evidence_verify,optimizers_list
+
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project: a git repo with a first commit on
 # main, since the judge reads its rules from main and never from a working tree (S-234). Made once. skills_repo DIR
 # The skills folder of an agent root: ROOT/skills, beside the memory board and not inside it, since the board's folder is
@@ -119,6 +122,31 @@ operator_dir() {
   mkdir -p "$1.operator" && chmod 700 "$1.operator"
   echo "$1.operator"
 }
+# Each candidate runs in a container of its own (Morphogen's podman runner), never as a process beside the judge, which
+# can read the held-out answers (S-297; analysis 4.1.3). Compose's judge starts them through the host's Podman service
+# (its socket, JUDGE_PODMAN_DIR) and keeps their trees in ROOT.judge, a folder the host can mount and the agent never
+# sees. Without a sandbox Morphogen refuses verdicts on held-out answers unless the operator's file says `unhidden_answers: true`.
+# A `sandbox:` the operator set is kept; on Docker none is set (the judge's image has no Docker client).
+# Sets JUDGE_DIR, JUDGE_PODMAN_DIR and JUDGE_CONTAINER_HOST for compose. judge_sandbox ROOT
+judge_sandbox() {
+  _jop=$(operator_dir "$1")
+  judge_dir="$1.judge"; mkdir -p "$judge_dir/tmp"; chmod 700 "$judge_dir"
+  JUDGE_PODMAN_DIR="$judge_dir" JUDGE_CONTAINER_HOST=""
+  if [ "$ENGINE" = podman ]; then
+    _sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
+    [ -S "$_sock" ] || [ -n "${SUBSTRATE_DRY:-}" ] || systemctl --user start podman.socket >/dev/null 2>&1 || true
+    if [ -S "$_sock" ]; then
+      JUDGE_PODMAN_DIR=$(dirname "$_sock") JUDGE_CONTAINER_HOST="unix:///run/podman-host/podman.sock"
+    elif [ -z "${SUBSTRATE_DRY:-}" ]; then
+      echo "start.sh: no Podman service at $_sock (systemctl --user enable --now podman.socket); the judge refuses verdicts on held-out answers until it runs" >&2
+    fi
+    grep -qE '^[[:space:]]*sandbox:' "$_jop/morphogen.local.yaml" ||
+      printf '# scripts/start.sh: candidates run in containers of their own (S-297); the image is the runtime image\nsandbox: podman\nsandbox_image: %s\n' \
+        "${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}" >> "$_jop/morphogen.local.yaml"
+  fi
+  JUDGE_DIR="$judge_dir"
+}
+
 skills_repo() {
   mkdir -p "$1"
   if [ ! -d "$1/.git" ]; then

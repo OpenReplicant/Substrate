@@ -125,7 +125,8 @@ def _is_work(name: str, inp: dict) -> bool:
     cmd = str(inp.get("command", "")).strip()
     words = cmd.replace("cd ", "; ").split()
     first = next((w for w in words if w not in (";", "&&") and not w.startswith("~") and not w.startswith("/")), "")
-    return not (first in READS and ">" not in cmd.replace("2>", "").replace(">&", ""))
+    in_place = first in ("sed", "awk") and any(w.startswith(("-i", "--in-place")) or w == "inplace" for w in words)
+    return in_place or not (first in READS and ">" not in cmd.replace("2>", "").replace(">&", ""))
 
 
 def label_of(t: dict) -> str:

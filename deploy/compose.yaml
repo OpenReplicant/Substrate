@@ -53,7 +53,6 @@ services:
     environment:
       APP_HOST: 0.0.0.0
       APP_PORT: "8080"
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set in .env}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
@@ -113,7 +112,7 @@ services:
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
   local-llm:
     profiles: [local-llm]
-    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973}
+    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
@@ -133,8 +132,8 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
-    ports:
-      - "127.0.0.1:${LOCAL_LLM_PORT:-8190}:8080"
+    # no published port (S-298): the gateway reaches it on compose's network as local-llm:8080 and counts each call;
+    # a port on 127.0.0.1 let anything on the host's network, the agent included, call it uncounted
     healthcheck:
       test: ["CMD-SHELL", "[ -z \"$$LOCAL_LLM_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
@@ -258,20 +257,31 @@ services:
   # verdicts go to the skills repo's .git/morphogen, which the agent's container sees read-only, and it reads the
   # operator's held-out answers from ROOT.operator, which the agent's does not see. scripts/start.sh starts it with
   # the agent and the desktop; it serves the desktop's Morphogen view too.
+  # Candidates never run in here, beside the answers (S-297): the judge starts each in a container of its own through
+  # the host's Podman service (JUDGE_PODMAN_DIR, its socket's folder, read-only; CONTAINER_HOST makes the image's podman
+  # a client of it), and writes their trees under ROOT.judge (TMPDIR), at the host's path, so that container can mount
+  # them. The socket lets the judge start containers as you, so nothing of the agent's may run in here (Morphogen's
+  # gitsafe); SELinux labels are off for it because a confined container may not connect to the socket.
   judge:
     profiles: [agent]
     <<: *runtime
+    security_opt: [no-new-privileges:true, label=disable]
     environment:
       MORPHOGEN_PROJECT: ${AGENT_SKILLS:-/nonexistent}
       MORPHOGEN_LOCAL: ${AGENT_OPERATOR:-/nonexistent}/morphogen.local.yaml
       CASCODE_HOME: ${SUBSTRATE_HARNESS:-/nonexistent}
       HOME: /tmp
+      TMPDIR: ${JUDGE_DIR:-/nonexistent}/tmp
+      CONTAINER_HOST: ${JUDGE_CONTAINER_HOST:-}
     tmpfs: [/tmp]
-    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\"",
-              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}"]
+    # it serves the tools the agent may call (lib.sh's JUDGE_TOOLS) and no others: the agent reaches this port (S-298)
+    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\" --tools \"$$2\"",
+              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}", "${AGENT_JUDGE_TOOLS:-status}"]
     volumes:
       - ${AGENT_SKILLS:-/nonexistent}:${AGENT_SKILLS:-/nonexistent}
       - ${AGENT_OPERATOR:-/nonexistent}:${AGENT_OPERATOR:-/nonexistent}:ro
+      - ${JUDGE_DIR:-/nonexistent}:${JUDGE_DIR:-/nonexistent}
+      - ${JUDGE_PODMAN_DIR:-/nonexistent}:/run/podman-host:ro
       - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
       - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
@@ -281,7 +291,7 @@ services:
       retries: 60
 
   # The agent you talk to (the manager, S-270: graphboard's agent with Substrate's opening text), in one tmux session
-  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd on 127.0.0.1:AGENT_TERMINAL_PORT) both
+  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd, served by the desktop's Caddy) both
   # attach to, so they are one conversation (S-271; deploy/runtime/agent.sh). It keeps running when both close;
   # scripts/down.sh stops it. It sees its root, its own home (ROOT.home, at /home/agent), the parts it runs read-only,
   # and nothing else of the host (S-266): not ~/.claude, not .env, not ROOT.operator. Read-only too: the judge's records
@@ -299,7 +309,7 @@ services:
       AGENT_HARNESS:
       AGENT_WEBSEARCH:
       AGENT_ARGS:
-      AGENT_TERMINAL_PORT: ${AGENT_TERMINAL_PORT:-8806}
+      AGENT_TERMINAL_CREDENTIAL:
       GRAPHBOARD_GATEWAY_KEY:
       COGNEE_API_KEY:
       CASCODE_SKILLS:
@@ -308,12 +318,13 @@ services:
       PYTHONPATH:
     entrypoint: ["sh", "${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh", "serve"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${AGENT_TERMINAL_PORT:-8806}/"]
+      test: ["CMD-SHELL", "curl -s -o /dev/null --unix-socket /run/agent-terminal/ttyd.sock http://agent/"]
       interval: 2s
       retries: 300
     volumes:
       - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
       - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
+      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal   # ttyd's socket (S-301)
       - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:ro
@@ -329,7 +340,11 @@ services:
       - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
       - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
-      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/main:ro
+      # the branches folder read-only (S-302), so main is the operator's and always current here (a file bind mount kept
+      # the main of the container's start: git replaces the file on every update); the agent's own branches, agent/*, in
+      # the one folder it may write
+      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:ro
+      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent
 
   # The desktop (D4; docs/desktop-plan.md; S-269): the products' MCP servers for one agent's root, the agent's
   # environments, and Caddy in front of them. scripts/start.sh brings them up with that root's judge (whose server is
@@ -433,6 +448,7 @@ services:
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/caddy:/srv/caddy:ro   # the parts its toggles choose (sign-in, files)
       - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/web:/srv/web:ro
       - ../.state/desktop:/srv/gen:ro
+      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal:ro   # the agent's terminal, its Agent window (S-301)
 
 volumes:
   gateway-logs:
