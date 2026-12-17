@@ -51,7 +51,13 @@ writes may run in the judge (Morphogen's `gitsafe`).
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
-Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
+the verdicts are yours: the judge's server offers the agent only reading the map and the evidence, and `probe`
+(practice cases), and you run a verdict yourself (S-298):
+
+    scripts/judge.sh judge cell:NAME BRANCH   # the agent's branch, by main's rules, in the judge's container
+    scripts/judge.sh measure cell:NAME        # main's score; also tune, status, --help
+
+Without a `DECIDER_MODEL` the decider is not started.
 
 The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): OpenCode (S-275) with graphboard's
 boards and the parts' MCP servers and skills, opened by Substrate's text (`deploy/manager/about.md`), and working in a

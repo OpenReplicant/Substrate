@@ -102,6 +102,12 @@ pinned() {
   echo "$_dir"
 }
 
+# The judge's tools the agent may call (S-298): reading the map and the evidence, and probe (practice cases, never the
+# held-out answers). The judge's server serves these and no others (Morphogen's --tools), because the agent can reach
+# its port: judge, judge_change, measure (a score on the held-out answers at any commit), tune, improve and evidence_note
+# are the operator's, through scripts/judge.sh.
+JUDGE_TOOLS=status,structure_check,structure_scope,structure_render,probe,evidence_query,evidence_verify,optimizers_list
+
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project: a git repo with a first commit on
 # main, since the judge reads its rules from main and never from a working tree (S-234). Made once. skills_repo DIR
 # The skills folder of an agent root: ROOT/skills, beside the memory board and not inside it, since the board's folder is

@@ -65,7 +65,7 @@ _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}   # the judge
 # the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
 umask 077
 KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
-S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
+S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" JT="$JUDGE_TOOLS" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
 cfg = {"mcpServers": {"cascode": {
@@ -76,7 +76,7 @@ cfg = {"mcpServers": {"cascode": {
                   **({"CASCODE_S2_MODEL": e.get("S2") or e["S2OLD"]} if (e.get("S2") or e.get("S2OLD")) else {})}},
                       # a plugin's own MCP server is not started under --strict-mcp-config (checked 2026-12-07): name it
                       "morphogen": {"type": "http", "url": e["JUDGE_URL"]} if e.get("JUDGE_URL") else
-                                   {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp"],
+                                   {"command": "uv", "args": ["run", "--quiet", "--project", e["M"], "morphogen-mcp", "--tools", e["JT"]],
                                     "env": {"MORPHOGEN_PROJECT": e["SK"],
                                             # the operator's file outside the agent's folders (S-243): a forged one in the
                                             # skills folder is never read (Morphogen #142); the scorer finds the harness
@@ -238,7 +238,7 @@ mkdir -p "$skills/.git/morphogen"
   { echo "start.sh: main is packed in $skills/.git (git pack-refs); the agent's container could move it. Unpack it first" >&2; exit 1; }
 # the agent's own home (uv's cache, its temp folder; graphboard keeps Claude Code's settings in ROOT/.claude-home), beside its root
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
-export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
+export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" AGENT_JUDGE_TOOLS="$JUDGE_TOOLS" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
   UV_PYTHON_DIR="$(uv_python_dir)" JUDGE_DIR JUDGE_PODMAN_DIR JUDGE_CONTAINER_HOST
 # its secrets go by name (compose's environment lists them), never as values on a command line

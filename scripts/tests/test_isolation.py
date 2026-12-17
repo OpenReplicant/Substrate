@@ -2,7 +2,9 @@
 deploy/compose.yaml and scripts/lib.sh, no stack.
 
 S-297: candidates run in containers of their own, started by the judge through the host's Podman service, so a
-candidate never runs beside the held-out answers; their trees are in ROOT.judge, which the agent never sees."""
+candidate never runs beside the held-out answers; their trees are in ROOT.judge, which the agent never sees.
+S-298: the agent reaches the judge's port, so the judge serves it only the tools it may call (no verdicts), and the
+local chat model publishes no port the agent could call past the gateway's count."""
 import os, pathlib, socket, subprocess, sys, tempfile
 
 import yaml
@@ -68,4 +70,17 @@ text, _, _, _ = sandbox("podman", existing="sandbox: none\nunhidden_answers: tru
 assert text == "sandbox: none\nunhidden_answers: true\n", text
 text, _, host, _ = sandbox("docker")
 assert text == "" and host == "", (text, host)
+# the judge's server serves lib.sh's JUDGE_TOOLS, and that list holds no verdict and no score on the held-out answers
+cmd = " ".join(judge["command"])
+assert "--tools" in cmd and "${AGENT_JUDGE_TOOLS" in cmd, cmd
+tools = subprocess.run(["sh", "-c", '. ./lib.sh; echo "$JUDGE_TOOLS"'], cwd=root / "scripts", capture_output=True,
+                       text=True, env={"PATH": os.environ["PATH"], "SUBSTRATE_ENV_FILE": "/dev/null"}).stdout.strip().split(",")
+assert "status" in tools and "probe" in tools, tools
+for verdict in ("judge", "judge_change", "measure", "tune", "improve", "evidence_note"):
+    assert verdict not in tools, (verdict, tools)
+start = (root / "scripts/start.sh").read_text()
+assert 'AGENT_JUDGE_TOOLS="$JUDGE_TOOLS"' in start and '"--tools", e["JT"]' in start   # compose's judge, and the stdio one
+
+# services the agent's network reaches with no credential and no count publish no port (the gateway is the way in)
+assert not svc["local-llm"].get("ports"), svc["local-llm"].get("ports")
 print("test_isolation: ok")

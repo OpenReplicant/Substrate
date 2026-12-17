@@ -133,8 +133,8 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
-    ports:
-      - "127.0.0.1:${LOCAL_LLM_PORT:-8190}:8080"
+    # no published port (S-298): the gateway reaches it on compose's network as local-llm:8080 and counts each call;
+    # a port on 127.0.0.1 let anything on the host's network, the agent included, call it uncounted
     healthcheck:
       test: ["CMD-SHELL", "[ -z \"$$LOCAL_LLM_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
@@ -275,8 +275,9 @@ services:
       TMPDIR: ${JUDGE_DIR:-/nonexistent}/tmp
       CONTAINER_HOST: ${JUDGE_CONTAINER_HOST:-}
     tmpfs: [/tmp]
-    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\"",
-              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}"]
+    # it serves the tools the agent may call (lib.sh's JUDGE_TOOLS) and no others: the agent reaches this port (S-298)
+    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\" --tools \"$$2\"",
+              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}", "${AGENT_JUDGE_TOOLS:-status}"]
     volumes:
       - ${AGENT_SKILLS:-/nonexistent}:${AGENT_SKILLS:-/nonexistent}
       - ${AGENT_OPERATOR:-/nonexistent}:${AGENT_OPERATOR:-/nonexistent}:ro
