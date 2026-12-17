@@ -148,7 +148,7 @@ JUDGE_CALLER = "morphogen:judge"
 
 def meter_open(env: dict[str, str], run_id: str) -> dict:
     """Morphogen's meter contract (plan step 2, S-193): what one judged run calls the gateway with: the judge's key
-    (derived, local models only) and its tag, which the run sends on every call as the header x-wb-run (S-227)."""
+    (derived; the decider and NIM, CALLERS) and its tag, which the run sends on every call as the header x-wb-run (S-227)."""
     return {"env": {"GATEWAY_KEY": caller_key(env["GATEWAY_KEY_SECRET"], JUDGE_CALLER), "GATEWAY_CALL_TAG": run_id,
                     "GATEWAY_RUN_HEADER": "x-wb-run"}}
 

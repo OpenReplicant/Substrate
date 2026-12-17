@@ -2,7 +2,7 @@
 # Start blank, from a conversation (S-224): the stack (scripts/up.sh, when something in it does not answer), then
 # the manager (S-270: graphboard's agent launch with Substrate's opening text, deploy/manager/about.md, and a plain
 # working folder, ROOT/work) over a fresh root, in its own container (compose's agent; S-266, S-267), with the dual-process
-# harness (cascode MCP server and its system1-skills plugin) and Morphogen's plugin, its judge in a container of its own
+# harness (cascode MCP server and its Cascode plugin) and Morphogen's plugin, its judge in a container of its own
 # (compose's judge), at the commits repos.yaml pins. The agent decides what to do from what you say: map, grow skills, improve them.
 #
 #   scripts/start.sh [ROOT]      # ROOT: the agent's folder (default ~/substrate-agent); created when missing

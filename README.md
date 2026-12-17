@@ -18,7 +18,8 @@ Each runs from the commit `repos.yaml` pins, never from a sibling folder (S-230)
 missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets its own Python 3.12 `.venv` there).
 
 Around them, one container stack (`deploy/compose.yaml`, on Podman or Docker): the **model gateway** (Bifrost; every model
-call carries its caller's key and is counted, logs in SQLite), the **decision model** (System 1, llama.cpp on the GPU,
+call from the agent, the harness and the judge carries its caller's key and is counted, logs in SQLite; Cognee reaches its
+extractor and embedder directly), the **decision model** (System 1, llama.cpp on the GPU,
 profile `decider`), the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
 0.6B), **Cognee** and the learner's two `cascode serve` services (profile `memory`), the **judge** and the **agent**
 (profile `agent`), and the desktop's web server (profile `desktop`). Cognee, the learners, the judge and the agent run
@@ -39,7 +40,9 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
 The agent runs in its own container: it sees its root and the pinned parts read-only, and nothing else of your machine
 (not `~/.claude`, `.env` or ROOT's operator folder); the judge runs in another, so the agent cannot write its verdicts or
-move `main`.
+move `main`. That holds for files: the agent's container shares your machine's network, so it can reach any service
+listening on 127.0.0.1. With `AGENT_CONTAINER=0` none of this holds: the agent runs as you, with your files, and the
+judge is its child. Use it to debug, not to dogfood.
 
 The judge runs each candidate in a container of its own, started through your user's Podman service, so a candidate
 never runs beside your held-out answers (S-297). Turn the service on once: `systemctl --user enable --now

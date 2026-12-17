@@ -72,22 +72,70 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: cascode
-  description: The dual-process harness serving a skill, compose service cascode; pinned in repos.yaml.
+  name: local-llm
+  description: A chat model on llama.cpp (S-288, S-289), compose service local-llm, profile local-llm; reached only through the gateway, as local-llm/LOCAL_LLM_ALIAS (it publishes no port, S-298).
 spec:
   type: service
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cascode
+  description: The dual-process harness, pinned in repos.yaml. It runs as three compose services (learner-adopt, learner-match, desktop-cascode) and in the agent; it is not a service of its own.
+spec:
+  type: library
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
   dependsOn: [component:decider]
   consumesApis: [openai-chat]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: learner-adopt
+  description: graphboard's learner skill adopt-term (S-258) served by Cascode, compose service learner-adopt, profile memory; graphboard's learner.py calls it.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:cascode, component:gateway]
   providesApis: [systemone-wire]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: learner-match
+  description: graphboard's learner skill match-terms (S-258) served by Cascode, compose service learner-match, profile memory.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:cascode, component:gateway]
+  providesApis: [systemone-wire]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: desktop-cascode
+  description: Cascode's MCP server over HTTP, compose service desktop-cascode, profile desktop; the desktop's Cascode view and, in the container, the agent's Cascode tools (S-299). It holds the harness's gateway key so the agent does not.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:cascode, component:gateway]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: cognee
-  description: The memory engine, run in compose (scripts/up.sh) with graphboard's plugins; pinned in repos.yaml.
+  description: The memory engine with graphboard's plugins, compose service cognee, profile memory (scripts/up.sh); pinned in repos.yaml.
 spec:
   type: service
   lifecycle: experimental
@@ -99,7 +147,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graphboard
-  description: The map and memory; its boards are Cognee datasets. Pinned in repos.yaml, run on the host.
+  description: The map and memory; its boards are Cognee datasets. Pinned in repos.yaml; it runs in compose (S-267), inside cognee, desktop-graphboard and the agent.
 spec:
   type: library
   lifecycle: experimental
@@ -111,6 +159,30 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: desktop-graphboard
+  description: graphboard's MCP server over HTTP, compose service desktop-graphboard, profile desktop; the desktop's graphboard view.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:graphboard, component:cognee]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cognee-ui
+  description: Cognee's own web interface, compose service cognee-ui, profile desktop.
+spec:
+  type: website
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:cognee]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: morphogen
   description: The judge; its catalog says what a cell may change and how it is judged. Pinned in repos.yaml.
 spec:
@@ -118,6 +190,18 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: judge
+  description: Morphogen's MCP server over HTTP, compose service judge, profile agent; serves the agent only the tools in lib.sh's JUDGE_TOOLS (S-298) and runs each candidate in a Podman container (S-297). The operator's verdicts go through scripts/judge.sh.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:morphogen, component:gateway]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -141,17 +225,17 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   consumesApis: [openai-chat]
-  dependsOn: [component:gateway, component:graphboard, component:cascode, component:morphogen]
+  dependsOn: [component:gateway, component:graphboard, component:desktop-cascode, component:judge]
   morphogen:
     licence: MIT
     docs: {url: https://opencode.ai/docs}
 ---
-# Harnesses that could run the manager, or another role, instead (S-275: the harness is chosen per role). Not measured.
+# Harnesses that can run the manager, or another role, instead (S-275: the harness is chosen per role; AGENT_HARNESS). Not measured.
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: little-coder
-  description: A coding agent tuned for small local models, built on pi; in the runtime image, not used yet.
+  description: A coding agent tuned for small local models, built on pi; in the runtime image, the manager's harness with AGENT_HARNESS=little-coder (S-295).
   annotations:
     morphogen.dev/evidence: |
       stated | https://github.com/itayinbarr/little-coder#readme | "A coding agent tuned for small local models, built on top of pi."

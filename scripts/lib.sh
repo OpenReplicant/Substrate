@@ -58,15 +58,7 @@ compose() {
   # one container at a time (S-269): Podman 4.9, creating several keep-id containers at once, gave some a user
   # namespace with only the user's id in it ("no mapping found for uid 0") and once crashed its API service
   export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
-  # a GPU for Ollama, when this machine has one and .env says so (S-84): deploy/compose.<OLLAMA_GPU>.yaml as well
-  _gpu=$(env_value OLLAMA_GPU)
-  if [ -z "$_gpu" ]; then
-    "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" --env-file "$ENV_FILE" "$@"
-  elif [ -f "$ROOT/deploy/compose.$_gpu.yaml" ]; then
-    "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" -f "$ROOT/deploy/compose.$_gpu.yaml" --env-file "$ENV_FILE" "$@"
-  else
-    echo "OLLAMA_GPU '$_gpu' has no deploy/compose.$_gpu.yaml" >&2; return 1
-  fi
+  "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" --env-file "$ENV_FILE" "$@"
 }
 
 
