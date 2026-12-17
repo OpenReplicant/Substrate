@@ -4,7 +4,8 @@
 # Ubuntu 24.04 like the host, so the harness's environment (made on the host, its python /usr/bin/python3.12) runs here too.
 # python3 too: environments made on the host may link /usr/bin/python3 (Cognee's does); npm pulled it in until S-275.
 # The harnesses (S-275): OpenCode (the manager's), little-coder (pi tuned for small local models) and Claude Code (an
-# option). Node from nodejs.org, its sha256 checked: little-coder and pi need 22.19 or later, Ubuntu's is 18.
+# option). Node from nodejs.org, its sha256 checked: little-coder and pi need 22.19 or later, Ubuntu's is 18. uv from its
+# GitHub release, its sha256 checked too (the release's own .sha256 file, read 2026-12-17).
 # podman (Ubuntu's): the judge's client of the host's Podman service, which runs each candidate in a container of its own
 # (S-297); it works only where CONTAINER_HOST names a socket, which compose gives the judge alone.
 FROM docker.io/library/ubuntu:24.04
@@ -14,6 +15,7 @@ ARG OPENCODE_VERSION=1.19.6
 ARG LITTLE_CODER_VERSION=1.20.0
 ARG CLAUDE_CODE_VERSION=2.1.347
 ARG UV_VERSION=0.8.6
+ARG UV_SHA256=5429c9b96cab65198c2e5bfe83e933329aa16303a0369d5beedc71785a4a2f36
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3.12 python3.12-venv xz-utils libatomic1 git curl ca-certificates tmux ttyd podman \
  && rm -rf /var/lib/apt/lists/* \
  && curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
@@ -22,7 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
  && rm /tmp/node.tar.xz \
  && npm install -g --no-fund --no-audit "opencode-ai@${OPENCODE_VERSION}" "little-coder@${LITTLE_CODER_VERSION}" \
     "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
- && curl -LsSf "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
-    | tar -xz -C /usr/local/bin --strip-components=1 \
+ && curl -fsSLo /tmp/uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
+ && echo "${UV_SHA256}  /tmp/uv.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components=1 && rm /tmp/uv.tar.gz \
  && node --version && uv --version && claude --version && opencode --version && little-coder --version
 ENV DISABLE_AUTOUPDATER=1 UV_PYTHON_DOWNLOADS=never OPENCODE_DISABLE_AUTOUPDATE=1

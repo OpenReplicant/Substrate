@@ -7,6 +7,7 @@ python3 -c "import json,sys; [json.load(open(f'deploy/dogfood-plugin/{p}')) for 
 python3 scripts/tests/test_friction_note.py
 python3 scripts/tests/test_agent_container.py
 python3 scripts/tests/test_isolation.py
+python3 scripts/tests/test_lib.py
 python3 -I scripts/tests/test_manager_trial.py
 sh scripts/tests/check_pins.sh
 # env_value reads a line whole, so a comment after a value becomes part of it: comments go on their own line

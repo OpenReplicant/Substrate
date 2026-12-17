@@ -8,7 +8,8 @@ ENV_FILE="${SUBSTRATE_ENV_FILE:-$ROOT/.env}"   # a contract run points the env b
 # a value as written in .env (empty if unset)
 env_file_value() {
   [ -f "$ENV_FILE" ] || return 0   # no .env yet (before bootstrap or up.sh): every setting is empty
-  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | tr -d '"'"'"
+  # the quotes around the value go (one pair, double or single); quotes inside it stay
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e t -e "s/^'\(.*\)'\$/\1/"
 }
 
 # is NAME one of the secrets (deploy/secrets.txt)?
@@ -70,9 +71,13 @@ say() { printf '\n== %s\n' "$*"; }
 
 # A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
 # the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
+# a part's field in repos.yaml (FIELD of PART), read only inside that part: a part without it has none, never the next one's
+part_field() { awk -v n="$1:" -v f="$2:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&$1==f{print $2; exit}' "$ROOT/repos.yaml"; }
+pin_of() { part_field "$1" checked; }
+
 pinned() {
-  _pin=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{u=$2} m&&/checked:/{print $2; exit}' "$ROOT/repos.yaml")
-  _url=$(awk -v n="$1:" '$1==n{m=1} m&&/url:/{print $2; exit}' "$ROOT/repos.yaml")
+  _pin=$(pin_of "$1")
+  _url=$(part_field "$1" url)
   [ -n "$_pin" ] || { echo "$0: no pin for $1 in repos.yaml" >&2; exit 1; }
   _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
   if [ ! -f "$_dir/.exported" ]; then

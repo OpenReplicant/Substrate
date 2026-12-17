@@ -47,4 +47,17 @@ with tempfile.TemporaryDirectory() as tmp:
             assert oc.get(f"morphogen_{v}") == "deny", (v, oc.get(f"morphogen_{v}"))
     op = pathlib.Path(str(agent) + ".operator") / "morphogen.local.yaml"
     assert op.exists() and op.stat().st_mode & 0o777 == 0o600, op
+
+    # a root whose graphboard.yaml names no model (a first start without NVIDIA_API_KEY wrote one) gets the gateway's model
+    # once a key is set, and keeps what the file already said (analysis 4.4)
+    if env_value("NVIDIA_API_KEY"):
+        again = pathlib.Path(tmp) / "again"
+        again.mkdir()
+        (again / "graphboard.yaml").write_text("cognee: http://127.0.0.1:18096\n")
+        out = subprocess.run(["sh", str(root / "scripts/start.sh"), str(again)],
+                             env={**os.environ, "SUBSTRATE_DRY": "1", "AGENT_JUDGE_PORT": "18095"}, capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr[-600:]
+        import yaml
+        said = yaml.safe_load((again / "graphboard.yaml").read_text())
+        assert said.get("cognee") == "http://127.0.0.1:18096" and said.get("model", {}).get("name"), said
 print("test_agent_container: ok")

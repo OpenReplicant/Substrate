@@ -53,7 +53,6 @@ services:
     environment:
       APP_HOST: 0.0.0.0
       APP_PORT: "8080"
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set in .env}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
@@ -113,7 +112,7 @@ services:
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
   local-llm:
     profiles: [local-llm]
-    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973}
+    image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped

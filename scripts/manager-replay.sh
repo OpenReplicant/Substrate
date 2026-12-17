@@ -12,8 +12,7 @@ tag=${1:-current}
 port=$(env_value MANAGER_REPLAY_PORT || true); port=${port:-8091}
 harness=$(pinned cascode)
 [ -n "$(env_value DECIDER_MODEL || true)" ] || { echo "$0: DECIDER_MODEL is empty" >&2; exit 1; }
-[ -x "$harness/.venv/bin/cascode" ] || { uv venv -q --python 3.12 "$harness/.venv" &&
-  uv pip install -q --python "$harness/.venv/bin/python" "$harness[mcp,claude]"; } >&2
+harness_venv "$harness"   # the same Python as start.sh's, so whichever runs first builds the venv the other expects
 
 started=""; serve=""
 stop() { [ -z "$serve" ] || kill "$serve" 2>/dev/null || true; [ -z "$started" ] || compose --profile decider stop decider >&2; }

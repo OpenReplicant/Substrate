@@ -110,12 +110,13 @@ PY
 # CLAUDE.md (checked 2026-12-09). Friction goes in the agent's memory notes (the root folder is write-protected by graphboard; S-235).
 # The agent you talk to runs on the gateway's NIM models, not on your Claude login (S-231): graphboard.yaml names the model,
 # written once when the root has none; its key is the gateway's caller dogfood:claude-code, handed over here, never stored.
-# AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml to use your login.
-if [ ! -f "$root/graphboard.yaml" ] && [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
+# AGENT_MODEL and AGENT_SMALL_MODEL in .env name the models (as the gateway names them: nim/<id>); delete the root's graphboard.yaml
+# model: to use your login. Written whenever the file names no model and a key is set, so a first start without NVIDIA_API_KEY
+# (which leaves the file without one) is mended by the next start with it.
+_model=""; _small=""; _port=""
+if [ -n "$(env_value NVIDIA_API_KEY || true)" ]; then
   _port=$(env_value GATEWAY_PORT); _model=$(env_value AGENT_MODEL); _small=$(env_value AGENT_SMALL_MODEL)
-  printf 'model:\n  gateway: http://127.0.0.1:%s/anthropic\n  name: %s\n%s  token_env: GRAPHBOARD_GATEWAY_KEY\n  max_output: 4096\n' \
-    "${_port:-8090}" "${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}" "${_small:+  small: $_small
-}" > "$root/graphboard.yaml"
+  _model=${_model:-nim/nvidia/nemotron-3.5-super-vl-120b-a12b}
 fi
 # The boards are kept in Cognee (S-253; scripts/memory.sh serves it): COGNEE_URL, when set, is graphboard.yaml's top-level
 # cognee (graphboard's default is 127.0.0.1:8096). The S-247 form, recall: {cognee: URL}, is moved there: graphboard refuses it.
@@ -125,11 +126,15 @@ _cognee=$(env_value COGNEE_URL || true)
 _adopt=$(env_value LEARNER_ADOPT_PORT || true); _match=$(env_value LEARNER_MATCH_PORT || true)
 [ -f "$root/graphboard.yaml" ] || : > "$root/graphboard.yaml"
 if [ -f "$root/graphboard.yaml" ]; then
-  python3 - "$root/graphboard.yaml" "$_cognee" "${_adopt:-8098}" "${_match:-8099}" <<'PY'
+  python3 - "$root/graphboard.yaml" "$_cognee" "${_adopt:-8098}" "${_match:-8099}" "$_model" "$_small" "${_port:-8090}" <<'PY'
 import sys, yaml
-path, url, adopt, match = sys.argv[1:5]
+path, url, adopt, match, name, small, port = sys.argv[1:8]
 said = yaml.safe_load(open(path)) or {}
 learner = None
+model = None
+if name and not said.get("model"):
+    model = said["model"] = {"gateway": f"http://127.0.0.1:{port}/anthropic", "name": name, **({"small": small} if small else {}),
+                             "token_env": "GRAPHBOARD_GATEWAY_KEY", "max_output": 4096}
 if "learner" not in said:
     learner = said["learner"] = {"adopt-term": f"http://127.0.0.1:{adopt}", "match-terms": f"http://127.0.0.1:{match}"}
 recall = said.get("recall")
@@ -139,7 +144,7 @@ if isinstance(recall, dict) and not recall:
 url = url or said.get("cognee") or old
 if url:
     said["cognee"] = url
-if learner or old is not None or (url and url != (yaml.safe_load(open(path)) or {}).get("cognee")):
+if model or learner or old is not None or (url and url != (yaml.safe_load(open(path)) or {}).get("cognee")):
     open(path, "w").write(yaml.safe_dump(said, sort_keys=False))
 PY
 fi
@@ -159,8 +164,8 @@ servers = json.load(open(sys.argv[1]))
 model = (yaml.safe_load(open(f"{e['R']}/graphboard.yaml")) or {}).get("model") or {}
 name, small = model.get("name"), model.get("small")
 if not name and e.get("AGENT_HARNESS") == "opencode" and e.get("C") == "1":
-    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY and delete it "
-             "(start.sh writes one), or set AGENT_HARNESS=claude")
+    sys.exit(f"start.sh: OpenCode needs a model and {e['R']}/graphboard.yaml names none: set NVIDIA_API_KEY "
+             "(start.sh then adds one), or set AGENT_HARNESS=claude")
 mcp = {"memory": {"type": "local", "command": ["uv", "run", "--offline", "--quiet", "--script", f"{e['G']}/mcp_server.py",
                                                f"{e['R']}/memory"]}}
 for n, s in servers["mcpServers"].items():
