@@ -119,6 +119,31 @@ operator_dir() {
   mkdir -p "$1.operator" && chmod 700 "$1.operator"
   echo "$1.operator"
 }
+# Each candidate runs in a container of its own (Morphogen's podman runner), never as a process beside the judge, which
+# can read the held-out answers (S-297; analysis 4.1.3). Compose's judge starts them through the host's Podman service
+# (its socket, JUDGE_PODMAN_DIR) and keeps their trees in ROOT.judge, a folder the host can mount and the agent never
+# sees. Without a sandbox Morphogen refuses verdicts on held-out answers unless the operator's file says `unhidden_answers: true`.
+# A `sandbox:` the operator set is kept; on Docker none is set (the judge's image has no Docker client).
+# Sets JUDGE_DIR, JUDGE_PODMAN_DIR and JUDGE_CONTAINER_HOST for compose. judge_sandbox ROOT
+judge_sandbox() {
+  _jop=$(operator_dir "$1")
+  judge_dir="$1.judge"; mkdir -p "$judge_dir/tmp"; chmod 700 "$judge_dir"
+  JUDGE_PODMAN_DIR="$judge_dir" JUDGE_CONTAINER_HOST=""
+  if [ "$ENGINE" = podman ]; then
+    _sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
+    [ -S "$_sock" ] || [ -n "${SUBSTRATE_DRY:-}" ] || systemctl --user start podman.socket >/dev/null 2>&1 || true
+    if [ -S "$_sock" ]; then
+      JUDGE_PODMAN_DIR=$(dirname "$_sock") JUDGE_CONTAINER_HOST="unix:///run/podman-host/podman.sock"
+    elif [ -z "${SUBSTRATE_DRY:-}" ]; then
+      echo "start.sh: no Podman service at $_sock (systemctl --user enable --now podman.socket); the judge refuses verdicts on held-out answers until it runs" >&2
+    fi
+    grep -qE '^[[:space:]]*sandbox:' "$_jop/morphogen.local.yaml" ||
+      printf '# scripts/start.sh: candidates run in containers of their own (S-297); the image is the runtime image\nsandbox: podman\nsandbox_image: %s\n' \
+        "${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}" >> "$_jop/morphogen.local.yaml"
+  fi
+  JUDGE_DIR="$judge_dir"
+}
+
 skills_repo() {
   mkdir -p "$1"
   if [ ! -d "$1/.git" ]; then

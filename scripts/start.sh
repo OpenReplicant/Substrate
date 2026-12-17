@@ -52,6 +52,8 @@ fi
 skills_repo "$skills"
 # the operator's file, empty until the operator writes held-out answers in it: Morphogen refuses a MORPHOGEN_LOCAL that names no file
 _op=$(operator_dir "$root"); [ -f "$_op/morphogen.local.yaml" ] || { : > "$_op/morphogen.local.yaml"; chmod 600 "$_op/morphogen.local.yaml"; }
+# Each candidate runs in a container of its own, never beside the judge and the held-out answers (S-297; lib.sh)
+judge_sandbox "$root"
 
 # The agent and its tools run in a container (compose's agent; S-266, S-267) that sees its root and the pinned parts
 # read-only, nothing else of the host; the judge (Morphogen's server) in another (compose's judge), reached over loopback.
@@ -238,7 +240,7 @@ mkdir -p "$skills/.git/morphogen"
 mkdir -p "$root.home/.tmp"; chmod 700 "$root.home"
 export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir "$root")" AGENT_JUDGE_PORT="$judge_port" \
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
-  UV_PYTHON_DIR="$(uv_python_dir)"
+  UV_PYTHON_DIR="$(uv_python_dir)" JUDGE_DIR JUDGE_PODMAN_DIR JUDGE_CONTAINER_HOST
 # its secrets go by name (compose's environment lists them), never as values on a command line
 export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH
 

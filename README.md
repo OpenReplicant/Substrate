@@ -41,6 +41,14 @@ The agent runs in its own container: it sees its root and the pinned parts read-
 (not `~/.claude`, `.env` or ROOT's operator folder); the judge runs in another, so the agent cannot write its verdicts or
 move `main`.
 
+The judge runs each candidate in a container of its own, started through your user's Podman service, so a candidate
+never runs beside your held-out answers (S-297). Turn the service on once: `systemctl --user enable --now
+podman.socket`. `start.sh` writes `sandbox: podman` into ROOT's operator file (`ROOT.operator/morphogen.local.yaml`)
+unless you set `sandbox:` there yourself, and keeps the candidates' trees in `ROOT.judge`. Without the service, or on
+Docker, Morphogen refuses verdicts on held-out answers unless that file says `unhidden_answers: true`, which accepts
+that a candidate could read them. The socket lets the judge start containers as you, which is why nothing the agent
+writes may run in the judge (Morphogen's `gitsafe`).
+
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
 Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.

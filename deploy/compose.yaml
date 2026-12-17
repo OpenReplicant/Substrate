@@ -258,20 +258,30 @@ services:
   # verdicts go to the skills repo's .git/morphogen, which the agent's container sees read-only, and it reads the
   # operator's held-out answers from ROOT.operator, which the agent's does not see. scripts/start.sh starts it with
   # the agent and the desktop; it serves the desktop's Morphogen view too.
+  # Candidates never run in here, beside the answers (S-297): the judge starts each in a container of its own through
+  # the host's Podman service (JUDGE_PODMAN_DIR, its socket's folder, read-only; CONTAINER_HOST makes the image's podman
+  # a client of it), and writes their trees under ROOT.judge (TMPDIR), at the host's path, so that container can mount
+  # them. The socket lets the judge start containers as you, so nothing of the agent's may run in here (Morphogen's
+  # gitsafe); SELinux labels are off for it because a confined container may not connect to the socket.
   judge:
     profiles: [agent]
     <<: *runtime
+    security_opt: [no-new-privileges:true, label=disable]
     environment:
       MORPHOGEN_PROJECT: ${AGENT_SKILLS:-/nonexistent}
       MORPHOGEN_LOCAL: ${AGENT_OPERATOR:-/nonexistent}/morphogen.local.yaml
       CASCODE_HOME: ${SUBSTRATE_HARNESS:-/nonexistent}
       HOME: /tmp
+      TMPDIR: ${JUDGE_DIR:-/nonexistent}/tmp
+      CONTAINER_HOST: ${JUDGE_CONTAINER_HOST:-}
     tmpfs: [/tmp]
     command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\"",
               "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}"]
     volumes:
       - ${AGENT_SKILLS:-/nonexistent}:${AGENT_SKILLS:-/nonexistent}
       - ${AGENT_OPERATOR:-/nonexistent}:${AGENT_OPERATOR:-/nonexistent}:ro
+      - ${JUDGE_DIR:-/nonexistent}:${JUDGE_DIR:-/nonexistent}
+      - ${JUDGE_PODMAN_DIR:-/nonexistent}:/run/podman-host:ro
       - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
       - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
