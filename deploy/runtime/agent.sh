@@ -7,7 +7,7 @@
 #   agent.sh serve      # the container's process: prepare graphboard's scripts, start the session, serve it with ttyd
 #   agent.sh session    # attach to the session (start it when there is none): what start.sh runs in your terminal
 # From the environment (compose's agent): SUBSTRATE_GRAPHBOARD, AGENT_ROOT, AGENT_HARNESS, AGENT_WEBSEARCH, AGENT_ARGS (more words for the
-# harness, split on spaces), AGENT_TERMINAL_PORT (ttyd's, on the host's loopback).
+# harness, split on spaces), AGENT_TERMINAL_CREDENTIAL (ttyd's user:password; S-301).
 set -eu
 gb=$SUBSTRATE_GRAPHBOARD
 case "${1:-}" in
@@ -37,12 +37,15 @@ case "${1:-}" in
   serve)
     uv sync --quiet --script "$gb/graphboard.py"
     uv sync --quiet --script "$gb/mcp_server.py"
+    cred=${AGENT_TERMINAL_CREDENTIAL:?start.sh gives the terminal a credential}; unset AGENT_TERMINAL_CREDENTIAL
     tmux new-session -d -s agent -x 160 -y 48 sh "$0" run
     tmux set-option -g mouse on          # the wheel scrolls the agent's output in the web terminal
     tmux set-option -g history-limit 20000
-    # ttyd: loopback only (-i lo), writable (-W), and only from its own page (-O: a WebSocket whose Origin is not its
-    # own host is refused, so another site open in your browser cannot type into the agent)
-    exec ttyd -i lo -p "$AGENT_TERMINAL_PORT" -W -O -t titleFixed=Agent -t disableLeaveAlert=true \
+    # ttyd (S-301): on a Unix socket in a folder only you can open (no TCP port: no other user, no web page rebound to
+    # 127.0.0.1), behind the desktop's Caddy, which serves it on AGENT_TERMINAL_PORT and adds the credential for a
+    # signed-in user only (-c: anyone else gets a sign-in prompt); writable (-W), and only from its own page (-O)
+    rm -f /run/agent-terminal/ttyd.sock
+    exec ttyd -i /run/agent-terminal/ttyd.sock -c "$cred" -W -O -t titleFixed=Agent -t disableLeaveAlert=true \
       sh "$0" session ;;
   *) echo "usage: agent.sh serve|session|run" >&2; exit 2 ;;
 esac

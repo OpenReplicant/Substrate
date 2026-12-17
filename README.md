@@ -18,7 +18,8 @@ Each runs from the commit `repos.yaml` pins, never from a sibling folder (S-230)
 missing and that commit is exported into `.state/NAME-<sha7>` once (Cascode gets its own Python 3.12 `.venv` there).
 
 Around them, one container stack (`deploy/compose.yaml`, on Podman or Docker): the **model gateway** (Bifrost; every model
-call carries its caller's key and is counted, logs in SQLite), the **decision model** (System 1, llama.cpp on the GPU,
+call from the agent, the harness and the judge carries its caller's key and is counted, logs in SQLite; Cognee reaches its
+extractor and embedder directly), the **decision model** (System 1, llama.cpp on the GPU,
 profile `decider`), the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
 0.6B), **Cognee** and the learner's two `cascode serve` services (profile `memory`), the **judge** and the **agent**
 (profile `agent`), and the desktop's web server (profile `desktop`). Cognee, the learners, the judge and the agent run
@@ -39,11 +40,27 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
 
 The agent runs in its own container: it sees its root and the pinned parts read-only, and nothing else of your machine
 (not `~/.claude`, `.env` or ROOT's operator folder); the judge runs in another, so the agent cannot write its verdicts or
-move `main`.
+move `main`. That holds for files: the agent's container shares your machine's network, so it can reach any service
+listening on 127.0.0.1. With `AGENT_CONTAINER=0` none of this holds: the agent runs as you, with your files, and the
+judge is its child. Use it to debug, not to dogfood.
+
+The judge runs each candidate in a container of its own, started through your user's Podman service, so a candidate
+never runs beside your held-out answers (S-297). Turn the service on once: `systemctl --user enable --now
+podman.socket`. `start.sh` writes `sandbox: podman` into ROOT's operator file (`ROOT.operator/morphogen.local.yaml`)
+unless you set `sandbox:` there yourself, and keeps the candidates' trees in `ROOT.judge`. Without the service, or on
+Docker, Morphogen refuses verdicts on held-out answers unless that file says `unhidden_answers: true`, which accepts
+that a candidate could read them. The socket lets the judge start containers as you, which is why nothing the agent
+writes may run in the judge (Morphogen's `gitsafe`).
 
 Talk to it: it maps, grows skills and improves them, with Morphogen judging the changes. ROOT defaults to
 `~/substrate-agent`; the skills live in `ROOT/skills`, a git repo that is Morphogen's project (S-234), and
-Morphogen's verdict tools stay manual. Without a `DECIDER_MODEL` the decider is not started.
+the verdicts are yours: the judge's server offers the agent only reading the map and the evidence, and `probe`
+(practice cases), and you run a verdict yourself (S-298):
+
+    scripts/judge.sh judge cell:NAME BRANCH   # the agent's branch, by main's rules, in the judge's container
+    scripts/judge.sh measure cell:NAME        # main's score; also tune, status, --help
+
+Without a `DECIDER_MODEL` the decider is not started.
 
 The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): OpenCode (S-275) with graphboard's
 boards and the parts' MCP servers and skills, opened by Substrate's text (`deploy/manager/about.md`), and working in a
@@ -113,7 +130,9 @@ follow it.
 One sign-in for the desktop's windows (S-279; Viewspace's README, "Signing in"). Open the address `start.sh` prints,
 `http://127.0.0.1:8100/`: the browser's own prompt asks before the desktop shows anything; sign in as `owner` with
 `DESKTOP_PASSWORD_OWNER` from `.env` (`scripts/settings.sh` makes it). The desktop then opens, and the Gateway window
-opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example.com`. The browser remembers the password until it is closed, so a restart needs no new sign-in.
+opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example.com`, the Agent window to the agent's
+terminal (S-301: ttyd on a socket in `ROOT.terminal`, with a credential kept in `ROOT.operator/agent-terminal`; with no
+key it asks for a password nobody is given). The browser remembers the password until it is closed, so a restart needs no new sign-in.
 
 - **How:** the browser is given a key, random, made at each start and known only to the desktop's Caddy, in a cookie no
   page script reads and no other site's request carries. A request to a web UI the desktop serves (`apps.caddy`) with
@@ -123,7 +142,7 @@ opens signed in to Bifrost, the Cognee window to Cognee as `default_user@example
 - **More users:** `DESKTOP_USERS` in `.env` names them (empty means `owner`); each signs in with
   `DESKTOP_PASSWORD_<NAME>`.
 - **Limits:** a new start means a new sign-in. The browser sends the cookie to every page served from `127.0.0.1`,
-  whatever its port. The Agent and Cognee windows are not signed in this way yet.
+  whatever its port.
 - **Options:** Viewspace also has a sign-in page with one local user or an OpenID Connect provider (`VIEWSPACE_SIGNIN`
   `portal` or `sso`; tested with Dex) and credentials from a secret store (`VIEWSPACE_CREDENTIALS=endpoint`, with an
   adapter for OpenBao). Substrate keeps the password and its own list until one is needed (S-282); the windows stay as

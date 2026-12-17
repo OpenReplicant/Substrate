@@ -42,6 +42,11 @@ viewspace|Viewspace|Caddyfile|servers.caddy|start.sh writes the desktop's routes
 viewspace|Viewspace|web/app.js|config.startHint|start.sh gives the desktop its words (S-274)
 TABLE
 
+# 3. the Morphogen plugin a person's Claude Code installs here is the Morphogen the stack runs (both in this repository,
+# so they move together: a mismatch fails, not warns)
+plugin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["extraKnownMarketplaces"]["morphogen"]["source"]["ref"])' "$ROOT/.claude/settings.json")
+[ "$plugin" = "$(pin morphogen)" ] || { echo "pins: .claude/settings.json installs Morphogen $plugin, repos.yaml pins $(pin morphogen); move them together" >&2; exit 1; }
+
 if [ "$bad" -gt 0 ]; then
   echo "pins: $bad problem(s); move the pins in repos.yaml (the user decides) or set STRICT_PINS=1 to fail on them" >&2
   [ "${STRICT_PINS:-0}" = 1 ] && exit 1

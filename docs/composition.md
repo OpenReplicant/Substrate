@@ -8,7 +8,7 @@ decisions win. History (the kernel, the 2026-12-08 draft of this page) is in git
 
 | Part | What it is | What it never does |
 |---|---|---|
-| **The manager** (planned; until then `start.sh` launches graphboard's agent) | the agent you talk to; it loads graphboard's skills and tools, delegates, and proposes changes [S-239] | grade or merge its own change |
+| **The manager** (`start.sh` launches it, on OpenCode by default [S-270, S-275]) | the agent you talk to; it loads graphboard's skills and tools, delegates, and proposes changes [S-239] | grade or merge its own change |
 | **graphboard** | the map and memory: typed graphs whose items cite their sources | decide what is better |
 | **Cascode** | the dual-process harness: System 1 skills that decide fast and call System 2 when unsure | see a label or reward while deciding |
 | **Morphogen** | the judge, plus practice scoring: measures a proposed change on cases the proposer cannot read and says pass or fail [S-242] | propose a change, or start work on its own |
@@ -27,14 +27,22 @@ holds the knowledge.
 1. **Someone proposes.** You, the agent, a specialist the agent delegates to, or an optimizer (an algorithm searching
    a setting's allowed range on practice scores; it ships as a module on the proposing side). The proposal is a
    commit on a branch.
-2. **Practice is free.** A proposer may score its ideas on practice cases as often as it likes (`measure`, `probe`).
+2. **Practice is free.** A proposer may score its ideas on practice cases as often as it likes (`probe`). `measure`
+   scores the held-out answers, so it is yours, with the verdicts (`scripts/judge.sh`) [S-298].
 3. **The judge decides.** Morphogen runs the candidate and the current version on held-out cases the proposer
    cannot read, and passes the candidate only if it is reliably better by your definition. Each verdict uses up
    a little of the held-out set, so verdicts are budgeted.
 4. **You merge.** A pass is evidence, not a merge, unless you have said a cell may merge on a pass.
 
-Your private files sit outside every folder the agent can reach: `ROOT.operator/` holds `morphogen.local.yaml` and
-the held-out answers it names. An answer file the agent could write would let it pass a worse change [S-243].
+Your private files sit outside every folder the agent's container mounts: `ROOT.operator/` holds `morphogen.local.yaml`
+and the held-out answers it names. An answer file the agent could write would let it pass a worse change [S-243].
+
+What keeps the agent from the judge today: the judge runs in its own container and serves the agent no verdict tools
+[S-298, S-300]; it takes its rules from `refs/heads/main` alone and runs nothing the agent wrote in its own process
+(Morphogen's `gitsafe`); each candidate runs in a Podman container of its own, never beside the answers [S-297]; and
+the agent can move only `agent/*` branches [S-302]. Still open: the agent's container shares the host's network, so
+it reaches every service on the host's loopback; and with `AGENT_CONTAINER=0` none of this holds, since the agent runs
+as you on the host.
 
 ## How the judge gets better [S-245]
 
