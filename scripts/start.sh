@@ -61,14 +61,18 @@ judge_sandbox "$root"
 container=$(env_value AGENT_CONTAINER || true); container=${container:-1}; judge_url=""
 _jp=$(env_value AGENT_JUDGE_PORT || true); judge_port=${_jp:-8095}   # the judge runs either way: the desktop's Morphogen
 [ "$container" = 1 ] && judge_url="http://127.0.0.1:$judge_port/mcp"
+# Cascode's server: in the container, the agent uses the desktop's (compose's desktop-cascode, the same skills and state),
+# so the harness's gateway key is in no file or process the agent can read (S-299). AGENT_CONTAINER=0: a child, with the key.
+_dcp=$(env_value DESKTOP_CASCODE_PORT || true); cascode_url=""
+[ "$container" = 1 ] && cascode_url="http://127.0.0.1:${_dcp:-8801}/mcp"
 
-# the agent's extra servers and plugins (graphboard's agent-servers.json); it holds the gateway key: mode 600, never shown
+# the agent's extra servers and plugins (graphboard's agent-servers.json); on the host it holds the gateway key: mode 600, never shown
 umask 077
-KEY=$(env_value CASCODE_GATEWAY_KEY) MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
+KEY=$([ -n "$cascode_url" ] || env_value CASCODE_GATEWAY_KEY) CASCODE_URL="$cascode_url" MODEL=$(env_value DECIDER_MODEL) PORT=$(env_value GATEWAY_PORT) \
 S2=$(env_value SYSTEM2_MODEL || true) S2OLD=$(env_value CASCODE_S2_MODEL || true) JUDGE_URL="$judge_url" JT="$JUDGE_TOOLS" H="$harness" R="$root" SK="$skills" OP="$(operator_dir "$root")" M="$morphogen" D="$ROOT/deploy/dogfood-plugin" A="$ROOT/deploy/manager/about.md" G="$gskills" python3 - "$root/agent-servers.json" <<'PY'
 import json, os, sys
 e = os.environ
-cfg = {"mcpServers": {"cascode": {
+cfg = {"mcpServers": {"cascode": {"type": "http", "url": e["CASCODE_URL"]} if e.get("CASCODE_URL") else {
           "command": f"{e['H']}/.venv/bin/cascode",
           "args": ["mcp", "--skills", e["SK"], "--state", f"{e['R']}/memory/.cascode"],
           "env": {"CASCODE_GATEWAY_URL": f"http://127.0.0.1:{e.get('PORT') or 8090}",

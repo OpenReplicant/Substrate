@@ -3,6 +3,17 @@ agent's container) over loopback; AGENT_CONTAINER=0 runs it on the host with the
 and no Write(...) allow rule is given (Claude Code 2.1 reads only Edit rules for file edits). A dry start, offline."""
 import json, os, pathlib, subprocess, sys, tempfile
 
+def env_value(name):
+    for line in (root / ".env").read_text().splitlines():
+        if line.startswith(name + "="):
+            return line.split("=", 1)[1].strip().strip("'\"")
+    return ""
+
+
+def files_holding(value, *dirs):
+    """The files under these folders that hold the value (a secret: never printed)."""
+    return [str(f) for d in dirs if d.exists() for f in d.rglob("*") if f.is_file() and value.encode() in f.read_bytes()]
+
 root = pathlib.Path(__file__).resolve().parents[2]
 if not all((root / "repos" / n / ".git").exists() for n in ("cascode", "graphboard", "morphogen")) or not (root / ".env").exists():
     print("test_agent_container: the pinned clones or .env absent, skipped"); sys.exit(0)
@@ -18,6 +29,12 @@ with tempfile.TemporaryDirectory() as tmp:
         if container != "0":
             assert mog == {"type": "http", "url": "http://127.0.0.1:18095/mcp"}, mog
             assert "compose's agent" in out.stdout, out.stdout
+            # S-299: the agent's Cascode is the desktop's server, so the harness's gateway key is in no file it reads
+            assert cfg["mcpServers"]["cascode"] == {"type": "http", "url": "http://127.0.0.1:8801/mcp"}, sorted(cfg["mcpServers"]["cascode"])
+            key = env_value("CASCODE_GATEWAY_KEY")
+            if key:
+                held = files_holding(key, agent, pathlib.Path(str(agent) + ".operator"))
+                assert not held, f"the gateway key is in {held}"
         else:
             assert mog["command"] == "uv" and mog["env"]["MORPHOGEN_LOCAL"].endswith(".operator/morphogen.local.yaml"), mog
         assert not any(t.startswith("Write(") for t in cfg["tools"]), cfg["tools"]
