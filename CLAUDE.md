@@ -14,6 +14,9 @@ old part. Cognee (the memory engine, S-246, S-247; no Postgres) and the desktop 
 
 1. **Interfaces, not implementations.** Parts meet through files, commands and HTTP contracts (Morphogen's meter is a
    command; the gateway is OpenAI-compatible); never another project's code or store.
+   *Current direction, 2026-12-17 (S-308):* the contract between graphboard and Morphogen is a map, catalogs and
+   blueprints as versioned files in git (`morphogen-spec`), written by graphboard's agents from Cognee; Morphogen reads
+   the files, never Cognee.
 2. **Look it up, then pin it.** Read a tool's docs or source for the pinned version before relying on it; pin exact
    versions in `repos.yaml` or `.env.example`.
 3. **Secrets live in `.env`** (gitignored, mode 600), read through `env_value` (`scripts/lib.sh`). Never print one.

@@ -8,6 +8,11 @@ Substrate composes four projects into one agent stack that starts blank from a c
 - **Viewspace**: the desktop, one web page of windows: the other three's views (an MCP Apps host) and web UIs, with one
   sign-in for them all (S-274, S-279).
 
+*Current direction, 2026-12-17 (S-308):* Morphogen grows from the judge into the keeper of a system's shape (a judge in a
+forge's CI and a keeper on the machine that deploys what the judge passed and rolls back what fails); graphboard's agents
+write the map, catalogs and blueprints Morphogen reads; the agent you talk to becomes a BDI agent that hands work it has
+no skill for to a worker of your choice; Viewspace stands alone. The list above is today's stack.
+
 graphboard's memory beyond the board is **Cognee** (S-246, S-247), run with graphboard's plugins on its own embedded
 stores (SQLite, LanceDB, Ladybug; no Postgres) and two local models on the GPU.
 
