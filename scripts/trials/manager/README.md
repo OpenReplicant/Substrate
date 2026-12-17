@@ -11,6 +11,8 @@ A set of made-up but faithful scenarios (paraphrases of requests sent across fou
 - `split.json` / `split.py` / `split_v2.py`: a seeded train 20 / dev 10 / held-out 13 split of v1 (held-out ids kept as a hash), and the family-preserving v2 split.
 - `score.py`: the frozen scorer (hashes in `results/pm1a-scoring-frozen.json`, checked by `freeze.py`). `stub_pm.py` is the manager's nine tools as an MCP stub that only records calls.
 
+- `talker-cases.json` and `talker.py` (S-311): twenty requests labelled with the manager's first move (answer, do, handoff, track; labels proposed until the owner confirms them), and a scorer that reads that move from a turn's tool calls. They test the manager as a talker and delegator, so the same cases can be run on smaller models and other harnesses (`morphogen/manager-harness.catalog.yaml`). Not yet run.
+
 ## Results (copied from `results/pm1a-2026-11-27.md` and the Kaggle files; one run per scenario, 95% bootstrap over scenarios)
 
 | Arm | Routing accuracy | Notes |

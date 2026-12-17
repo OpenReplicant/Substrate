@@ -1,0 +1,32 @@
+# What Substrate's manager is today: the agent you talk to, its helpers and what it talks through (S-239, S-275, S-311).
+# Structure only: no cell here is judged yet (none has `run`).
+apiVersion: morphogen/v1
+kind: Map
+metadata:
+  name: substrate
+  description: The manager, the conversational agent at Substrate's front, and what it needs from a harness.
+spec:
+  cells:
+    - name: manager
+      type: agent
+      in: substrate
+      lifecycle: experimental
+      location: deploy/manager/about.md
+      description: >-
+        Talks with the person, keeps track of their work, does a task of a few tool calls itself, hands longer work to
+        a helper with a brief and gets a short report back, and keeps work that outlives the conversation as a task in
+        memory. Runs on the harness the role manager-harness names (OpenCode today), on the gateway's model.
+      consumes: [openai-chat, mcp-memory, mcp-cascode, mcp-morphogen]
+      evidence:
+        - {trust: stated, source: "DECISIONS.md#S-311", quote: "I just want to make sure the substrate agent is properly set up to talk to and have it managing work and doing short tasks itself."}
+        - {trust: derived, source: "scripts/start.sh#opencode.json", quote: "default_agent: manager"}
+    - {name: general, type: subagent, in: manager, location: "scripts/start.sh#opencode.json", description: "OpenCode's own: work of many steps, may edit; stops and reports after 40 steps."}
+    - {name: explore, type: subagent, in: manager, location: "scripts/start.sh#opencode.json", description: "OpenCode's own: reads and searches only."}
+    - {name: worker, type: subagent, in: manager, location: "repos/morphogen/agents/worker.md", description: "Morphogen's: builds one candidate change on its own branch."}
+    - {name: reviewer, type: subagent, in: manager, location: "repos/morphogen/agents/reviewer.md", description: "Morphogen's: reviews a candidate it did not write; edits nothing."}
+  interfaces:
+    - {name: openai-chat, type: openai-chat, description: "The gateway's OpenAI-compatible /v1 (catalog-info.yaml's API of that name)."}
+    - {name: mcp-memory, type: mcp, description: "graphboard's memory tools: window, search, context, remember, note, edit."}
+    - {name: mcp-cascode, type: mcp, description: "Cascode's skills and decisions."}
+    - {name: mcp-morphogen, type: mcp, description: "The judge's read-only tools and probe (S-298)."}
+    - {name: acp, type: acp, lifecycle: proposed, definition: "https://agentclientprotocol.com", description: "The Agent Client Protocol: how an orchestrator's actor could drive whichever harness runs a conversation (S-311, proposed)."}

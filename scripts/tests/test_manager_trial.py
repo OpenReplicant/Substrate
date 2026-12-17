@@ -248,5 +248,20 @@ check("v2 split: v1's split is kept and no family straddles splits",
       all(i in out2[k] for k, ids in old_split.items() for i in ids) and all(home[i] == home[fam[i]] for i in ids2))
 check("v2 split: deterministic", split_v2.allocate(SC2) == out2)
 
+# the talker cases (S-311): labels, and the scorer of a turn's first move
+import talker  # noqa: E402
+TC = talker.load()
+check("twenty talker cases, every label one of four", len(TC) == 20 and {c["label"] for c in TC} == {"answer", "do", "handoff", "track"}
+      and len({c["id"] for c in TC}) == 20, [c["id"] for c in TC if c["label"] not in ("answer", "do", "handoff", "track")])
+check("a read is still an answer, a call is a do", talker.first_move([("graphboard_window", {}), ("read", {})]) == "answer"
+      and talker.first_move([("bash", {"command": "ls"})]) == "do")
+check("a helper is a handoff even after reads and work", talker.first_move([("graphboard_search", {}), ("bash", {}), ("task", {})]) == "handoff")
+check("a task or goal remembered is tracking; a remembered note is a do",
+      talker.first_move([("graphboard_remember", {"type": "task"})]) == "track"
+      and talker.first_move([("graphboard_remember", {"type": "goal"})]) == "track"
+      and talker.first_move([("graphboard_remember", {"type": "note"})]) == "do")
+rows, share = talker.score(TC, {"t01": [], "t12": [("bash", {})], "t20": [("task", {})]})
+check("the scorer counts also-moves as right and a wrong move as wrong", share == 2 / 3 and [r["ok"] for r in rows] == [True, False, True], rows)
+
 print(f"{sum(checks)}/{len(checks)} checks passed")
 sys.exit(0 if all(checks) else 1)

@@ -1,0 +1,7 @@
+# Where Morphogen's files for Substrate are (Morphogen docs/artifacts.md, format v1, draft): read from here once
+# Morphogen reads these files (the plan's step 5); until then they are for people and graphboard's agents (S-311).
+apiVersion: morphogen/v1
+kind: Location
+metadata: {name: substrate-files}
+spec:
+  targets: [morphogen/manager.map.yaml, morphogen/manager-harness.catalog.yaml]

@@ -180,14 +180,22 @@ guarded = [f"{root}/memory/**", f"{root}/catalog/**", f"{e['G']}/**", f"{root}/g
            f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**", f"{home}/.opencode/**"]
 allow = [f"{n}_{t}" for n, tools in servers["allow"].items() for t in tools]
 deny = [f"{n}_{t}" for n, tools in servers.get("deny", {}).items() for t in tools]
+# The manager is an agent of its own (S-311): its prompt is Substrate's text, which replaces OpenCode's coding prompt
+# (an agent's prompt takes the place of the model's default one), and it is the only primary agent, so Tab cannot
+# switch to OpenCode's build or plan, which would answer with the coding prompt. Its steps are capped, so a long task
+# ends in a reply that says what is left (and a handoff) instead of a long silence.
+agents = {"manager": {"mode": "primary", "prompt": open(f"{e['D']}/manager/about.md").read().strip(), "steps": 25,
+                      "description": "Substrate's manager: talks with you, tracks work, does short tasks, hands off the rest"},
+          "build": {"disable": True}, "plan": {"disable": True},
+          # OpenCode's own subagents, capped like Morphogen's below
+          "general": {"steps": 40}, "explore": {"steps": 40}}
 # Morphogen's agents (worker, reviewer: Claude Code's format) as OpenCode subagents on the manager's model; one whose
-# tools have no Edit or Write edits nothing
-agents = {}
+# tools have no Edit or Write edits nothing. A subagent's steps are capped: at the cap it must stop and report (S-311)
 for f in sorted(glob.glob(f"{e['M']}/agents/*.md")):
     _, head, body = open(f).read().split("---", 2)
     meta = yaml.safe_load(head) or {}
     agents[meta.get("name") or os.path.basename(f)[:-3]] = {
-        "mode": "subagent", "description": meta.get("description", ""), "prompt": body.strip(),
+        "mode": "subagent", "description": meta.get("description", ""), "prompt": body.strip(), "steps": 40,
         **({} if {"Edit", "Write"} & set(meta.get("tools") or ["Edit"]) else {"permission": {"edit": "deny"}})}
 cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share": "disabled",
        "enabled_providers": ["gateway"],
@@ -196,7 +204,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
                                             "apiKey": "{env:GRAPHBOARD_GATEWAY_KEY}"},
                                 "models": {m: {"name": m} for m in filter(None, [name, small])}}},
        **({"model": f"gateway/{name}"} if name else {}), **({"small_model": f"gateway/{small}"} if small else {}),
-       "instructions": [f"{e['D']}/manager/about.md", f"{e['D']}/dogfood-plugin/instructions.md"],
+       "default_agent": "manager", "instructions": [f"{e['D']}/dogfood-plugin/instructions.md"],
        "plugin": [f"{e['D']}/manager/opencode/substrate.js"],
        "skills": {"paths": [p for p in (f"{e['H']}/plugin/skills", f"{e['M']}/skills", f"{e['GS']}/skills") if os.path.isdir(p)]},
        "mcp": mcp, "agent": agents,

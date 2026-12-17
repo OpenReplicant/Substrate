@@ -1,0 +1,100 @@
+# The options for the harness the manager runs on (S-275, S-277, S-311). Listing an option allows nothing; a choice is
+# made by a trial on the talker cases (scripts/trials/manager/talker-cases.json) and recorded in DECISIONS.md.
+# Read 2026-12-17 from each project's package registry and docs; "reported" numbers were not checked at the source.
+apiVersion: morphogen/v1
+kind: Catalog
+metadata:
+  name: manager-harness
+  system: substrate
+  description: Harnesses that could run the manager, the agent the owner talks to, on a local model.
+spec:
+  roles:
+    - name: manager-harness
+      in: substrate
+      description: >-
+        Runs the manager (morphogen/manager.map.yaml): talks through a chat client or voice, uses MCP servers
+        (graphboard, Cascode, Morphogen), takes its prompt from Substrate, starts helpers that report back and cannot
+        nest without limit, runs on an OpenAI-compatible endpoint with a small local model (Qwen 4 35B-A3B, and smaller
+        if the talker cases allow), keeps the first turn's prompt short, and could be driven by an orchestrator's actor
+        (a library, a server or ACP).
+      consumes: [openai-chat, mcp-memory, mcp-cascode, mcp-morphogen]
+      evidence:
+        - {trust: stated, source: "DECISIONS.md#S-311", quote: "I just want to make sure the substrate agent is properly set up to talk to and have it managing work and doing short tasks itself."}
+        - {trust: test-backed, source: "DECISIONS.md#S-294", quote: "OpenCode's first turn: 18,047 prompt tokens"}
+  options:
+    - name: opencode
+      type: harness
+      description: >-
+        In use (S-275). Agents in config: a manager agent's own prompt replaces the coding prompt; subagents through the
+        task tool, depth 1 by default; step caps; HTTP server, ACP; MCP built in. Large default tool set.
+      source: {kind: package, ref: "npm:opencode-ai@1.19.6", url: "https://opencode.ai"}
+      morphogen:
+        fills: manager-harness
+        licence: MIT
+        docs: {url: "https://opencode.ai/docs/agents/"}
+        evaluation:
+          need: "the role's description"
+          method: "talker cases, Qwen 4 35B-A3B through the gateway; then smaller models"
+          result: "chosen for now (S-311): beat little-coder in the owner's own trial (S-277); talker cases not yet run"
+      evidence:
+        - {trust: derived, source: "https://github.com/sst/opencode/blob/v1.19.6/packages/opencode/src/session/llm/request.ts", quote: "input.agent.prompt ? [input.agent.prompt] : SystemPrompt.provider(input.model)"}
+    - name: pi
+      type: harness
+      description: >-
+        A small core: four tools, MCP built in since 1.0 (tools can be deferred), no built-in subagents (an extension or
+        a tool of Substrate's would start them), an SDK and JSONL RPC; ACP through the community pi-acp. The thinnest
+        prompt of these, so the likeliest to fit a smaller model.
+      source: {kind: package, ref: "npm:@earendil-works/pi-coding-agent@1.10.0"}
+      morphogen:
+        fills: manager-harness
+        licence: MIT
+        evaluation: {need: "the role's description", method: "talker cases, beside opencode", result: "not measured"}
+    - name: little-coder
+      type: harness
+      description: >-
+        Pi with small-model aids: tool cards, repair of malformed calls, loop detection, a thinking cap, read-only
+        sub-coders. Pins pi 0.83, which has no MCP; last commit 2026-09-18.
+      source: {kind: package, ref: "npm:little-coder@1.20.0"}
+      morphogen:
+        fills: manager-harness
+        licence: Apache-2.0
+        evaluation: {need: "the role's description", method: "the owner's own trial", result: "lost to opencode on Qwen 4 (S-277; the owner: \"OpenCode still won\")"}
+    - name: hermes-agent
+      type: harness
+      description: >-
+        A full assistant: about forty tools, its own memory, skills and curator, delegate_task with background runs and
+        a depth limit, voice, a Python library, an OpenAI-compatible server and ACP. Needs 64k context or more. Its own
+        memory and its curator overlap graphboard and Morphogen, and its curator grades the agent's own skills.
+      source: {kind: package, ref: "pypi:hermes-agent==0.19.0"}
+      morphogen:
+        fills: manager-harness
+        licence: MIT
+        evaluation: {need: "the role's description", result: "not measured; overlaps Substrate's parts"}
+    - name: claude-agent-sdk
+      type: harness
+      description: >-
+        Claude Code as a library. Built for Anthropic's models: a large tool prompt and background calls to a small
+        Claude model; local models only through a bridge. Use is under Anthropic's Commercial Terms.
+      source: {kind: package, ref: "npm:@anthropic-ai/claude-agent-sdk@0.3.352"}
+      morphogen:
+        fills: manager-harness
+        licence: "Anthropic Commercial Terms of Service"
+        evaluation: {need: "the role's description", result: "not measured; poor fit for a local model"}
+    - name: qwen-code
+      type: harness
+      description: >-
+        Qwen's own coding CLI: subagents with background runs, forks and messages between them; a TypeScript SDK.
+        Licence not checked.
+      source: {kind: package, ref: "npm:@qwen-code/qwen-code@0.30.6"}
+      morphogen:
+        fills: manager-harness
+        evaluation: {need: "the role's description", method: "talker cases, beside opencode", result: "not measured"}
+    - name: goose
+      type: harness
+      description: >-
+        Block's agent: subagents made on the fly, no nesting, ten turns and five minutes each by default. Version and
+        licence not checked.
+      source: {kind: repository, url: "https://github.com/block/goose"}
+      morphogen:
+        fills: manager-harness
+        evaluation: {need: "the role's description", result: "not measured"}

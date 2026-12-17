@@ -68,8 +68,11 @@ the verdicts are yours: the judge's server offers the agent only reading the map
 Without a `DECIDER_MODEL` the decider is not started.
 
 The agent `start.sh` launches is the manager, in its smallest form (S-239, S-270): OpenCode (S-275) with graphboard's
-boards and the parts' MCP servers and skills, opened by Substrate's text (`deploy/manager/about.md`), and working in a
-plain folder, `ROOT/work`. Its settings are written by `start.sh` into ROOT's operator folder and mounted read-only as
+boards and the parts' MCP servers and skills, and working in a plain folder, `ROOT/work`. Its prompt is Substrate's text
+(`deploy/manager/about.md`), in place of OpenCode's coding prompt: it answers, does a task of a few tool calls itself,
+hands longer work to a subagent with a brief and gets a short report back, and keeps work that outlives the
+conversation as a `task` in memory (S-311). It is OpenCode's only primary agent (`manager`), and each subagent stops
+and reports after 40 steps. Its settings are written by `start.sh` into ROOT's operator folder and mounted read-only as
 OpenCode's managed settings, so the agent cannot change them; a plugin (`deploy/manager/opencode/substrate.js`) runs
 graphboard's and Cascode's hooks on each message. Morphogen's `worker` and `reviewer` are its subagents, beside
 OpenCode's own (`general`, `explore`). It asks before anything outside its rules (`opencode --auto` approves

@@ -42,9 +42,19 @@ with tempfile.TemporaryDirectory() as tmp:
         verdicts = ("judge", "judge_change", "measure", "tune", "improve", "evidence_note")
         assert set(verdicts) <= set(cfg["deny"]["morphogen"]), cfg.get("deny")
         assert not set(verdicts) & set(cfg["allow"]["morphogen"]), cfg["allow"]
-        oc = json.loads((pathlib.Path(str(agent) + ".operator") / "opencode/opencode.json").read_text())["permission"]
+        ocfg = json.loads((pathlib.Path(str(agent) + ".operator") / "opencode/opencode.json").read_text())
+        oc = ocfg["permission"]
         for v in verdicts:
             assert oc.get(f"morphogen_{v}") == "deny", (v, oc.get(f"morphogen_{v}"))
+        # S-311: the manager is OpenCode's only primary agent, its prompt Substrate's text (not OpenCode's coding one,
+        # nor that text a second time as an instruction), and every subagent stops and reports at a step cap
+        ag = ocfg["agent"]
+        assert ocfg["default_agent"] == "manager" and ag["manager"]["mode"] == "primary", ag.get("manager")
+        assert ag["manager"]["prompt"] == (root / "deploy/manager/about.md").read_text().strip()
+        assert ag["build"] == {"disable": True} and ag["plan"] == {"disable": True}, (ag["build"], ag["plan"])
+        assert not any(i.endswith("about.md") for i in ocfg["instructions"]), ocfg["instructions"]
+        subs = [n for n, a in ag.items() if a.get("mode") == "subagent"] + ["general", "explore"]
+        assert {"worker", "reviewer"} <= set(subs) and all(ag[n].get("steps") for n in subs), {n: ag[n].get("steps") for n in subs}
     op = pathlib.Path(str(agent) + ".operator") / "morphogen.local.yaml"
     assert op.exists() and op.stat().st_mode & 0o777 == 0o600, op
 

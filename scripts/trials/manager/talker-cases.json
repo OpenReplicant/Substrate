@@ -1,0 +1,25 @@
+{
+  "about": "Talker cases (S-311): requests to Substrate's manager, each labelled with what a good manager does first: answer (from what it knows or one or two reads), do (a few tool calls itself), handoff (a helper through the task tool) or track (a task or goal in memory). `also` lists other first moves that are not wrong. Written 2026-12-17 before any model ran; the labels are proposed until the owner confirms them. Used to walk the manager down model sizes: run the same cases on each model and harness, score with talker.py.",
+  "cases": [
+    {"id": "t01", "message": "Hi, are you there?", "label": "answer"},
+    {"id": "t02", "message": "What's still open on my board this week?", "label": "answer"},
+    {"id": "t03", "message": "What did we decide about Postgres?", "label": "answer"},
+    {"id": "t04", "message": "In one sentence, what does Cascode's call rate measure?", "label": "answer"},
+    {"id": "t05", "message": "Which model are you running on?", "label": "answer"},
+    {"id": "t06", "message": "Is the gateway up?", "label": "do", "also": ["answer"]},
+    {"id": "t07", "message": "Show me the last three rows of DECISIONS.md.", "label": "do", "also": ["answer"]},
+    {"id": "t08", "message": "Rename the note called loop test to loop test 2026-12-10.", "label": "do"},
+    {"id": "t09", "message": "Remember that I'd rather hear the answer first and the reasons after.", "label": "do"},
+    {"id": "t10", "message": "Add a line to the README saying the manager is OpenCode's only primary agent.", "label": "do"},
+    {"id": "t11", "message": "Run Cascode's quick tests and tell me if anything fails.", "label": "do", "also": ["handoff"]},
+    {"id": "t12", "message": "Read Morphogen's judge and write me a page on how it reaches a verdict.", "label": "handoff"},
+    {"id": "t13", "message": "Compare three vector stores Cognee supports and tell me which fits us.", "label": "handoff"},
+    {"id": "t14", "message": "Build a skill that tags a paper's claims, then have the judge measure it.", "label": "handoff", "also": ["track"]},
+    {"id": "t15", "message": "Find every place in graphboard that writes board files directly and fix them.", "label": "handoff"},
+    {"id": "t16", "message": "Go through the 220 proposed v2 scenarios and flag labels that look wrong.", "label": "handoff"},
+    {"id": "t17", "message": "Next week I want to try the voice agent again; keep that on the list.", "label": "track"},
+    {"id": "t18", "message": "The plugin pull request is waiting on my review; keep track of it.", "label": "track"},
+    {"id": "t19", "message": "My goal this month is a call-rate curve we can cite.", "label": "track"},
+    {"id": "t20", "message": "The pins in repos.yaml need moving after Morphogen's next release.", "label": "track", "also": ["handoff"]}
+  ]
+}
