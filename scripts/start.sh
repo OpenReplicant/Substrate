@@ -86,8 +86,11 @@ cfg = {"mcpServers": {"cascode": {"type": "http", "url": e["CASCODE_URL"]} if e.
                                             # skills folder is never read (Morphogen #142); the scorer finds the harness
                                             "MORPHOGEN_LOCAL": f"{e['OP']}/morphogen.local.yaml", "CASCODE_HOME": e["H"]}}},
        "allow": {"cascode": ["skills", "skill", "decide", "recent_decisions"],
-                 # read-only; judge, judge_change, measure, probe, tune and evidence_note stay manual (a verdict is a person's call)
+                 # read-only; probe (practice answers) stays manual
                  "morphogen": ["status", "structure_check", "structure_render", "evidence_query", "optimizers_list"]},
+       # a verdict is a person's call (scripts/judge.sh), never the agent's (S-300): denied, not asked about, even with
+       # --auto, in case a judge serves them (lib.sh's JUDGE_TOOLS keeps them off the agent's; read by graphboard #19 on)
+       "deny": {"morphogen": ["judge", "judge_change", "measure", "tune", "improve", "evidence_note"]},
        "plugins": [f"{e['H']}/plugin", e["M"], e["D"], e["G"]],
        # the skills folder is the agent's to change: it drafts a candidate on a branch and commits it for the judge (S-241);
        # merging to main stays the operator's. Read by graphboard's agent.py (dirs, tools) from its commit 2026-12-12 on.
@@ -169,6 +172,7 @@ bash = {"*": "ask", **{r[5:-1]: "allow" for r in servers["tools"] if r.startswit
 guarded = [f"{root}/memory/**", f"{root}/catalog/**", f"{e['G']}/**", f"{root}/graphboard.yaml", f"{root}/same-lines.yaml",
            f"{root}/agent-servers.json", f"{root}/work/.opencode/**", f"{home}/.config/opencode/**", f"{home}/.opencode/**"]
 allow = [f"{n}_{t}" for n, tools in servers["allow"].items() for t in tools]
+deny = [f"{n}_{t}" for n, tools in servers.get("deny", {}).items() for t in tools]
 # Morphogen's agents (worker, reviewer: Claude Code's format) as OpenCode subagents on the manager's model; one whose
 # tools have no Edit or Write edits nothing
 agents = {}
@@ -191,7 +195,7 @@ cfg = {"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share
        "mcp": mcp, "agent": agents,
        "permission": {"*": "ask", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "skill": "allow",
                       "todowrite": "allow", "todoread": "allow", "question": "allow", "task": "allow",
-                      "memory_*": "allow", **{t: "allow" for t in allow},
+                      "memory_*": "allow", **{t: "allow" for t in allow}, **{t: "deny" for t in deny},
                       **({"websearch": "allow"} if e.get("AGENT_WEBSEARCH") else {}),
                       "external_directory": {"*": "ask", f"{sk}/**": "allow", f"{e['G']}/**": "allow"},
                       "edit": {"*": "ask", f"{sk}/**": "allow", **{g: "deny" for g in guarded}},

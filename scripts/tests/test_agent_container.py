@@ -38,6 +38,13 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             assert mog["command"] == "uv" and mog["env"]["MORPHOGEN_LOCAL"].endswith(".operator/morphogen.local.yaml"), mog
         assert not any(t.startswith("Write(") for t in cfg["tools"]), cfg["tools"]
+        # S-300: the judge's verdicts are denied the agent, in Claude Code's words and OpenCode's, never left to ask
+        verdicts = ("judge", "judge_change", "measure", "tune", "improve", "evidence_note")
+        assert set(verdicts) <= set(cfg["deny"]["morphogen"]), cfg.get("deny")
+        assert not set(verdicts) & set(cfg["allow"]["morphogen"]), cfg["allow"]
+        oc = json.loads((pathlib.Path(str(agent) + ".operator") / "opencode/opencode.json").read_text())["permission"]
+        for v in verdicts:
+            assert oc.get(f"morphogen_{v}") == "deny", (v, oc.get(f"morphogen_{v}"))
     op = pathlib.Path(str(agent) + ".operator") / "morphogen.local.yaml"
     assert op.exists() and op.stat().st_mode & 0o777 == 0o600, op
 print("test_agent_container: ok")
