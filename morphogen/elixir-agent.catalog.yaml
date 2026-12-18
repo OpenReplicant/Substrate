@@ -1,5 +1,5 @@
-# Elixir libraries that could run an agent loop, drive a harness, or run workflows, for Substrate's manager and for
-# Cascode (docs/elixir-agent-libraries.md). Read on 2026-12-18 from each project's README or changelog on GitHub and
+# Elixir libraries that could run an agent loop, drive a harness, or run workflows, and a harness to borrow where
+# Substrate does not own the loop, for Substrate's manager and for Cascode (docs/elixir-agent-libraries.md). Read on 2026-12-18 from each project's README or changelog on GitHub and
 # its Hex record (hex.pm/api/packages/NAME); nothing installed or run, so every result is "not measured".
 # Listing an option allows nothing: a trial or the owner chooses, and the choice is recorded in DECISIONS.md.
 apiVersion: morphogen/v1
@@ -7,7 +7,7 @@ kind: Catalog
 metadata:
   name: elixir-agent
   system: substrate
-  description: Elixir options for an agent loop, an ACP client and a workflow engine.
+  description: Elixir options for an agent loop, an ACP client and a workflow engine; a borrowed harness for System 2 and helpers.
 spec:
   roles:
     - name: elixir-agent-loop
@@ -26,6 +26,14 @@ spec:
       description: >-
         Runs steps with dependencies, rules and saved progress (Cascode's cascade if its runtime ever moves; the
         keeper's deploys use Reactor, Morphogen #145). Minimal pick: none now.
+
+    - name: borrowed-harness
+      in: substrate
+      description: >-
+        A whole harness run as one supervised process (ACP over stdio, or one-shot JSON) where Substrate does not need
+        to own the loop: Cascode's System 2, a helper agent, or the manager if the talker cases favour it. Must take
+        its prompt, model endpoint, denied tools and budgets from whoever launches it, and keep no memory of its own.
+        Minimal pick: none until measured; try Qwen Code first with Qwen models.
 
   options:
     - name: alloy
@@ -86,3 +94,22 @@ spec:
         evaluation: {need: agent-workflow, method: "read its README and changelog", result: "not picked while alpha (not measured)"}
       evidence:
         - {trust: stated, source: "https://github.com/zblanco/runic/blob/main/CHANGELOG.md", quote: "Runic is currently an alpha release; breaking changes and required upgrade steps are called out explicitly."}
+    - name: qwen-code
+      type: harness
+      description: >-
+        Built for Qwen models; OpenAI-compatible providers. Headless runs with JSON or stream-JSON output, a replaceable
+        system prompt and per-run budgets (turns, tool calls, wall time); ACP over stdio; SDKs in TypeScript, Python and
+        Java; subagents with turn caps; permissions.deny and per-server excludeTools. Its own memory is on by default
+        (turn off). A daemon exists but trusts every local caller by default (not used). Forked from Gemini CLI 0.8.2.
+      source: {kind: package, ref: "npm:@qwen-code/qwen-code@0.30.6", url: "https://github.com/QwenLM/qwen-code"}
+      morphogen:
+        fills: borrowed-harness
+        licence: Apache-2.0
+        evaluation:
+          need: borrowed-harness
+          method: "talker cases beside opencode; as Cascode's System 2, the share of handoff answers that validate"
+          result: "not measured"
+      evidence:
+        - {trust: stated, source: "https://github.com/QwenLM/qwen-code/blob/main/docs/users/configuration/settings.md", quote: "Enables ACP mode (Agent Client Protocol)."}
+        - {trust: stated, source: "https://github.com/QwenLM/qwen-code/blob/main/docs/users/configuration/settings.md", quote: "Enable background extraction of memories from conversations."}
+        - {trust: stated, source: "https://github.com/QwenLM/qwen-code/blob/main/docs/users/qwen-serve.md", quote: "any local process that can reach the port can use the full operator API, including executing code as the daemon user"}

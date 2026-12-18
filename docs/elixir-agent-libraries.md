@@ -1,7 +1,8 @@
-# Elixir libraries for the agent harness and Cascode (draft, 2026-12-18)
+# Elixir libraries and Qwen Code for the agent harness and Cascode (draft, 2026-12-18)
 
 The owner asked whether Substrate's agent harness, and Cascode, would be better organised on Elixir libraries,
-naming Jido, and Alloy combined with Runic. This note compares them for those two jobs and says what moving would cost.
+naming Jido, and Alloy combined with Runic; and then whether Qwen Code, wrapped, could be a drop-in System 2 or agent
+wherever Substrate does not need to own the whole loop. This note compares them for those two jobs and says what moving would cost.
 Nothing was installed or run: every fact below was read on 2026-12-18 from each project's README or changelog on GitHub
 and its Hex record, and "not measured" means just that. The options are also in
 [`morphogen/elixir-agent.catalog.yaml`](../morphogen/elixir-agent.catalog.yaml), in Morphogen's catalog format.
@@ -22,6 +23,11 @@ poor fit for the orchestrator.
 - **Not Jido.** It brings its own memory, message routing and reasoning strategies, which are graphboard's, still
   open (S-308) and Cascode's here, and its current line (3.0) is a beta.
 - **Cascode stays Python.** The keeper runs it behind a port, which already makes it an actor.
+- **Qwen Code is the harness to try where Substrate does not need to own the loop**, above all with Qwen models: as
+  Cascode's System 2, as a helper agent, and on the talker cases beside OpenCode as the manager. It runs as one
+  supervised process over ACP or one-shot JSON, wrapped by a small adapter (below). It is a whole harness, not a
+  library, so it sits beside the Elixir options rather than competing with them: Alloy is for a loop we own, Qwen Code
+  for one we borrow.
 
 ## What each one is
 
@@ -60,6 +66,56 @@ needs the recipe.
 the deploy steps at 1.0, so Runic earns a place only when something needs its rules or state machines and it has left
 alpha.
 
+## Qwen Code as a drop-in harness
+
+Read on 2026-12-18 from its README, LICENSE and docs (headless mode, settings, subagents, hooks, the daemon) on GitHub
+and its npm record. Nothing was run.
+
+**What it is.** `@qwen-code/qwen-code` 0.30.6 (npm, 2026-12-17), Apache-2.0 (its LICENSE file; the npm record names
+none), Node 22 or later. It began as a fork of Gemini CLI 0.8.2 and has been developed on its own since its 0.1. It
+speaks the OpenAI, Anthropic, Gemini and Qwen APIs, so it runs on the gateway's OpenAI-compatible endpoint. It moves
+fast: 776 published versions, so the pin must be exact.
+
+**How it can be driven.**
+- One-shot: `qwen -p "..." --output-format json` or `stream-json` (one JSON object per line, a final `result` with a
+  `terminal_reason`), `--system-prompt` to replace its built-in prompt, and budgets per run: `--max-session-turns`,
+  `--max-tool-calls`, `--max-wall-time`.
+- A conversation over stdio: `qwen --acp` (stable; it replaced `--experimental-acp`), or `--input-format stream-json`,
+  which its docs call "under construction".
+- SDKs in TypeScript, Python and Java. The Python one would let Cascode call it without a shell.
+- A daemon, `qwen serve` (experimental). Its docs say the loopback listener has no authentication by default and that
+  "any local process that can reach the port can use the full operator API, including executing code as the daemon
+  user". Substrate took the same kind of port away from the agent's terminal (S-301), so the wrapper uses stdio, not
+  the daemon.
+
+**What the wrapper has to cover.** Each item is a setting Qwen Code documents, written by whatever launches it, as
+`start.sh` writes OpenCode's settings today:
+
+| Integration point | How |
+|---|---|
+| The model and its count | its OpenAI provider pointed at the gateway, with the caller's own gateway key |
+| The prompt | `--system-prompt` with Substrate's or Cascode's text. Context files such as `QWEN.md` are still appended after it, so the wrapper runs it in a folder that has none, as Cascode does for Claude Code (empty config and working folders) |
+| Memory stays graphboard's | `memory.enableManagedAutoMemory` and `memory.enableManagedAutoDream` are on by default and run background model calls: set both off. `memory.enableAutoSkill` is off by default and stays off, since a harness writing its own skills would grade its own output |
+| The judge's tools denied | `permissions.deny` blocks calls and removes built-in tools; for MCP tools a deny rule blocks the call but leaves the tool listed, so Morphogen's verdict tools also go in that server's `excludeTools` (S-300's list). graphboard's `agent-servers.json` translation (graphboard #19) would gain a Qwen Code writer beside OpenCode's and Claude Code's |
+| Step limits | the three budget flags per run; `maxTurns` on each subagent |
+| Hooks | project hooks never load in `-p` or `--acp` until someone approves them interactively, so a repository cannot slip one in; the wrapper sets only its own |
+| Cascode | a third System 2 backend beside `claude_code.py` and `client.py`: the handoff packet in, the `step` or `stop` answer out as JSON, validated exactly as now; Cascode's change, by pull request |
+| The judge gate | unchanged: its changes land on `agent/` branches and only the CI judge's verdict lets one in |
+| The keeper | one OS process under MuonTrap per agent, its stdio (ACP) as the actor's mailbox, its budget flags as limits the keeper can read |
+
+**Against OpenCode as the manager.** It may win on Qwen models (it is built for them), on per-run budgets, and on
+background subagents with turn caps; its Python SDK suits Cascode. It may lose on prompt size (not measured; OpenCode's
+first turn was 18,047 tokens, S-294), on how much is on by default that Substrate has to turn off (memory, teams,
+channels, the daemon), and on the work already done: Substrate's isolation and tests are written for OpenCode, which
+also won the owner's trial (S-277). The talker cases (S-311) settle it; they run on either harness.
+
+**Against the Elixir options.** Different jobs. Jido and Alloy would put the loop inside the BEAM and make it ours to
+maintain; Qwen Code keeps the loop outside, maintained upstream, and the orchestrator supervises it as an OS process.
+Where Substrate does not need to own the loop, borrowing it costs less.
+
+**To measure first.** The first turn's prompt size on Qwen 4 with Substrate's MCP servers; the talker cases beside
+OpenCode; and, as Cascode's System 2, the share of handoff answers that validate, beside Claude Code's.
+
 ## What moving would cost
 
 **The manager harness to an Elixir loop.** OpenCode gives Substrate today: a manager agent with its own prompt, helpers
@@ -85,6 +141,9 @@ research left in Python; that would be measured first, not assumed.
 - Jido 3.0 is stable and Substrate wants what only its ecosystem has.
 
 ## Open questions for the owner
+
+- Whether to run the Qwen Code trial now: the talker cases beside OpenCode, and a Cascode System 2 backend for it on a
+  branch of Cascode.
 
 - Which ACP client the orchestrator uses: `ex_mcp` (MIT, MCP and ACP in one), `acpex` (Apache-2.0, 0.1.1) or a small
   one of our own over stdio. None was tried.
