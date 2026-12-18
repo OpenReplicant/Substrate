@@ -1,0 +1,88 @@
+# Elixir libraries that could run an agent loop, drive a harness, or run workflows, for Substrate's manager and for
+# Cascode (docs/elixir-agent-libraries.md). Read on 2026-12-18 from each project's README or changelog on GitHub and
+# its Hex record (hex.pm/api/packages/NAME); nothing installed or run, so every result is "not measured".
+# Listing an option allows nothing: a trial or the owner chooses, and the choice is recorded in DECISIONS.md.
+apiVersion: morphogen/v1
+kind: Catalog
+metadata:
+  name: elixir-agent
+  system: substrate
+  description: Elixir options for an agent loop, an ACP client and a workflow engine.
+spec:
+  roles:
+    - name: elixir-agent-loop
+      in: substrate
+      description: >-
+        Runs a model's tool-calling loop inside the BEAM, on an OpenAI-compatible endpoint (the gateway, llama.cpp),
+        and leaves memory, routing, decisions and verdicts to graphboard, Cascode and Morphogen. Not needed while the
+        manager runs on OpenCode. Minimal pick: Alloy, with alloy_agent for a supervised process.
+    - name: acp-client
+      in: substrate
+      description: >-
+        Lets an orchestrator's actor drive whichever harness runs a conversation over the Agent Client Protocol.
+        Minimal pick: none chosen; try ex_mcp first.
+    - name: agent-workflow
+      in: substrate
+      description: >-
+        Runs steps with dependencies, rules and saved progress (Cascode's cascade if its runtime ever moves; the
+        keeper's deploys use Reactor, Morphogen #145). Minimal pick: none now.
+
+  options:
+    - name: alloy
+      type: library
+      description: >-
+        The completion and tool-call loop only, with providers including OpenAICompat, middleware, compaction,
+        telemetry and budgets; no MCP in core (a recipe wraps one MCP server as one tool). 4 runtime dependencies.
+        alloy_agent, its supervised GenServer with PubSub, is on GitHub with no Hex release found.
+      source: {kind: package, ref: "hex:alloy==0.16.0", url: "https://github.com/alloy-ex/alloy"}
+      morphogen:
+        fills: elixir-agent-loop
+        licence: MIT
+        evaluation: {need: elixir-agent-loop, method: "read its README and MCP recipe", result: "minimal pick (not measured)"}
+      evidence:
+        - {trust: stated, source: "https://github.com/alloy-ex/alloy/blob/main/README.md", quote: "Alloy is the completion-tool-call loop and nothing else."}
+        - {trust: stated, source: "https://github.com/alloy-ex/alloy/blob/main/docs/recipes/mcp-tools.md", quote: "Alloy has no MCP support in core, on purpose."}
+    - name: jido
+      type: library
+      description: >-
+        An agent framework: agents, actions, signals and directives on OTP, with memory, chat and browser packages
+        around it. 2.4.0 is stable; 3.0 (beta) merges four packages into one and compiles its actions to Runic
+        workflows. Overlaps graphboard's memory, Cascode's decisions and the routing S-308 leaves open.
+      source: {kind: package, ref: "hex:jido==2.4.0", url: "https://github.com/agentjido/jido"}
+      morphogen:
+        fills: elixir-agent-loop
+        licence: Apache-2.0
+        evaluation: {need: elixir-agent-loop, method: "read its README and Hex record", result: "not picked (not measured)"}
+      evidence:
+        - {trust: stated, source: "https://github.com/agentjido/jido/blob/main/README.md", quote: "compile Actions and Flows to Runic workflows"}
+        - {trust: stated, source: "https://github.com/agentjido/jido/blob/main/README.md", quote: "APIs can change during the beta period."}
+    - name: ex-mcp
+      type: library
+      description: An MCP and ACP implementation in one package. Not tried.
+      source: {kind: package, ref: "hex:ex_mcp==1.8.2"}
+      morphogen:
+        fills: acp-client
+        licence: MIT
+        evaluation: {need: acp-client, method: "read its Hex record", result: "not measured"}
+      evidence:
+        - {trust: stated, source: "https://hex.pm/api/packages/ex_mcp", quote: "Elixir implementation of MCP and ACP."}
+    - name: acpex
+      type: library
+      description: An ACP implementation, 0.1.1. Not tried.
+      source: {kind: package, ref: "hex:acpex==0.1.1"}
+      morphogen:
+        fills: acp-client
+        licence: Apache-2.0
+        evaluation: {need: acp-client, method: "read its Hex record", result: "not measured"}
+    - name: runic
+      type: library
+      description: >-
+        Dataflow workflows composed at run time: steps, rules, joins, state machines, accumulators, sagas and process
+        managers, with a supervised runner that checkpoints to ETS or Mnesia. An alpha.
+      source: {kind: package, ref: "hex:runic==0.1.0-alpha.14", url: "https://github.com/zblanco/runic"}
+      morphogen:
+        fills: agent-workflow
+        licence: Apache-2.0
+        evaluation: {need: agent-workflow, method: "read its README and changelog", result: "not picked while alpha (not measured)"}
+      evidence:
+        - {trust: stated, source: "https://github.com/zblanco/runic/blob/main/CHANGELOG.md", quote: "Runic is currently an alpha release; breaking changes and required upgrade steps are called out explicitly."}
