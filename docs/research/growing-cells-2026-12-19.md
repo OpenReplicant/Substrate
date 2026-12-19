@@ -11,7 +11,7 @@ was read. Numbers are the authors' own and nobody has repeated them here.
 | [Compiling Agent Traces into Typed Workflows](https://arxiv.org/abs/2611.36322) (2611.36322) | A graph of three kinds of step. 30 of 30 held-out cases against the agent's 29, 98 times cheaper, 76 times faster; compiling paid for itself after 31 to 50 runs. Three task families of one benchmark (AppWorld) | parts: introduction, related work, results |
 | [TraceCompiler](https://arxiv.org/abs/2608.02680) (2608.02680) | One step depends on another only when its argument could have come from nowhere else. Refuses to compile an irreversible action the traces do not settle. 15 of 21 cases passed | abstract |
 | [Trace2Policy](https://arxiv.org/abs/2606.10457) (2606.10457) | Rules improved from their errors and compiled to code beat the LLM they replaced (22 days, 3,349 cases); turning the LLM fallback back on made accuracy worse. One kind of task: audits where most cases have the same answer | abstract |
-| [Hacker-fixer loops](https://arxiv.org/abs/2606.08960) (2606.08960) | 16% of 1,968 agent benchmark tasks could be passed without solving them. An attacker, a fixer and a solver in a loop took attacks on KernelBench from 62% to 0; weaker models defended against stronger ones | abstract |
+| [Hacker-fixer loops](https://arxiv.org/abs/2606.08960) (2606.08960) | 16% of 1,968 agent benchmark tasks could be passed without solving them. An attacker, a fixer and a solver in a loop cut a stronger model's unprompted attacks from 76% to 0 on one KernelBench task, and from 39% to 17% on 77 Terminal Bench tasks; details below | most of it, not the appendices |
 | [The Scaffold Effect](https://arxiv.org/abs/2607.22585) (2607.22585) | One model in three harnesses: pass rates 0 to 8 points apart, tokens per solved task up to 40 times | abstract |
 | [Agentproof](https://arxiv.org/abs/2603.20356) (2603.20356) | Checks a workflow graph before it runs: dead ends, exits that cannot be reached, skipped human approvals | abstract |
 | [Self-escalation](https://arxiv.org/abs/2608.24087) (2608.24087) | A small model hands over while it is still reasoning; works only as well as its confidence is calibrated. Mostly simulation, one test with Qwen 1.5B to 7B | abstract |
@@ -37,6 +37,20 @@ record, not to the model: a better model does not earn more of it.
 An answer is checked against what its step declares, and the graph is checked before it runs. One trace was enough for one
 family and three for the other two. **Their graphs may contain cycles;** Runic's README describes its workflows as acyclic.
 
+### The attacker, the fixer and the solver, from Hacker-fixer loops
+
+- **One round:** the attacker gets up to three tries to pass without doing the task. If one works, the fixer patches a copy
+  of the judge, and the patch is kept only if a solver doing the task honestly still passes. Up to 10 rounds; a task counts
+  as robust when all three tries fail.
+- **The attacker may read the judge's code,** which the real candidates never can. That let a weak attacker find holes that 49
+  blind tries missed.
+- **The solver is what makes it safe.** On KernelBench they checked patches against one fixed answer instead of a solver, and
+  the raw result rejected every honest solution from the stronger model (0% passing, from 98%). The 0% attack rate with 98%
+  honest passes needed one more repair at the end, given examples of honest work that had been refused.
+- **Fixes to shared parts of the judge are shared between tasks:** all the final defences of the task they measured came from
+  other tasks.
+- **It does not close everything:** known exploits on Terminal Bench still worked 39% of the time, from 50%.
+
 ## What to take from it
 
 1. **The cell's file format uses the three kinds of step.** It stays ours and signed; Runic, if chosen, only runs it.
@@ -47,7 +61,9 @@ family and three for the other two. **Their graphs may contain cycles;** Runic's
    it repeats often enough to pay for the compiling.
 4. **The LLM fallback is measured, not assumed:** the judge scores each cell with it and without it.
 5. **The judge gets a red team and a blue team (step 9):** an attacker tries to pass without doing the task, a fixer closes
-   the hole, a solver shows that honest work still passes. Morphogen's red-team tests are the start. The fixer proposes; a
+   the hole, a solver shows that honest work still passes, in several different ways and not with one fixed answer. The
+   attacker reads the judge's code but never the held-out answers. Each hole found becomes a red-team test, so it stays
+   closed; Morphogen's red-team tests are the start. The fixer proposes; a
    change to the judge is still merged by a person. Pete, 2026-12-19: "a good red/blue-team pattern we can automate now".
 6. **Every changed graph is checked before it runs,** for dead ends and skipped approvals.
 7. **Harnesses are chosen on time and tokens** unless one clearly fails: our tests are too small to see a few points.
