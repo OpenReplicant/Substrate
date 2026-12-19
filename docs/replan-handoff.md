@@ -15,9 +15,11 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
-| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done, waiting for Pete to merge Cascode #23 (see below) |
-| 3 to 5 | Cascode: skill standard v0.1 (**next**), the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
-| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 (draft) |
+| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
+| 3 | Cascode: skill standard v0.1 | built, checks pass; on Cascode branch `skill-standard-v0.1`, not merged (see below) |
+| 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | built, checks pass; on the same branch, not merged (see below) |
+| 5 | Cascode: recipes and the privacy limit (**next**) | not started |
+| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 merged |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -26,7 +28,7 @@ nearest case at the same settings.
 
 Scopes were corrected on 2026-12-19 (Pete: "cascode is the cascading agent loop... sort the rest where it belongs"):
 Cascode is only the loop, and supervision, placement, proxies, telemetry intake and KPI matching belong to Morphogen.
-Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (draft, folder `system/`), as
+Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (merged, folder `system/`), as
 the start of Morphogen's step 6. It does not depend on Cascode yet.
 
 ### Step 2 as of 2026-12-19
@@ -43,10 +45,49 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
   cannot clone `OpenReplicant/morphogen-judge`, so `MORPHOGEN_CASES_TOKEN` likely needs renewing. Only Pete can; the
   check retires with the old judge (build step 9).
 
+### Step 3 as of 2026-12-18
+
+- The standard is `s1-specs/skill-standard.md` in Cascode: SKILL.md plus `system1/` with `manifest.json`,
+  `triggers.json`, `fast_path.json` and `evals/cases.jsonl`. `Cascode.Tier.Skills` loads skill folders into the loop.
+- The plan's checks: the six starter skills (`priv/skills/`) and the example (`test/fixtures/skills/order-desk`) pass
+  the `skills-ref` validator; the compiled tree decides exactly like the interpreted one on the example's 249 cases,
+  recorded from the Python order desk, and on 18,000 random pairs of a fast-path and an input; a stale skill is
+  refused and its inputs go to the next tier. All 29 Elixir tests pass on 1.14.0 and 1.18.4.
+- The choices made on the way are S-313. Not built: shadow running of a stale skill, and parameters for actions (an
+  answer is an action's name). The starter skills have not been tried with a model; their tools come in step 4.
+- This machine has Elixir 1.18.4 and OTP 27.3.4 in `~/.local/lib`, linked in `~/.local/bin`.
+
+### Step 4 as of 2026-12-18
+
+- `Cascode.Tier.System2` starts a backend over ACP for each decision the other tiers abstain from. The backend reaches
+  the model and the tools only through two addresses on 127.0.0.1 that Cascode serves, so the caps, the context
+  manager, the ledger's steps and the gateway's key are Cascode's, whichever backend runs.
+- The plan's checks: 26 new tests run it against a scripted ACP agent and a scripted model, offline (55 in all, on
+  1.14.0 and 1.18.4). Live, OpenCode 1.19.6 on the local Qwen4 35B, through the gateway, finished two small tasks
+  correctly in about 49 s each, with every step in the ledger: an order's total confirmed by a sub-agent (7 model
+  calls), and a ship-or-hold decision with a tool found through `find_tools` (12). From the second turn on the model
+  server re-read 77 to 152 tokens of about 1,000: the unchanged start is reused.
+- OpenCode needs no internet here: the same run passes with only a loopback network.
+- The choices made on the way are S-314. Not built: the model's own plan and facts in the scratchpad, prefill, recall
+  before each turn, OpenTelemetry spans, promotion of tools, other backends. The Cognee client was written from the
+  pinned source and tested against a stub, not yet against a running Cognee.
+- The `ledger` tool shows past outcomes and taught answers only with the tier's option `outcomes: true`. Off by
+  default, because no reward or label may reach a decision (S-315).
+
+### Next: options to test (Pete, 2026-12-18)
+
+"After we get everything working there's a couple optimization/options spaces I wanted to play around with, run some
+tests... Open code vs Qwencode, and either way, system prompts for what we are trying to accomplish." Both are options
+of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. Two things the live runs showed:
+
+- A tool from `find_tools` is loaded for one turn, as the plan says, so using it twice cost two more turns. Keeping it
+  for the rest of the run would cost the prompt cache nothing.
+- The model spent its last two turns looking for a tool to file its answer with: the prompt should say the answer is
+  recorded for it.
+
 ## Open technical questions (from the plan)
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
-- Which ACP client for Elixir: `ex_mcp`, `acpex` or a small one of our own (Substrate #80 lists them)? Step 4 needs the answer; step 2 does not.
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
 - No Elixir OTLP receiver is assumed: Morphogen's step 7 writes a small OTLP/HTTP endpoint against a pinned OTLP spec version.
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
