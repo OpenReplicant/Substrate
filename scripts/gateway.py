@@ -50,7 +50,10 @@ def caller_key(secret: str, caller: str) -> str:
 # the agent you talk to (graphboard's Claude Code session, S-231) is a caller too: NIM only, never the Claude login;
 # graphboard's benchmarks (LongMemEval, S-241) answer and judge on NIM's free models, counted apart from the agent
 # the local chat model on the CPU (compose's local-llm, S-288) may be the agent's small model or System 2
+# private tasks (S-316) go with a key of their own that reaches the local chat model and nothing else: the second check,
+# after Cascode's own, that nothing private leaves this machine
 CALLERS = {"morphogen:judge": ("openai", "nim"), "cascode:decide": ("openai", "nim", "local-llm"),
+           "cascode:private": ("local-llm",),
            "dogfood:claude-code": ("nim", "local-llm"), "graphboard:bench": ("nim",)}
 LOCAL = ("openai", "local-llm")
 FIXED_KEYS = {"cascode:decide": "CASCODE_GATEWAY_KEY"}   # keys read from .env by the gateway and the caller

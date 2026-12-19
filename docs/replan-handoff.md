@@ -16,9 +16,9 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | --- | --- | --- |
 | 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
 | 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
-| 3 | Cascode: skill standard v0.1 | built, checks pass; on Cascode branch `skill-standard-v0.1`, not merged (see below) |
-| 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | built, checks pass; on the same branch, not merged (see below) |
-| 5 | Cascode: recipes and the privacy limit (**next**) | not started |
+| 3 | Cascode: skill standard v0.1 | built, checks pass; Cascode #24, open (see below) |
+| 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | built, checks pass; the same pull request (see below) |
+| 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; on Cascode branch `recipes-privacy` and Substrate branch `replan-step-5`, not merged (see below) |
 | 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 merged |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
@@ -73,6 +73,24 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
   pinned source and tested against a stub, not yet against a running Cognee.
 - The `ledger` tool shows past outcomes and taught answers only with the tier's option `outcomes: true`. Off by
   default, because no reward or label may reach a decision (S-315).
+
+### Step 5 as of 2026-12-19
+
+- The recipe table is `deploy/recipes.json`: five classes, three profiles, `local only` in force. `"profile"` in that
+  file is where Pete picks another. Cascode reads it (`Cascode.System2.Recipes`); nothing in Substrate runs the loop yet.
+- A task is private unless its input says `"private" => false`. A private task and its sub-agents reach only
+  `local-llm`: Cascode checks every request as it leaves, and sends it with the key of a new gateway caller,
+  `cascode:private`, that Bifrost holds to `local-llm` too.
+- A task that is not private gets no memory, workspace, catalog tool or ledger entry that may hold private data, unless
+  it was said to be open.
+- The plan's check: 9 new tests (64 in all, on 1.14.0 and 1.18.4) run every profile with a private and an unmarked task
+  and look at what reached the gateway. Bifrost itself, asked directly with the private key, refuses NIM (403), also as
+  a fallback (the ordinary key's fallback is answered), and allows nothing when no local model is configured. Live, under
+  `best quality`, a private coding task ran on the local Qwen and an open one on NIM.
+- Cascode is developed and tested on one Elixir, 1.18.4 on OTP 27.3.4 (S-317). The 1.14 results above are history.
+- The choices made on the way are S-316. Not built: labels on stored memory and on each input's source, classifiers
+  that raise a label, a recipe that names its harness (there is one), tools for files, shell and git, the
+  `researcher` agent, and learning which recipe scores best.
 
 ### Next: options to test (Pete, 2026-12-18)
 
