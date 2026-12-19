@@ -14,10 +14,10 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 
 | Step | What | State |
 | --- | --- | --- |
-| 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | in progress, see below |
-| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | **next** |
-| 3 to 5 | Cascode: skill standard v0.1, the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
-| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | not started |
+| 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
+| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done, waiting for Pete to merge Cascode #23 (see below) |
+| 3 to 5 | Cascode: skill standard v0.1 (**next**), the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
+| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 (draft) |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -26,28 +26,22 @@ nearest case at the same settings.
 
 Scopes were corrected on 2026-12-19 (Pete: "cascode is the cascading agent loop... sort the rest where it belongs"):
 Cascode is only the loop, and supervision, placement, proxies, telemetry intake and KPI matching belong to Morphogen.
-Supervision-skeleton code written earlier as Cascode's step 2 belongs to Morphogen's step 6 and is moving to a
-Morphogen branch.
+Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (draft, folder `system/`), as
+the start of Morphogen's step 6. It does not depend on Cascode yet.
 
-### Step 1 as of 2026-12-19
+### Step 2 as of 2026-12-19
 
-- **Tags, made but not pushed.** The session that made them could not push tags (only its working branch). Pete, or
-  any session allowed to push tags, runs in each clone (tag on that repository's main as of 2026-12-19):
-
-  ```
-  git -C cascode    tag -a archive/python-1  af44785 -m "Archived 2026-12-19: main before the OpenReplicant re-plan (Substrate S-312)"
-  git -C morphogen  tag -a archive/rebuild-7 903bbc0 -m "Archived 2026-12-19: main before the OpenReplicant re-plan (Substrate S-312)"
-  git -C graphboard tag -a archive/app-1     9449766 -m "Archived 2026-12-19: main before the OpenReplicant re-plan (Substrate S-312)"
-  git -C substrate  tag -a archive/scripts-1 f518835 -m "Archived 2026-12-19: main before the OpenReplicant re-plan (Substrate S-312)"
-  ```
-
-  then `git push origin archive/<name>` in each. The plan's check for step 1 is that these tags exist on GitHub.
-- **Pull requests (branch `claude/project-thread-mk8drg` in each repository), for Pete to merge:** Substrate #81 (this
-  file, the plan, S-312, the README note), Cascode #22, Graphboard #21, Morphogen #147 (README notes).
-- **Morphogen #147's `judge / judge` check fails** before judging anything: it cannot clone the held-out cases
-  repository (`OpenReplicant/morphogen-judge`), as if `MORPHOGEN_CASES_TOKEN` had expired or lost access. Main's own
-  merged pull requests (#142 to #144) passed this check, so the secret, not the README change, is the likely cause. Only
-  Pete can renew the secret; the check retires with the old judge anyway (build step 9).
+- **Cascode #23** (branch `claude/project-thread-pnbkrc`): `mix test` passes offline (16 tests), and CI runs it on
+  Elixir 1.14/OTP 25 and 1.18.4/OTP 27.3.4. The replay check passes: `test/fixtures/python_replay.jsonl`, recorded
+  with the Python ExactCache and NearestCase by `scripts/replay/record_python_ledger.py` (Python Cascode writes no
+  per-decision ledger of its own), gets the same tier, action and confidence at all 300 steps.
+- The loop is a value with no processes (`Cascode.new/1`, `decide/2`, `teach/4`, `outcome/3`), so a Morphogen cell
+  can embed one. The ledger's entries are `decision`, `taught` and `outcome`.
+- **Elixir in the cloud container:** Ubuntu's packages (Elixir 1.14.0, OTP 25.3). builds.hex.pm and GitHub release
+  downloads are blocked there, so no Hex packages can be fetched; the code has no dependencies yet.
+- **Morphogen's `judge / judge` check** still fails on every pull request (#147, #148) before judging anything: it
+  cannot clone `OpenReplicant/morphogen-judge`, so `MORPHOGEN_CASES_TOKEN` likely needs renewing. Only Pete can; the
+  check retires with the old judge (build step 9).
 
 ## Open technical questions (from the plan)
 
@@ -57,7 +51,6 @@ Morphogen branch.
 - No Elixir OTLP receiver is assumed: Morphogen's step 7 writes a small OTLP/HTTP endpoint against a pinned OTLP spec version.
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
 - When Viewspace's NATS package gets built (off the MVP's path).
-- Elixir and Erlang are not installed in the cloud container this was written in; step 2 needs them (ask Pete before installing).
 
 ## Where earlier work sits
 
