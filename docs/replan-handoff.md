@@ -71,8 +71,8 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
 - The choices made on the way are S-314. Not built: the model's own plan and facts in the scratchpad, prefill, recall
   before each turn, OpenTelemetry spans, promotion of tools, other backends. The Cognee client was written from the
   pinned source and tested against a stub, not yet against a running Cognee.
-- **For Pete to decide:** the plan has the `ledger` tool show past outcomes; it hides them (and what was taught),
-  because no reward or label may reach a decision.
+- The `ledger` tool shows past outcomes and taught answers only with the tier's option `outcomes: true`. Off by
+  default, because no reward or label may reach a decision (S-315).
 
 ### Next: options to test (Pete, 2026-12-18)
 
