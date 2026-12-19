@@ -19,8 +19,8 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | 3 | Cascode: skill standard v0.1 | done: Cascode #24 merged (see below) |
 | 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | done: Cascode #24 and Substrate #85 merged (see below) |
 | 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; Cascode #25 and Substrate #86, open (see below) |
-| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | built, checks pass; Morphogen branch `system-step-6`, not pushed (see below) |
-| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | built, checks pass on made traces; the same branch (see below) |
+| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | built, checks pass; Morphogen #149, open (see below) |
+| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | built, checks pass on made and on recorded traces; the same PR (see below) |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -106,11 +106,14 @@ merge #25 first. If #25 is squashed, or its branch is deleted before the merge, 
 - **Step 7's check:** a fixture with three incidents gives exactly the expected breaches, at seconds worked out by hand,
   and the clean one, which holds two near misses, gives none. On 200 random runs the evaluator agrees with the plain
   definition. From an HTTP request to a plan in a cell's ledger is one test.
-- **The fixtures are made, not recorded** (`test/fixtures/make.exs`). A real recording needs an OpenTelemetry Collector,
-  which is not in compose: its image has to be downloaded, so it waits for Pete's yes. It is also what turns
-  components' protobuf into the JSON the receiver reads. Until it runs, no component's telemetry reaches Morphogen.
+- **Step 7 on recorded traces (S-320):** Bifrost v2.3.2 through the OpenTelemetry Collector 0.167.0 into Morphogen,
+  221 embedding requests with the model stopped in the middle. Morphogen reported the breach and its end at the seconds
+  that the client's own log gives. The recording is `test/fixtures/traces-recorded.jsonl.gz`; the two incident fixtures
+  are still made (`test/fixtures/make.exs`). A pattern about requests must select `span_kind` `server` (S-320).
+- **Not wired yet:** nothing in compose sends traces to Morphogen. The gateway's `otel` plugin, the Collector and
+  Morphogen itself go into compose with step 8. Cognee has not been recorded.
 - The KPI file's format is in `Morphogen.Kpi`. No targets are set: nothing is watched until Pete names some.
-- The choices made on the way are S-318 and S-319. Not built: carrying a plan out (a plan is only reported), metrics and
+- The choices made on the way are S-318 to S-320. Not built: carrying a plan out (a plan is only reported), metrics and
   logs, windows that survive a restart (a restarted evaluator starts empty), signed KPI files.
 - Known gap in Cascode: if a cell is killed while System 2 waits for the model, that run stops only at its next step.
 
