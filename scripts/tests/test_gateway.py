@@ -6,6 +6,7 @@ It should:
 - refuse calls without a key, keep no message content, and carry no secret (only env.NAME references or derived keys)
 - give no caller a key when GATEWAY_KEY_SECRET is unset
 - hold the dual-process harness to its decider and NIM (S-223)
+- hold private tasks to the local chat model, and agree with the recipe table on what is local (S-316)
 
     python3 scripts/tests/test_gateway.py
 """
@@ -75,6 +76,21 @@ def main():
           and lk["dogfood:claude-code"].get("local-llm") == ["regex:.*"] and "local-llm" in lk["cascode:decide"]
           and "local-llm" not in lk["morphogen:judge"] and "local-llm" not in lk["graphboard:bench"]
           and "local-llm" not in gateway.render(env)["providers"], lk)
+    private = [p["provider"] for k in every["governance"]["virtual_keys"] if k["name"] == "cascode:private" for p in k["provider_configs"]]
+    check("private tasks reach the local chat model and nothing else, and nothing at all without one (S-316)",
+          private == ["local-llm"] and provs(bk["cascode:private"]) == {}, private)
+    check("what counts as local is served by this compose file (S-316)",
+          all(every["providers"][p]["network_config"]["base_url"] == f"http://{host}:8080" for p, host in
+              (("openai", "decider"), ("local-llm", "local-llm"))) and set(gateway.LOCAL) == {"openai", "local-llm"})
+    table = json.loads((ROOT / "deploy/recipes.json").read_text())
+    models = [(c, p, m) for c, r in table["classes"].items() for p, m in r["models"].items()]
+    check("the recipe table's local providers are the private key's", table["local"] == private, table["local"])
+    check("every class has the three profiles, and its local only model is local (S-316)",
+          table["profile"] in ("local only", "cheapest", "best quality")
+          and all(set(r["models"]) == {"local only", "cheapest", "best quality"} for r in table["classes"].values())
+          and all(m.split("/")[0] in private for _, p, m in models if p == "local only"), models)
+    check("every recipe's model is one the harness may call, with a price",
+          all(m.split("/")[0] in gateway.CALLERS["cascode:decide"] and m in table["prices"] for _, _, m in models), models)
     check("the harness's key is read from .env (a container cannot derive one)", dk["value"] == "env.CASCODE_GATEWAY_KEY")
     bare = gateway.render({k: v for k, v in env.items() if k != "GATEWAY_KEY_SECRET"})
     check("no keys without GATEWAY_KEY_SECRET", bare["governance"]["virtual_keys"] == [])
