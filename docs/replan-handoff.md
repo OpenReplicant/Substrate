@@ -197,6 +197,10 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
   draft. A2A suits whole agents that keep their own model, tools and caps, so Cascode could not count or limit their
   steps.
 
+- **How a cell's parts connect** (Pete, 2026-12-19: "think about the idea of what Cascode and Morphogen are meant to do/be"):
+  Runic against plain Elixir, before step 9. That test, the promotion rules, the judge's red and blue team, other machines
+  and the research agent are in [research/growing-cells-2026-12-19.md](research/growing-cells-2026-12-19.md).
+
 ## Open technical questions (from the plan)
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
