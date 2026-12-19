@@ -5,27 +5,29 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 - **The plan:** [replan-2026-12-18.md](replan-2026-12-18.md) (a copy of the Claude Doc, which Pete may keep editing).
 - **The decision:** S-312 in [../DECISIONS.md](../DECISIONS.md), with Pete's own words.
 - **Pete's six answers (2026-12-19):** rebuild Cascode and Morphogen in place with clear archive tags; the llama.cpp
-  build already tuned for the GTX 1070 runs the assistant, and engine and context length are Cascode's to tune;
+  build already tuned for the GTX 1070 runs the assistant, and engine and context length are Morphogen's to tune;
   self-adoption and audit grading are toggles Pete owns, kept away from the agent; the judge becomes a CI runner that
   can gate any repository on any forge, with a full overhaul; the research loop returns as Morphogen's agent for
   finding candidates (morphological cataloguing).
 
 ## Build steps
 
-Numbered as in the plan sorted to the split Pete confirmed on 2026-12-19 ("cascode is the cascading agent loop"):
-steps 2 to 5 build Cascode, the loop on its own, and steps 6 to 9 build Morphogen on top of it. That version of the
-plan is on branch `claude/project-thread-p953el` until Pete merges it.
-
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
-| 2 | The Cascode loop: a library that takes one input and returns a decision; tiers (exact cache, rule match, nearest case, abstain) and an append-only, hash-chained ledger | done, waiting for Pete to merge Cascode #23 |
-| 3 | Skill standard v0.1 | **next** |
-| 4 to 5 | the System 2 tier over ACP (OpenCode first), recipes, profiles and the privacy limit | not started |
-| 6 | Morphogen's supervision skeleton | started: Morphogen #148 (draft) holds the cell behaviour, placement, proxies, Observe and Match moved out of Cascode |
-| 7 to 12 | Morphogen's watching, the first job end to end, the judge cell, growing `triage`, Morphogen's agents, graphboard as packs | not started |
+| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done, waiting for Pete to merge Cascode #23 (see below) |
+| 3 to 5 | Cascode: skill standard v0.1 (**next**), the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
+| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 (draft) |
+| 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
-Each step ends with the checks the plan lists; the next step starts only when they pass.
+Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
+passes offline, and replaying a ledger recorded by Python Cascode gives the same decisions from exact cache and
+nearest case at the same settings.
+
+Scopes were corrected on 2026-12-19 (Pete: "cascode is the cascading agent loop... sort the rest where it belongs"):
+Cascode is only the loop, and supervision, placement, proxies, telemetry intake and KPI matching belong to Morphogen.
+Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (draft, folder `system/`), as
+the start of Morphogen's step 6. It does not depend on Cascode yet.
 
 ### Step 2 as of 2026-12-19
 
@@ -37,15 +39,16 @@ Each step ends with the checks the plan lists; the next step starts only when th
   can embed one. The ledger's entries are `decision`, `taught` and `outcome`.
 - **Elixir in the cloud container:** Ubuntu's packages (Elixir 1.14.0, OTP 25.3). builds.hex.pm and GitHub release
   downloads are blocked there, so no Hex packages can be fetched; the code has no dependencies yet.
-- **Morphogen #148** (draft, branch `claude/project-thread-pnbkrc`, folder `system/`): the supervision code first
-  built in Cascode, moved as it was, as the start of Morphogen's step 6. It does not depend on Cascode yet.
+- **Morphogen's `judge / judge` check** still fails on every pull request (#147, #148) before judging anything: it
+  cannot clone `OpenReplicant/morphogen-judge`, so `MORPHOGEN_CASES_TOKEN` likely needs renewing. Only Pete can; the
+  check retires with the old judge (build step 9).
 
 ## Open technical questions (from the plan)
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
-- Which ACP client for Elixir: `ex_mcp`, `acpex` or a small one of our own (Substrate #80 lists them)? Step 4 (the System 2 tier) needs the answer.
+- Which ACP client for Elixir: `ex_mcp`, `acpex` or a small one of our own (Substrate #80 lists them)? Step 4 needs the answer; step 2 does not.
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
-- No Elixir OTLP receiver is assumed: step 7 writes a small OTLP/HTTP endpoint against a pinned OTLP spec version.
+- No Elixir OTLP receiver is assumed: Morphogen's step 7 writes a small OTLP/HTTP endpoint against a pinned OTLP spec version.
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
 - When Viewspace's NATS package gets built (off the MVP's path).
 
@@ -61,7 +64,7 @@ The plan's table "What carries over and what retires" says what each piece becom
 | Substrate branch `claude/project-thread-hc4pbw` (no pull request) | the manager set up to talk and do short tasks; claims S-308 to S-311 | not merged; its S-numbers clash with #79's |
 | Cascode #20, Graphboard #20 (`claude/project-thread-h09o5x`) | dated direction notes; Graphboard's mapper, blueprint and catalog skills | adapt: the skills move to Morphogen |
 | Morphogen #145 (`claude/project-thread-h09o5x`) | held-out tests behind a wall; the keeper's map and Elixir catalog | adapt: its picks serve cell runners; the wall rule stays |
-| Morphogen #146 (`claude/project-thread-sqj3aa`) | the keeper plan's phases (`docs/keeper-plan.md`) | adapt: folds into build steps 9 to 11 |
+| Morphogen #146 (`claude/project-thread-sqj3aa`) | the keeper plan's phases (`docs/keeper-plan.md`) | adapt: folds into build steps 6, 7, 9 and 11 |
 | Viewspace #7 (`claude/live-state-plan`) | the NATS live-state package plan | keep, off the MVP's path |
 
 Earlier design documents:
