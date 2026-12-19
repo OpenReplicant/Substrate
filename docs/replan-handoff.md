@@ -15,9 +15,10 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
-| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done, waiting for Pete to merge Cascode #23 (see below) |
-| 3 to 5 | Cascode: skill standard v0.1 (**next**), the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
-| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 (draft) |
+| 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
+| 3 | Cascode: skill standard v0.1 | built, checks pass; on Cascode branch `skill-standard-v0.1`, not merged (see below) |
+| 4 to 5 | Cascode: the System 2 tier (**next**) (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager), recipes and the privacy limit | not started |
+| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 merged |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -26,7 +27,7 @@ nearest case at the same settings.
 
 Scopes were corrected on 2026-12-19 (Pete: "cascode is the cascading agent loop... sort the rest where it belongs"):
 Cascode is only the loop, and supervision, placement, proxies, telemetry intake and KPI matching belong to Morphogen.
-Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (draft, folder `system/`), as
+Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (merged, folder `system/`), as
 the start of Morphogen's step 6. It does not depend on Cascode yet.
 
 ### Step 2 as of 2026-12-19
@@ -42,6 +43,18 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
 - **Morphogen's `judge / judge` check** still fails on every pull request (#147, #148) before judging anything: it
   cannot clone `OpenReplicant/morphogen-judge`, so `MORPHOGEN_CASES_TOKEN` likely needs renewing. Only Pete can; the
   check retires with the old judge (build step 9).
+
+### Step 3 as of 2026-12-18
+
+- The standard is `s1-specs/skill-standard.md` in Cascode: SKILL.md plus `system1/` with `manifest.json`,
+  `triggers.json`, `fast_path.json` and `evals/cases.jsonl`. `Cascode.Tier.Skills` loads skill folders into the loop.
+- The plan's checks: the six starter skills (`priv/skills/`) and the example (`test/fixtures/skills/order-desk`) pass
+  the `skills-ref` validator; the compiled tree decides exactly like the interpreted one on the example's 249 cases,
+  recorded from the Python order desk, and on 18,000 random pairs of a fast-path and an input; a stale skill is
+  refused and its inputs go to the next tier. All 29 Elixir tests pass on 1.14.0 and 1.18.4.
+- The choices made on the way are S-313. Not built: shadow running of a stale skill, and parameters for actions (an
+  answer is an action's name). The starter skills have not been tried with a model; their tools come in step 4.
+- This machine has Elixir 1.18.4 and OTP 27.3.4 in `~/.local/lib`, linked in `~/.local/bin`.
 
 ## Open technical questions (from the plan)
 
