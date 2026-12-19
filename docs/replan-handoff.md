@@ -87,6 +87,7 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
   and look at what reached the gateway. Bifrost itself, asked directly with the private key, refuses NIM (403), also as
   a fallback (the ordinary key's fallback is answered), and allows nothing when no local model is configured. Live, under
   `best quality`, a private coding task ran on the local Qwen and an open one on NIM.
+- Cascode is developed and tested on one Elixir, 1.18.4 on OTP 27.3.4 (S-317). The 1.14 results above are history.
 - The choices made on the way are S-316. Not built: labels on stored memory and on each input's source, classifiers
   that raise a label, a recipe that names its harness (there is one), tools for files, shell and git, the
   `researcher` agent, and learning which recipe scores best.
