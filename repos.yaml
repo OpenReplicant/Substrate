@@ -1,6 +1,6 @@
 # The projects the stack is made of, each pinned to the commit it runs (S-226, S-230). scripts/up.sh builds from these
-# pins, so moving one makes a new image at the next start; scripts/tests/check_pins.sh checks them. It also clones the
-# first four into repos/, where the assistant reads them.
+# pins, so moving one makes a new image at the next start; scripts/tests/check_pins.sh checks them. It also clones
+# graphboard, cascode, morphogen and viewspace into repos/, where the assistant reads them.
 
 # Cascode at the core (S-312). Its pin is Morphogen's: the dependency in system/mix.exs.
 cascode:
