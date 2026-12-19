@@ -180,21 +180,30 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
   same contract and the same tests, written in both by the same model, the local Qwen first. Mixing needs nothing new:
   both compile to the BEAM, `mix` builds `src/*.erl`, and a cell only has to meet Morphogen's behaviour and messages.
   What works stays in Elixir; the choice is for new actors, above all those Morphogen's builder writes (step 11).
-- **A benchmark of our own: the same tasks in Erlang, Elixir and Gleam** (Pete, 2026-12-19: "we could contribute to the
-  field by authoring our own head-to-head benchmark between the two, and maybe throw Gleam in as control? maybe something
-  Morphogen can do is build novel benchmarks"). It is the test above, made to be published; a web search on 2026-12-19
-  found no such comparison. One contract and one hidden test suite per task, which calls the compiled module on the BEAM,
-  so the same tests judge all three; several runs per task and language, compared task by task. Gleam is a third arm
-  more than a control: it adds static types and has the least code to learn from. Start small, with the cells Morphogen
-  needs anyway. For Morphogen it is the judge's own work (contracts, held-out tests, repeated runs), so it waits for
-  step 9.
+- **A benchmark of our own: the same problems in Erlang and Elixir** (Pete, 2026-12-19: "we could contribute to the field
+  by authoring our own head-to-head benchmark between the two"; "maybe something Morphogen can do is build novel
+  benchmarks"; "leave Gleam out of the tests then and measure cleanly between Erlang & Elixir, see if we can get the same
+  problems expressed"). It is the test above, made to be published; a web search on 2026-12-19 found no such comparison.
+  One contract and one hidden test suite per task, which calls the compiled module on the BEAM, so the same tests judge
+  both; several runs per task and language, compared task by task. Start small, with the cells Morphogen needs anyway.
+  For Morphogen it is the judge's own work (contracts, held-out tests, repeated runs), so it waits for step 9.
+- **A smaller harness, or none, or one in a container of its own** (Pete, 2026-12-19: "we can test an alternative/smaller
+  harness for Morphogen or decouple it & spin up any harness in another container (via A2A?)"). OpenCode is about 220 of
+  the image's 281 MB, and Cascode uses only its loop: its tools, memory, project files and compaction are switched off,
+  and the tools, prompt, context and caps are Cascode's. So the first option to test is a backend in Cascode that calls
+  the model and the tools itself, against OpenCode on the same messages and model: answers, time, tokens. `triage` has no
+  tools and needs no harness at all. For harnesses with tools of their own (Claude Code, Qwen Code) as coding workers, a
+  container each is right. The contract there is ACP, which Cascode speaks over stdio; its remote transport is still a
+  draft. A2A suits whole agents that keep their own model, tools and caps, so Cascode could not count or limit their
+  steps.
 
 ## Open technical questions (from the plan)
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
-- When Viewspace's NATS package gets built (off the MVP's path).
+- Viewspace's live state: NATS with JetStream, or Phoenix (Pete, 2026-12-19: "still debating"). Viewspace comes in later as
+  the desktop; off the MVP's path.
 
 ## Where earlier work sits
 
