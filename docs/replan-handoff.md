@@ -16,10 +16,11 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | --- | --- | --- |
 | 1 | Freeze the old lines: archive tags, the S-312 row, READMEs pointing to the plan | done: the four PRs merged and the archive tags are on GitHub |
 | 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
-| 3 | Cascode: skill standard v0.1 | built, checks pass; Cascode #24, open (see below) |
-| 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | built, checks pass; the same pull request (see below) |
-| 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; on Cascode branch `recipes-privacy` and Substrate branch `replan-step-5`, not merged (see below) |
-| 6 to 7 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates), then watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | step 6 started: Morphogen #148 merged |
+| 3 | Cascode: skill standard v0.1 | done: Cascode #24 merged (see below) |
+| 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | done: Cascode #24 and Substrate #85 merged (see below) |
+| 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; Cascode #25 and Substrate #86, open (see below) |
+| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | built, checks pass; Morphogen #149, open (see below) |
+| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | built, checks pass on made and on recorded traces; the same PR (see below) |
 | 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -29,7 +30,7 @@ nearest case at the same settings.
 Scopes were corrected on 2026-12-19 (Pete: "cascode is the cascading agent loop... sort the rest where it belongs"):
 Cascode is only the loop, and supervision, placement, proxies, telemetry intake and KPI matching belong to Morphogen.
 Supervision-skeleton code written earlier as Cascode's step 2 moved to Morphogen #148 (merged, folder `system/`), as
-the start of Morphogen's step 6. It does not depend on Cascode yet.
+the start of Morphogen's step 6.
 
 ### Step 2 as of 2026-12-19
 
@@ -92,6 +93,30 @@ the start of Morphogen's step 6. It does not depend on Cascode yet.
   that raise a label, a recipe that names its harness (there is one), tools for files, shell and git, the
   `researcher` agent, and learning which recipe scores best.
 
+### Steps 6 and 7 as of 2026-12-19
+
+Both are in Morphogen's `system/`, on branch `system-step-6`. It pins Cascode by commit, at the head of Cascode #25, so
+merge #25 first. If #25 is squashed, or its branch is deleted before the merge, the pin must move.
+
+- **Step 6's check:** killing any part brings it back, with the live map compared each time with what the processes
+  themselves say their parents are. Live, with Bifrost and the CPU embedder from compose: killing a proxy reconnected
+  it and left the container untouched; stopping and starting the container showed as down, then up.
+- A loop cell (`Morphogen.Cell.Loop`) is its ledger's only writer. Killed while deciding, it comes back with what it
+  was taught. The Cognee and Collector proxies are tested against stubs only.
+- **Step 7's check:** a fixture with three incidents gives exactly the expected breaches, at seconds worked out by hand,
+  and the clean one, which holds two near misses, gives none. On 200 random runs the evaluator agrees with the plain
+  definition. From an HTTP request to a plan in a cell's ledger is one test.
+- **Step 7 on recorded traces (S-320):** Bifrost v2.3.2 through the OpenTelemetry Collector 0.167.0 into Morphogen,
+  221 embedding requests with the model stopped in the middle. Morphogen reported the breach and its end at the seconds
+  that the client's own log gives. The recording is `test/fixtures/traces-recorded.jsonl.gz`; the two incident fixtures
+  are still made (`test/fixtures/make.exs`). A pattern about requests must select `span_kind` `server` (S-320).
+- **Not wired yet:** nothing in compose sends traces to Morphogen. The gateway's `otel` plugin, the Collector and
+  Morphogen itself go into compose with step 8. Cognee has not been recorded.
+- The KPI file's format is in `Morphogen.Kpi`. No targets are set: nothing is watched until Pete names some.
+- The choices made on the way are S-318 to S-320. Not built: carrying a plan out (a plan is only reported), metrics and
+  logs, windows that survive a restart (a restarted evaluator starts empty), signed KPI files.
+- Known gap in Cascode: if a cell is killed while System 2 waits for the model, that run stops only at its next step.
+
 ### Next: options to test (Pete, 2026-12-18)
 
 "After we get everything working there's a couple optimization/options spaces I wanted to play around with, run some
@@ -107,7 +132,6 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
-- No Elixir OTLP receiver is assumed: Morphogen's step 7 writes a small OTLP/HTTP endpoint against a pinned OTLP spec version.
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
 - When Viewspace's NATS package gets built (off the MVP's path).
 
