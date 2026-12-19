@@ -18,7 +18,7 @@
     },
     "short tool task": {
       "about": "a few steps with memory and read-only files, by the assistant itself",
-      "tools": ["recall", "note", "read", "ledger", "file_gap", "find_tools", "use_tool"],
+      "tools": ["recall", "note", "read", "delegate", "ledger", "file_gap", "find_tools", "use_tool"],
       "steps": 10,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",

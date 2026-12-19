@@ -28,8 +28,12 @@ home=$(env_value COGNEE_HOME || true); home=$(realpath -m "${home:-$HOME/.local/
 port=$(env_value COGNEE_PORT || true); port=${port:-8096}
 extractor=$(env_value EXTRACTOR_PORT || true); extractor=${extractor:-8093}
 embedder=$(env_value EMBEDDER_PORT || true); embedder=${embedder:-8094}
+# Cognee's two models, as its own process reaches them: by name on compose's network (S-321), or here on this machine's
+if [ "$here" = 1 ]; then extractor_url=http://127.0.0.1:$extractor embedder_url=http://127.0.0.1:$embedder
+else extractor_url=http://extractor:8080 embedder_url=http://embedder:8080; fi
 cognee_ui=$(env_value COGNEE_UI_PORT || true); cognee_ui=${cognee_ui:-8807}
 # Cascode's fact check on each extracted edge (graphboard_cognee/factcheck.py): a `cascode serve --skill skills/factcheck`
+# (in compose, an address on 127.0.0.1 is Cognee's own container: name a service on compose's network)
 factcheck=$(env_value FACTCHECK_URL || true); check=${factcheck:+ --cascode $factcheck}
 d=$(dirname "$home")
 while [ "$d" != / ]; do
@@ -74,12 +78,12 @@ GRAPH_DATABASE_PROVIDER=ladybug
 # Graph extraction is graphboard_cognee's NuExtract task; Cognee's LLM settings point at the same server for its
 # connection probe, and summaries come from the extraction, so no other model is called
 LLM_PROVIDER=custom
-LLM_ENDPOINT=http://127.0.0.1:$extractor/v1
+LLM_ENDPOINT=$extractor_url/v1
 LLM_MODEL=openai/NuExtract
 LLM_API_KEY=local
 SUMMARY_METHOD=from_extraction
 EMBEDDING_PROVIDER=openai_compatible
-EMBEDDING_ENDPOINT=http://127.0.0.1:$embedder/v1
+EMBEDDING_ENDPOINT=$embedder_url/v1
 EMBEDDING_MODEL=qwen3-embedding
 EMBEDDING_DIMENSIONS=1024
 EMBEDDING_API_KEY=local

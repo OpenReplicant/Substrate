@@ -7,6 +7,7 @@ It should:
 - give no caller a key when GATEWAY_KEY_SECRET is unset
 - hold the dual-process harness to its decider and NIM (S-223)
 - hold private tasks to the local chat model, and agree with the recipe table on what is local (S-316)
+- send traces, without content, only when the assistant runs, and not know the token its messages carry (S-321)
 
     python3 scripts/tests/test_gateway.py
 """
@@ -92,6 +93,14 @@ def main():
     check("every recipe's model is one the harness may call, with a price",
           all(m.split("/")[0] in gateway.CALLERS["cascode:decide"] and m in table["prices"] for _, _, m in models), models)
     check("the harness's key is read from .env (a container cannot derive one)", dk["value"] == "env.CASCODE_GATEWAY_KEY")
+    otel = lp.get("plugins", [])
+    check("traces go to the Collector, without content, only where the assistant runs",
+          [(p["name"], p["config"]["disable_content_logging"]) for p in otel] == [("otel", True)]
+          and "plugins" not in gateway.render(env), otel)
+    token = gateway.caller_key(env["GATEWAY_KEY_SECRET"], gateway.MESSAGES_TOKEN)
+    check("the token of a person's messages is no caller's key",
+          gateway.MESSAGES_TOKEN not in gateway.CALLERS and token not in json.dumps(lp))
+
     bare = gateway.render({k: v for k, v in env.items() if k != "GATEWAY_KEY_SECRET"})
     check("no keys without GATEWAY_KEY_SECRET", bare["governance"]["virtual_keys"] == [])
     check("the gateway logs the run's tag", "x-wb-run" in cfg["client"]["logging_headers"], cfg["client"]["logging_headers"])

@@ -7,6 +7,9 @@ morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   branch: main
   checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143 (gitsafe, held-out answers never beside a candidate, --tools)
+  # its system layer (system/, Elixir), which runs the assistant (S-321): a commit of its own, because the judge above
+  # stays at the old build until the new judge replaces it (re-plan step 9). scripts/lib.sh morphogen_system builds it
+  system: a805d5f2a4d230d899c0bac84335933df7555631   # 2026-12-19, step 8
 # graphboard, the map and memory (S-224, S-225, S-239). scripts/start.sh runs this commit (S-230).
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard

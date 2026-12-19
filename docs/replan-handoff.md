@@ -18,10 +18,11 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
 | 3 | Cascode: skill standard v0.1 | done: Cascode #24 merged (see below) |
 | 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | done: Cascode #24 and Substrate #85 merged (see below) |
-| 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; Cascode #25 and Substrate #86, open (see below) |
-| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | built, checks pass; Morphogen #149, open (see below) |
-| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | built, checks pass on made and on recorded traces; the same PR (see below) |
-| 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
+| 5 | Cascode: recipes, profiles and the privacy limit | done: Cascode #25 and Substrate #86 merged (see below) |
+| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | done: Morphogen #149 merged (see below) |
+| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | done: Morphogen #149 and Substrate #87 merged (see below) |
+| 8 | The first job end to end: the assistant in compose | built and run live; its check is Pete's use of it for real work (see below) |
+| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
 passes offline, and replaying a ledger recorded by Python Cascode gives the same decisions from exact cache and
@@ -95,8 +96,8 @@ the start of Morphogen's step 6.
 
 ### Steps 6 and 7 as of 2026-12-19
 
-Both are in Morphogen's `system/`, on branch `system-step-6`. It pins Cascode by commit, at the head of Cascode #25, so
-merge #25 first. If #25 is squashed, or its branch is deleted before the merge, the pin must move.
+Both are in Morphogen's `system/`, which pins Cascode by commit: merge Cascode first, and not squashed, or the pin must
+move.
 
 - **Step 6's check:** killing any part brings it back, with the live map compared each time with what the processes
   themselves say their parents are. Live, with Bifrost and the CPU embedder from compose: killing a proxy reconnected
@@ -110,12 +111,33 @@ merge #25 first. If #25 is squashed, or its branch is deleted before the merge, 
   221 embedding requests with the model stopped in the middle. Morphogen reported the breach and its end at the seconds
   that the client's own log gives. The recording is `test/fixtures/traces-recorded.jsonl.gz`; the two incident fixtures
   are still made (`test/fixtures/make.exs`). A pattern about requests must select `span_kind` `server` (S-320).
-- **Not wired yet:** nothing in compose sends traces to Morphogen. The gateway's `otel` plugin, the Collector and
-  Morphogen itself go into compose with step 8. Cognee has not been recorded.
-- The KPI file's format is in `Morphogen.Kpi`. No targets are set: nothing is watched until Pete names some.
+- The gateway's traces reach Morphogen in compose since step 8. Cognee's have not been recorded.
+- The KPI file's format is in `Morphogen.Kpi`. No targets are set; step 8 ships one provisional pattern.
 - The choices made on the way are S-318 to S-320. Not built: carrying a plan out (a plan is only reported), metrics and
   logs, windows that survive a restart (a restarted evaluator starts empty), signed KPI files.
 - Known gap in Cascode: if a cell is killed while System 2 waits for the model, that run stops only at its next step.
+
+### Step 8 as of 2026-12-19
+
+Branches: `replan-step-8` in Cascode and Substrate, `system-step-8` in Morphogen. Merge Cascode, then Morphogen (it pins
+Cascode's commit), then Substrate (it pins Morphogen's), none of them squashed. The choices are S-321; how to use it is
+in the README, "The assistant".
+
+- **Run live** on this machine, OpenCode with the local Qwen4 35B: a quick answer, a question answered from the files, a
+  fact noted in Cognee and recalled in a new conversation, and a question handed to the reader sub-agent. Times were 15
+  to 86 s a message, the longest with a cold model. Both ledgers verify, and each message has its class, recipe, cost,
+  time and result.
+- **A correction is learned:** after `/class`, and a restart of Morphogen, the same message was routed from the exact
+  cache, with no model call. Only the same words match; rules and nearest cases for the routing are step 10.
+- **An outage is reported:** with the chat model stopped, messages came back with the reason, after about 80 s of
+  OpenCode's own retries, and Morphogen logged the breach 14 s after the stop. That run showed that breaches were
+  reported to no one; they are now lines in the log.
+- **Still open, the plan's check:** Pete uses it for real work. The test messages were deleted from the ledgers and
+  Cognee, so the record starts with Pete's.
+- **Not built:** tools that change files or run commands (so `coder` only proposes), web search, Cascode's own traces,
+  a window in the desktop. A message cut off by a killed cell gets no result row. A restart of Morphogen forgets a
+  breach that is going on, and reports it again if it still is. `manager-triage`'s logged turns were not loaded as first
+  cases: they know two actions (reply, work), not the five classes.
 
 ### Next: options to test (Pete, 2026-12-18)
 

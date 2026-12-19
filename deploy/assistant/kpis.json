@@ -1,0 +1,6 @@
+{"patterns": [
+  {"name": "gateway-errors",
+   "select": {"all": [{"field": "resource.service.name", "eq": "gateway"}, {"field": "span_kind", "eq": "server"}]},
+   "aggregate": {"op": "share", "of": {"field": "status", "eq": "error"}},
+   "window_s": 300, "threshold": {"gt": 0.5}, "hold_s": 0}
+]}

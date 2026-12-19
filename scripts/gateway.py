@@ -30,6 +30,9 @@ OUT = ROOT / ".state/gateway/config.json"
 NAMES = ("GATEWAY_REQUESTS_PER_HOUR", "GATEWAY_KEY_SECRET",
          "GATEWAY_ADMIN_PASSWORD", "GATEWAY_PORT", "NVIDIA_API_KEY", "NIM_MODELS", "DECIDER_MODEL", "JUDGE_MODELS",
          "LOCAL_LLM_MODEL")
+# what the assistant's messages must carry (S-321): derived like a caller's key, but the gateway knows nothing of it. It
+# keeps anything else on this machine, the agent's container included, from writing as the person
+MESSAGES_TOKEN = "assistant:messages"
 
 
 def settings() -> dict[str, str]:
@@ -118,6 +121,10 @@ def render(env: dict[str, str]) -> dict:
                    # always allows loopback origins; the default, "*", let any site's page call it
                    "allowed_origins": [f"http://127.0.0.1:{env.get('GATEWAY_UI_PORT') or 8809}"]},
         "providers": providers,
+        # a trace of every request, without its content, to the Collector, for Morphogen to watch (S-320, S-321)
+        **({"plugins": [{"enabled": True, "name": "otel", "config": {
+            "service_name": "gateway", "collector_url": "http://collector:4318/v1/traces", "trace_type": "genai_extension",
+            "protocol": "http", "disable_content_logging": True}}]} if env.get("LOCAL_LLM_MODEL") else {}),
         # SQLite (S-228): the config store on the container's tmpfs, rebuilt from this file at every start, so no
         # stale rule outlives a restart (what `prune` did on Postgres); the call log in the volume gateway-logs
         "config_store": {"enabled": True, "type": "sqlite", "config": {"path": "/app/data/config.db"}},
@@ -195,6 +202,9 @@ def main() -> None:
     elif cmd == "key":                 # a caller's key, for the process that runs as it (start.sh exports it; never printed to a terminal)
         env = settings()
         name = sys.argv[2]
+        if name == MESSAGES_TOKEN:
+            print(caller_key(env["GATEWAY_KEY_SECRET"], name))
+            return
         if name not in CALLERS:
             sys.exit(f"no caller {name!r}; known: {', '.join(callers())}")
         print(f"{caller_value(env, name)}")

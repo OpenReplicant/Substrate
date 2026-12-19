@@ -7,14 +7,17 @@
 #   scripts/start.sh       # then the judge and the agent (profile agent), in this terminal
 #   scripts/down.sh        # all of it stops
 
-x-runtime: &runtime
+x-part: &part   # on compose's own network, where parts find each other by service name
   image: ${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}
   build: {context: ./runtime, dockerfile: Containerfile}
   pull_policy: never   # built here, never pulled
-  network_mode: host
   userns_mode: keep-id
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
+
+x-runtime: &runtime
+  <<: *part
+  network_mode: host
 
 x-learner: &learner
   <<: *runtime
@@ -207,19 +210,77 @@ services:
       interval: 5s
       retries: 60
 
+  # The assistant (S-321; the re-plan's first job, deploy/assistant): Morphogen's system layer, its `system:` commit in
+  # repos.yaml built as a release on the host (scripts/lib.sh morphogen_system), running two Cascode loops as cells,
+  # `triage` and `assistant`, and watching the gateway's traces. A person's messages come in on 127.0.0.1:ASSISTANT_PORT
+  # with a token (scripts/assistant.py). Its ledgers are in ASSISTANT_HOME. Of the host it sees only those, its release,
+  # deploy/ and, under /workspace, what its `read` tool may read; never the folder that holds .env. A single file there
+  # (DECISIONS.md) is the one that was there when the container started: restart it to see a newer one.
+  morphogen:
+    profiles: [assistant]
+    <<: *part
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      HOME: /tmp
+      LANG: C.UTF-8
+      MORPHOGEN_CONFIG: /substrate/deploy/assistant/assistant.exs
+      RELEASE_DISTRIBUTION: none
+      RELEASE_TMP: /tmp
+      ASSISTANT_HOME: ${ASSISTANT_HOME_DIR:-/nonexistent}
+      CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
+      ASSISTANT_PRIVATE_KEY:
+      ASSISTANT_TOKEN:
+      COGNEE_API_KEY: ${COGNEE_API_KEY:-}
+    command: ["/morphogen/bin/morphogen", "start"]
+    volumes:
+      - ${MORPHOGEN_SYSTEM:-/nonexistent}:/morphogen:ro
+      - ${ASSISTANT_HOME_DIR:-/nonexistent}:${ASSISTANT_HOME_DIR:-/nonexistent}
+      - .:/substrate/deploy:ro
+      - ../docs:/workspace/docs:ro
+      - ../scripts:/workspace/scripts:ro
+      - .:/workspace/deploy:ro
+      - ../README.md:/workspace/README.md:ro
+      - ../DECISIONS.md:/workspace/DECISIONS.md:ro
+      - ../repos/cascode:/workspace/repos/cascode:ro
+      - ../repos/graphboard:/workspace/repos/graphboard:ro
+      - ../repos/morphogen:/workspace/repos/morphogen:ro
+      - ../repos/viewspace:/workspace/repos/viewspace:ro
+    ports:
+      - "127.0.0.1:${ASSISTANT_PORT:-8092}:8097"
+    depends_on:
+      gateway: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8097/health"]
+      interval: 2s
+      retries: 60
+
+  # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (deploy/assistant/collector.yaml).
+  # On compose's network only.
+  collector:
+    profiles: [assistant]
+    image: ${COLLECTOR_IMAGE:-docker.io/otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    volumes:
+      - ./assistant/collector.yaml:/etc/otelcol/config.yaml:ro
+
   # The parts that run from their pinned checkouts (S-267): Cognee, the learner's services, the judge and the agent, in one
   # image (deploy/runtime: Ubuntu 24.04 like the host, so the environments scripts/up.sh and start.sh build on the host
   # with its /usr/bin/python3.12 run unchanged; uv's own Pythons, UV_PYTHON_DIR, are mounted read-only for the others).
-  # Each sees the folders it is given at their host paths and nothing else; the host's network, so the gateway, the
-  # models and Cognee keep their loopback addresses; the user's own id (keep-id, Podman), so what they write is the user's.
+  # Each sees the folders it is given at their host paths and nothing else; the host's network (but for Cognee, S-321), so
+  # the gateway, the models and Cognee keep their loopback addresses; the user's own id (keep-id, Podman), so what they write is the user's.
   # The folders come from the scripts, by name: run alone, compose gives them /nonexistent and the service fails to start.
 
-  # Cognee, the memory engine (S-246, S-247), at the repos.yaml pin with graphboard's plugins (graphboard_cognee), on
-  # 127.0.0.1:COGNEE_PORT. Its stores and settings (.env, written by scripts/up.sh, holding its user's password) are in
+  # Cognee, the memory engine (S-246, S-247), at the repos.yaml pin with graphboard's plugins (graphboard_cognee),
+  # published on 127.0.0.1:COGNEE_PORT, and on compose's network as cognee:8096 for the assistant (S-321). Its stores and settings (.env, written by scripts/up.sh, holding its user's password) are in
   # COGNEE_HOME; it calls only the two models above.
   cognee:
     profiles: [memory]
-    <<: *runtime
+    <<: *part
     restart: unless-stopped
     depends_on:
       extractor: {condition: service_healthy}
@@ -227,15 +288,17 @@ services:
     working_dir: ${COGNEE_HOME_DIR:-/nonexistent}
     environment:
       PYTHONPATH: ${SUBSTRATE_GRAPHBOARD:-/nonexistent}
-      NUEXTRACT_URL: http://127.0.0.1:${EXTRACTOR_PORT:-8093}/v1
-    command: ["sh", "-c", "exec \"$$0\"/bin/python -m graphboard_cognee.server --port \"$$1\" --extractor nuextract $$2",
-              "${COGNEE_VENV:-/nonexistent}", "${COGNEE_PORT:-8096}", "${COGNEE_FACTCHECK_ARGS:-}"]
+      NUEXTRACT_URL: http://extractor:8080/v1
+    command: ["sh", "-c", "exec \"$$0\"/bin/python -m graphboard_cognee.server --host 0.0.0.0 --port 8096 --extractor nuextract $$1",
+              "${COGNEE_VENV:-/nonexistent}", "${COGNEE_FACTCHECK_ARGS:-}"]
+    ports:
+      - "127.0.0.1:${COGNEE_PORT:-8096}:8096"
     volumes:
       - ${COGNEE_HOME_DIR:-/nonexistent}:${COGNEE_HOME_DIR:-/nonexistent}
       - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
       - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:${COGNEE_PORT:-8096}/health"]
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8096/health"]
       interval: 5s
       retries: 120
 

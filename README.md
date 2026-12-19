@@ -24,7 +24,8 @@ call from the agent, the harness and the judge carries its caller's key and is c
 extractor and embedder directly), the **decision model** (System 1, llama.cpp on the GPU,
 profile `decider`), the memory engine's **extractor** (NuExtract 2.0 2B) and **embedder** (Qwen3-Embedding
 0.6B), **Cognee** and the learner's two `cascode serve` services (profile `memory`), the **judge** and the **agent**
-(profile `agent`), and the desktop's web server (profile `desktop`). Cognee, the learners, the judge and the agent run
+(profile `agent`), the **assistant** with its trace collector (profile `assistant`), and the desktop's web server
+(profile `desktop`). Cognee, the learners, the judge and the agent run
 from their pinned checkouts in one image (`deploy/runtime`), each seeing only the folders it is given (S-267).
 
 ## Start
@@ -37,6 +38,7 @@ Needs git, `uv`, Python 3 and Podman (or Docker: `CONTAINER_ENGINE` in `.env`) w
     scripts/down.sh                           # stops all of it
 
     scripts/up.sh                             # the stack alone: gateway, decider, Cognee and its models, the learners
+    scripts/assistant.py                      # write to the assistant, once the stack is up
     SUBSTRATE_DRY=1 scripts/start.sh [ROOT]   # prepares everything, starts no container or agent, prints what would run
     AGENT_CONTAINER=0 scripts/start.sh [ROOT] # the agent on the host instead of in its container (S-266, S-267)
 
@@ -81,6 +83,26 @@ With `NVIDIA_API_KEY` set and no `graphboard.yaml` in ROOT, `start.sh` writes on
 NIM models (`AGENT_MODEL`, default `nim/nvidia/nemotron-3.5-super-vl-120b-a12b` (S-244), and `AGENT_SMALL_MODEL`; S-232),
 reached on the gateway's OpenAI-compatible `/v1`. OpenCode needs that model; with `AGENT_HARNESS=claude`, deleting
 ROOT's `graphboard.yaml` uses your Claude login.
+
+## The assistant
+
+The re-plan's first job (S-321): write to it about your projects with `scripts/assistant.py`. `scripts/up.sh` starts it
+when `LOCAL_LLM_MODEL` is set. It is configuration only (`deploy/assistant/`, `deploy/recipes.json`): Morphogen's system
+layer runs two Cascode loops, `triage`, which says which class of task a message is, and `assistant`, which does it with
+that class's recipe, hands work to sub-agents (`researcher`, `reader`, `coder`) and remembers through Cognee.
+
+    scripts/assistant.py                 # a conversation; /class, /good and /bad say how the last answer did
+    scripts/assistant.py "a question"    # one message
+    scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
+
+- **What it can do:** read this project's docs, scripts and repositories, remember, and propose. It cannot change a file,
+  run a command or use the web.
+- **Private:** every message counts as private, so only the model on this machine sees it.
+- **Routing starts blank:** the model sorts each message until you correct it. A message you corrected is sorted from
+  memory the next time, without the model.
+- **The record:** two ledgers in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold the class, recipe,
+  cost, time and result of every message.
+- **The first start** builds Morphogen's system layer and needs Elixir 1.18.4 on OTP 27.3.4 (`mix`).
 
 ## Memory (Cognee)
 
@@ -164,7 +186,7 @@ linked tool only when it is read-only and takes no arguments. One Caddy origin s
   (`meter-open|meter-close RUN_ID`).
 - `scripts/test.sh`: the offline tests (no stack, no keys). A pin that lacks what the agent's instructions rely on is a
   warning there; `STRICT_PINS=1` makes it a failure.
-- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, extractor, embedder, desktop).
+- `scripts/down.sh` (`--volumes` also deletes the data, after asking), `scripts/logs.sh SERVICE` (gateway, decider, extractor, embedder, morphogen, desktop).
 - `deploy/dogfood-plugin/`: the agent's instructions, printed by a SessionStart hook (the agent's launch loads no CLAUDE.md).
 - `repos.yaml`: every part pinned to a commit; a swap is one pin.
 - `scripts/trials/manager/`: a labelled routing-decision trial.

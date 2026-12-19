@@ -26,6 +26,13 @@ for name in morphogen graphboard cascode cognee viewspace; do
   git -C "$repo" cat-file -e "$sha^{commit}" 2>/dev/null || warn "$name: pin $sha is not in $repo"
 done
 
+# the second commit of Morphogen, its system layer's (S-321), and that the assistant's configuration has what it uses there
+sha=$(awk '$1=="morphogen:"{m=1;next} m&&/^[a-z]/{exit} m&&$1=="system:"{print $2; exit}' "$ROOT/repos.yaml")
+if repo=$(clone morphogen Morphogen); then
+  git -C "$repo" grep -qF "MORPHOGEN_CONFIG" "$sha" -- system/lib 2>/dev/null ||
+    warn "morphogen's system layer pinned at $sha is missing or reads no MORPHOGEN_CONFIG (deploy/assistant)"
+fi
+
 # 2. features the instructions rely on: "repo|path|pattern|what relies on it"
 while IFS='|' read -r name sib path pattern why; do
   [ -n "$name" ] || continue

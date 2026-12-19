@@ -99,6 +99,26 @@ pinned() {
   echo "$_dir"
 }
 
+# Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on the host as a release, which holds its own
+# Erlang and so runs in the runtime image (Ubuntu 24.04 too). Needs mix (Elixir 1.18.4 on OTP 27.3.4) and, for a new
+# commit, GitHub, for its one dependency. Prints the release's folder.
+morphogen_system() {
+  _pin=$(part_field morphogen system)
+  _dir="$ROOT/.state/morphogen-system-$(echo "$_pin" | cut -c1-7)"
+  if [ ! -x "$_dir/bin/morphogen" ]; then
+    _mix=$(command -v mix || echo "$HOME/.local/bin/mix")
+    [ -x "$_mix" ] || { echo "$0: the assistant needs mix (Elixir 1.18.4 on OTP 27.3.4) to build Morphogen's system layer" >&2; exit 1; }
+    [ -d "$ROOT/repos/morphogen/.git" ] || git clone -q "$(part_field morphogen url)" "$ROOT/repos/morphogen" >&2
+    git -C "$ROOT/repos/morphogen" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/morphogen" fetch -q origin >&2
+    rm -rf "$_dir" "$_dir.src"; mkdir -p "$_dir.src"
+    git -C "$ROOT/repos/morphogen" archive "$_pin" system | tar -x -C "$_dir.src"
+    ( cd "$_dir.src/system" && PATH="$(dirname "$_mix"):$PATH" && export PATH MIX_ENV=prod LANG=C.UTF-8 &&
+      mix deps.get && mix release --path "$_dir.new" ) >&2 || { echo "$0: building Morphogen's system layer failed" >&2; exit 1; }
+    mv "$_dir.new" "$_dir"; rm -rf "$_dir.src"
+  fi
+  echo "$_dir"
+}
+
 # The judge's tools the agent may call (S-298): reading the map and the evidence, and probe (practice cases, never the
 # held-out answers). The judge's server serves these and no others (Morphogen's --tools), because the agent can reach
 # its port: judge, judge_change, measure (a score on the held-out answers at any commit), tune, improve and evidence_note
