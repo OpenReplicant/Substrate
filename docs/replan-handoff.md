@@ -72,7 +72,8 @@ Earlier design documents:
   [earlier/boards-build-plan-2026-12-12.md](earlier/boards-build-plan-2026-12-12.md): graphboard's boards design and
   build plan, copied from the project's shared folder (their latest versions, 2026-12-17). Older versions were in
   graphboard's `docs/` until its commit `9d0113e` removed them.
-- The Claude Doc "Plan the move: Morphogen, Cascode, Graphboard, Substrate" (2026-12-17), which the re-plan replaces.
+- [earlier/plan-the-move-2026-12-17.md](earlier/plan-the-move-2026-12-17.md): the Claude Doc "Plan the move: Morphogen,
+  Cascode, Graphboard, Substrate" (2026-12-17), which the re-plan replaces.
 - Per-thread working notes live in the Claude app's shared project folder (`.task-notes/`), outside git. They are
   unchecked claims; what they point to is the pull requests above. Two files from the Viewspace live-state thread
   (`viewspace-live.map.yaml`, `viewspace-live.catalog.yaml`) are only there.
