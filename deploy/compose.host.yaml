@@ -1,0 +1,29 @@
+# With MORPHOGEN_ON=host (S-322): Morphogen runs as a process on this machine and the rest stays in containers. This file
+# goes on top of compose.yaml. Only the traces need it: a rootless container on compose's network cannot reach this
+# machine's loopback, and Morphogen's receiver, which asks for no key, must not listen anywhere else. So the collector
+# writes to a socket in a folder it shares with trace-relay, which is on this machine's network and hands them on.
+# User 0 in both is you (rootless Podman), so that the folder is theirs.
+services:
+  morphogen:
+    profiles: [never]
+  collector:
+    user: "0:0"
+    command: ["--config=/etc/otelcol/config.yaml", "--config=/etc/otelcol/host.yaml"]
+    volumes:
+      - ./assistant/collector.host.yaml:/etc/otelcol/host.yaml:ro
+      - ../.state/traces:/traces
+    ports:
+      - "127.0.0.1:${COLLECTOR_PORT:-13133}:13133"
+  trace-relay:
+    image: ${COLLECTOR_IMAGE:-docker.io/otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83}
+    network_mode: host
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      OTLP_PORT: ${OTLP_PORT:-4318}
+    volumes:
+      - ./assistant/trace-relay.yaml:/etc/otelcol/config.yaml:ro
+      - ../.state/traces:/traces

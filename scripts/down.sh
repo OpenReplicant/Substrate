@@ -1,13 +1,12 @@
 #!/bin/sh
-# Stop the stack, by the runtime in .env. Data stays; `scripts/down.sh --volumes` deletes it (asks first).
+# Stop the stack, wherever Morphogen runs. Data stays; `scripts/down.sh --volumes` deletes the gateway's call log (asks first).
 set -eu
 . "$(dirname "$0")/lib.sh"
-
-for a in "$@"; do
-  if [ "$a" = "--volumes" ]; then
-    printf '%s' "Delete all data (the gateway's call log and the harness's traces)? Type yes: "
-    read -r answer
-    [ "$answer" = "yes" ] || { echo "Kept."; exit 1; }
-  fi
-done
-rt_down "$@"
+if [ "${1:-}" = --volumes ]; then
+  printf '%s' "Delete the gateway's call log? Type yes: "
+  read -r answer
+  [ "$answer" = yes ] || { echo "Kept."; exit 1; }
+fi
+systemctl --user stop "$UNIT" 2>/dev/null || true
+MORPHOGEN_ON=host   # its file names every service
+compose --profile '*' down --remove-orphans "$@"

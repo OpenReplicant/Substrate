@@ -1,0 +1,6 @@
+# On top of collector.yaml when Morphogen runs on the host: the traces go to trace-relay's socket instead.
+exporters:
+  otlp_grpc/relay: {endpoint: "unix:///traces/otlp.sock", tls: {insecure: true}}
+service:
+  pipelines:
+    traces: {exporters: [otlp_grpc/relay]}

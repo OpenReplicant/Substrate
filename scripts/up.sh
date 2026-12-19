@@ -1,59 +1,81 @@
 #!/bin/sh
-# The stack, in compose (S-267): the model gateway, the decider, Cognee's two models, Cognee and the learner's two
-# services; each waits for what it needs and the command returns when all answer. Idempotent: what runs is left alone.
-# The agent and its judge are scripts/start.sh's (it runs this first when something here does not answer).
+# Start the stack (deploy/compose.yaml) and wait until it answers. Safe to run again: what runs is left alone.
+# With MORPHOGEN_ON=host in .env, Morphogen runs on this machine, as a unit of your own systemd, and the rest in containers.
 #
-# With LOCAL_LLM_MODEL set, the assistant too (S-321): write to it with scripts/assistant.py.
-#
-#   scripts/up.sh                  # all of it
-#   scripts/up.sh --no-learner     # without the learner's two services (no SYSTEM2_MODEL)
-#   SUBSTRATE_DRY=1 scripts/up.sh  # prepare (the pinned checkouts, their environments, the settings), start nothing
+#   scripts/up.sh                # all the assistant needs; then scripts/assistant.sh
+#   scripts/up.sh SERVICE...     # and these: decider, cognee-ui
 set -eu
 . "$(dirname "$0")/lib.sh"
-learn=1
-for a in "$@"; do
-  case $a in --no-learner) learn=0 ;; *) echo "$0: unknown option $a" >&2; exit 2 ;; esac
+sh "$ROOT/scripts/settings.sh"
+for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
+  [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
 done
-graphboard=$(pinned graphboard)
-harness=$(pinned cascode)
-[ -d "$graphboard/skills/learner/adopt-term" ] || { echo "$0: the pinned graphboard has no skills/learner (Graphboard#11); bump its pin" >&2; exit 1; }
-harness_venv "$harness"
-python3 "$ROOT/scripts/gateway.py" render >/dev/null
-chat=$(env_value LOCAL_LLM_MODEL || true)
-# Cognee's environment and settings (scripts/memory.sh), then the folders compose gives the services, by name
-eval "$(sh "$ROOT/scripts/memory.sh")"
-lhome=$(env_value LEARNER_HOME || true); lhome=$(realpath -m "${lhome:-$(dirname "$COGNEE_HOME_DIR")/learner}")
-mkdir -p "$lhome/adopt-term" "$lhome/match-terms"; chmod 700 "$lhome"
-export COGNEE_HOME_DIR COGNEE_VENV COGNEE_FACTCHECK_ARGS LEARNER_HOME_DIR="$lhome" SUBSTRATE_GRAPHBOARD="$graphboard" \
-  SUBSTRATE_HARNESS="$harness" UV_PYTHON_DIR="$(uv_python_dir)"
-services="gateway extractor embedder cognee"
-[ -z "$(env_value DECIDER_MODEL || true)" ] || services="$services decider"
-# the assistant (S-321) and the Collector it watches the gateway through: with the local chat model, which its recipes name
-if [ -n "$chat" ]; then
-  MORPHOGEN_SYSTEM=$(morphogen_system)
-  ahome=$(env_value ASSISTANT_HOME || true); ASSISTANT_HOME_DIR=$(realpath -m "${ahome:-$(dirname "$COGNEE_HOME_DIR")/assistant}")
-  mkdir -p "$ASSISTANT_HOME_DIR"; chmod 700 "$ASSISTANT_HOME_DIR"
-  ASSISTANT_PRIVATE_KEY=$(python3 "$ROOT/scripts/gateway.py" key cascode:private)
-  ASSISTANT_TOKEN=$(python3 "$ROOT/scripts/gateway.py" key assistant:messages)
-  export MORPHOGEN_SYSTEM ASSISTANT_HOME_DIR ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN
-  for n in graphboard cascode morphogen viewspace; do   # what its `read` tool reads
-    [ -d "$ROOT/repos/$n/.git" ] || git clone -q "$(part_field "$n" url)" "$ROOT/repos/$n" >&2
+
+# what compose is given by name: the folders, and the two images built here, each named by all that goes into it, so that
+# a new pin is a new image
+image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
+data="$HOME/.local/share/substrate"
+COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
+ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
+mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
+chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
+COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard checked)
+MORPHOGEN_REF=$(part_field morphogen system)
+COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE
+if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); OPENCODE=$(opencode_bin); fi
+for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
+
+for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
+
+# Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. Unless
+# one was made from another configuration (compose labels each with its hash), they are kept
+compose_up() {
+  want=$(compose "$@" config --hash '*')
+  have=$("$ENGINE" ps -a --filter label=com.docker.compose.project=substrate \
+    --format '{{index .Labels "com.docker.compose.service"}} {{index .Labels "com.docker.compose.config-hash"}}')
+  keep=$(printf '%s\n--\n%s\n' "$want" "$have" |
+    awk '$1 == "--" { h = 1; next } !h { w[$1] = $2; next } $1 in w && w[$1] != $2 { d = 1 } END { if (!d) print "--no-recreate" }')
+  # shellcheck disable=SC2086  # empty or one word
+  compose "$@" up -d --wait --remove-orphans $keep
+}
+
+# Morphogen runs in one place: stop it in the other
+if [ "$MORPHOGEN_ON" = host ]; then
+  ( MORPHOGEN_ON=container; compose rm -sf morphogen >/dev/null 2>&1 ) || true
+  # a relay that was killed leaves its socket behind and could not listen again
+  [ -n "$(compose ps -q --status running trace-relay)" ] || rm -f "$ROOT/.state/traces/otlp.sock"
+else
+  systemctl --user stop "$UNIT" 2>/dev/null || true
+fi
+
+# the assistant needs Cognee's key, and only a running Cognee gives one
+if [ -z "$(env_value COGNEE_API_KEY)" ]; then
+  compose up -d --wait cognee
+  cognee_key "http://127.0.0.1:$(setting COGNEE_PORT 8096)" || { echo "$0: Cognee gave no key" >&2; exit 1; }
+  echo "made COGNEE_API_KEY"
+fi
+compose_up "$@"
+
+if [ "$MORPHOGEN_ON" = host ]; then
+  if ! systemctl --user is-active -q "$UNIT" || ! systemctl --user show -p ExecStart "$UNIT" | grep -qF "$MORPHOGEN_SYSTEM/bin/"; then
+    systemctl --user stop "$UNIT" 2>/dev/null || true
+    systemctl --user reset-failed "$UNIT" 2>/dev/null || true
+    mkdir -p "$ROOT/.state/morphogen-tmp"
+    export SUBSTRATE_ROOT="$ROOT" MORPHOGEN_CONFIG="$ROOT/deploy/assistant/assistant.exs" \
+      RELEASE_DISTRIBUTION=none RELEASE_TMP="$ROOT/.state/morphogen-tmp" LANG=C.UTF-8
+    names="SUBSTRATE_ROOT MORPHOGEN_CONFIG RELEASE_DISTRIBUTION RELEASE_TMP LANG ASSISTANT_HOME"
+    for n in CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY \
+             GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT; do
+      export "$n=$(env_value "$n")"; names="$names $n"
+    done
+    set --; for n in $names; do set -- "$@" "--setenv=$n"; done   # by name: no value is on the command line
+    systemd-run --user -q --collect --unit="$UNIT" --description="Substrate: Morphogen, running the assistant" \
+      -p Restart=always -p RestartSec=2 -p NoNewPrivileges=yes "--setenv=PATH=$OPENCODE:/usr/local/bin:/usr/bin:/bin" "$@" "$MORPHOGEN_SYSTEM/bin/morphogen" start
+  fi
+  i=0; until curl -sf -o /dev/null "http://127.0.0.1:$(setting ASSISTANT_PORT 8092)/health"; do
+    i=$((i + 1)); [ "$i" -lt 60 ] || { echo "$0: Morphogen does not answer; scripts/logs.sh morphogen" >&2; exit 1; }
+    sleep 1
   done
-  services="$services local-llm collector morphogen"
 fi
-if [ "$learn" = 1 ]; then
-  [ -n "$(env_value SYSTEM2_MODEL || true)$(env_value CASCODE_S2_MODEL || true)" ] ||
-    { echo "$0: SYSTEM2_MODEL is empty: the learner hands its unsure decisions to it (--no-learner to start without)" >&2; exit 1; }
-  services="$services learner-adopt learner-match"
-fi
-if [ -n "${SUBSTRATE_DRY:-}" ]; then echo "would start: compose up -d --wait $services"; exit 0; fi
-# compose's health checks ask 127.0.0.1, so a Cognee started outside compose (memory.sh --here, an older memory.sh) on the
-# same port would pass them while compose's own fails to bind: refuse instead
-_p=$(env_value COGNEE_PORT || true)
-if curl -sf -o /dev/null -m3 "http://127.0.0.1:${_p:-8096}/health" && [ -z "$(compose --profile memory ps -q cognee 2>/dev/null)" ]; then
-  echo "$0: something outside compose already serves 127.0.0.1:${_p:-8096} (a Cognee from scripts/memory.sh?): stop it, then this" >&2; exit 1
-fi
-# shellcheck disable=SC2086
-compose --profile decider --profile local-llm --profile memory --profile assistant up -d --wait $services >&2
-[ -n "$(env_value COGNEE_API_KEY || true)" ] || { _p=$(env_value COGNEE_PORT || true); cognee_key "http://127.0.0.1:${_p:-8096}"; }
-echo "$0: the stack is up ($services); scripts/logs.sh SERVICE for a log, scripts/down.sh to stop it"
+echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/assistant.sh writes to the assistant, scripts/down.sh stops it"

@@ -139,6 +139,26 @@ in the README, "The assistant".
   breach that is going on, and reports it again if it still is. `manager-triage`'s logged turns were not loaded as first
   cases: they know two actions (reply, work), not the five classes.
 
+**Then, in the same pull request (S-322):** "let's further de-python Substrate in this PR... its just containers and
+config." Substrate is now a compose file, configuration and shell.
+
+- **Two ways to run Morphogen**, by `MORPHOGEN_ON` in `.env`: in an Alpine container, or on the host as a unit of your own
+  systemd. The rest stays in containers. The README has the differences; the container holds the assistant to its files
+  better.
+- **Images:** Morphogen with Cascode 58 MB, 281 MB with OpenCode, in place of the 4 GB runtime image. Cognee's is Debian
+  (1.7 GB): LanceDB and ONNX Runtime publish no builds for Alpine. Both are named by what goes into them, so a new pin is a
+  new image.
+- **Retired to the tag `archive/scripts-1`:** the agent's container, the judge's service, the desktop, the manager and its
+  shadow, the learners, the trials, the dogfood plugin, Graphboard's host commands, and every Python script. What steps 9
+  and 10 need again (the judge, the labelled cases) is there or in `cases/triage/`.
+- **`triage` runs without the model's thinking** (Pete: "have we tried running 'triage' with Qwen's thinking disabled?").
+  On 20 made-up messages, each twice both ways: 38 of 40 right without it and 39 with it, 3.7 s against 5.1 s (medians),
+  faster in 34 of 40 pairs. Too few to show a small loss of accuracy. The field is `reasoning_effort: "none"`; Bifrost
+  drops `chat_template_kwargs` without an error.
+- **No compose service uses `deploy/runtime/Containerfile`** any more. It stays for the harness tests below.
+- **The folder's default ACL overrode `umask`**, so a rewritten `.env` came out readable by others; `env_put` now sets the
+  mode itself.
+
 ### Next: options to test (Pete, 2026-12-18)
 
 "After we get everything working there's a couple optimization/options spaces I wanted to play around with, run some
@@ -149,6 +169,25 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
   for the rest of the run would cost the prompt cache nothing.
 - The model spent its last two turns looking for a tool to file its answer with: the prompt should say the answer is
   recorded for it.
+
+- **The language each actor is written in** (Pete, 2026-12-19: "if we can isolate development per-actor and choose a
+  language, Erlang might be the go-to"; "OTP really is our base, then we choose a BEAM language"). So the base is OTP,
+  and the language is a choice per actor. The lead is Longtail-SWE (arXiv 2611.10304, table 2): all nine models do
+  better on its Erlang tasks than on its Elixir ones (Opus 5.5 100 and 75, Qwen 3.8 27B 58 and 30). It does not show
+  that Erlang is the easier language to write: the tasks are different ones, 12 from 7 repositories against 23 from 13,
+  and the Elixir ones are harder (16 of 23 rated hard and none easy; Erlang 6 of 12 and 2). The authors say the
+  differences "reflect these tasks ... rather than inherent language difficulty". The test: the same cells, with the
+  same contract and the same tests, written in both by the same model, the local Qwen first. Mixing needs nothing new:
+  both compile to the BEAM, `mix` builds `src/*.erl`, and a cell only has to meet Morphogen's behaviour and messages.
+  What works stays in Elixir; the choice is for new actors, above all those Morphogen's builder writes (step 11).
+- **A benchmark of our own: the same tasks in Erlang, Elixir and Gleam** (Pete, 2026-12-19: "we could contribute to the
+  field by authoring our own head-to-head benchmark between the two, and maybe throw Gleam in as control? maybe something
+  Morphogen can do is build novel benchmarks"). It is the test above, made to be published; a web search on 2026-12-19
+  found no such comparison. One contract and one hidden test suite per task, which calls the compiled module on the BEAM,
+  so the same tests judge all three; several runs per task and language, compared task by task. Gleam is a third arm
+  more than a control: it adds static types and has the least code to learn from. Start small, with the cells Morphogen
+  needs anyway. For Morphogen it is the judge's own work (contracts, held-out tests, repeated runs), so it waits for
+  step 9.
 
 ## Open technical questions (from the plan)
 

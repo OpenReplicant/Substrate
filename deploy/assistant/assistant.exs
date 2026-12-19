@@ -1,5 +1,5 @@
-# The assistant (the re-plan's first job): what Morphogen's system layer runs in compose's `morphogen` service. Morphogen
-# reads this file as it starts (MORPHOGEN_CONFIG). It is configuration only; the behaviour is Cascode's and Morphogen's.
+# The assistant (the re-plan's first job): what Morphogen's system layer runs, in compose's `morphogen` service or as a
+# process on the host (MORPHOGEN_ON). Morphogen reads this file as it starts (MORPHOGEN_CONFIG). It is configuration only; the behaviour is Cascode's and Morphogen's.
 #
 # A message goes to the cell `triage`, which says which class of task it is, then to the cell `assistant`, which does it
 # with that class's recipe (deploy/recipes.json: model, tools, caps). `triage` starts blank: no skill, no rule and no
@@ -8,12 +8,50 @@ import Config
 
 env = fn name ->
   case System.get_env(name, "") do
-    "" -> raise "#{name} is not set (scripts/up.sh gives it to compose)"
+    "" -> raise "#{name} is not set (scripts/up.sh gives it)"
     value -> value
   end
 end
 
-recipes = "/substrate/deploy/recipes.json"
+port = fn name, default ->
+  case System.get_env(name, "") do
+    "" -> default
+    value -> String.to_integer(value)
+  end
+end
+
+here = fn name, default -> "http://127.0.0.1:#{port.(name, default)}" end
+
+# where things are: on the host when SUBSTRATE_ROOT names this repository there, else on compose's network
+at =
+  case System.get_env("SUBSTRATE_ROOT", "") do
+    "" ->
+      %{
+        deploy: "/substrate/deploy",
+        workspace: "/workspace",
+        gateway: "http://gateway:8080",
+        cognee: "http://cognee:8096",
+        collector: "http://collector:13133",
+        # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
+        local_llm: ["http://local-llm:8080"],
+        messages: [port: 8097, bind: {0, 0, 0, 0}],
+        otlp: [port: 4318, bind: {0, 0, 0, 0}]
+      }
+
+    root ->
+      %{
+        deploy: Path.join(root, "deploy"),
+        workspace: root,
+        gateway: here.("GATEWAY_PORT", 8090),
+        cognee: here.("COGNEE_PORT", 8096),
+        collector: here.("COLLECTOR_PORT", 13133),
+        local_llm: [],
+        messages: [port: port.("ASSISTANT_PORT", 8092), bind: {127, 0, 0, 1}],
+        otlp: [port: port.("OTLP_PORT", 4318), bind: {127, 0, 0, 1}]
+      }
+  end
+
+recipes = Path.join(at.deploy, "recipes.json")
 table = recipes |> File.read!() |> JSON.decode!()
 classes = table["classes"] |> Map.keys() |> Enum.sort()
 about = Enum.map_join(classes, "\n", &"- #{&1}: #{table["classes"][&1]["about"]}")
@@ -21,17 +59,18 @@ state = env.("ASSISTANT_HOME")
 
 # the gateway, the only way to a model. A private task goes with the second key, which the gateway holds to local models
 gateway = [
-  gateway: "http://gateway:8080/v1",
+  gateway: at.gateway <> "/v1",
   api_key: env.("CASCODE_GATEWAY_KEY"),
   private_key: env.("ASSISTANT_PRIVATE_KEY")
 ]
 
-memory = [url: "http://cognee:8096", dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]
+memory = [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]
 
-# what `read` may read: the folders compose mounts under /workspace, read-only, less these names
+# what `read` may read, less what starts with these names: the folders compose mounts under /workspace, read-only, or, on
+# the host, this repository, where only these names keep it from .env. `cases` holds labels, which no decision may see
 files = [
-  workspace: "/workspace",
-  denied: ~w(.env .git .ssh .state .venv sealed morphogen.local _build deps node_modules __pycache__)
+  workspace: at.workspace,
+  denied: ~w(.env .git .ssh .state .venv .claude cases sealed morphogen.local _build deps node_modules __pycache__)
 ]
 
 recall = [recall: Cascode.System2.Cognee.recall(memory)]
@@ -83,6 +122,8 @@ triage =
     class: "triage",
     profile: "local only",
     actions: classes,
+    # no thinking: as right without it, and faster (S-322). The gateway drops llama.cpp's own chat_template_kwargs
+    request: %{"reasoning_effort" => "none"},
     prompt: triage_prompt
   )
 
@@ -111,23 +152,25 @@ config :morphogen,
   ],
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
-     %{intent: "the one way to a model, counted", kpis: %{}, endpoint: %{url: "http://gateway:8080"}}},
-    {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
-     %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: "http://local-llm:8080"}}},
+     %{intent: "the one way to a model, counted", kpis: %{}, endpoint: %{url: at.gateway}}},
     {"cognee", Morphogen.Proxy.Templates.Cognee,
-     %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: "http://cognee:8096"}}},
+     %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: at.cognee}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
-     %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: "http://collector:13133"}}}
+     %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: at.collector}}}
+    | for url <- at.local_llm do
+        {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
+         %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: url}}}
+      end
   ],
-  messages: [
-    port: 8097,
-    bind: {0, 0, 0, 0},
-    token: env.("ASSISTANT_TOKEN"),
-    triage: "triage",
-    assistant: "assistant",
-    classes: classes,
-    default_class: "short tool task"
-  ],
-  # traces from the Collector, on compose's network only, and what to watch in them
-  otlp: [port: 4318, bind: {0, 0, 0, 0}],
-  kpi_file: "/substrate/deploy/assistant/kpis.json"
+  messages:
+    at.messages ++
+      [
+        token: env.("ASSISTANT_TOKEN"),
+        triage: "triage",
+        assistant: "assistant",
+        classes: classes,
+        default_class: "short tool task"
+      ],
+  # traces from the Collector, on compose's network or the loopback only, and what to watch in them
+  otlp: at.otlp,
+  kpi_file: Path.join(at.deploy, "assistant/kpis.json")

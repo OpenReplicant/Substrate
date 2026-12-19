@@ -1,213 +1,87 @@
-# Shared by the scripts: where things are, which runtime and engine, and compose over deploy/compose.yaml.
+# Shared by the scripts: where things are, the settings in .env, compose, and Morphogen's release.
 # shellcheck shell=sh
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-case "$ROOT" in */scripts) ROOT=$(dirname "$ROOT") ;; esac   # sourced from scripts/runtime/
-ENV_FILE="${SUBSTRATE_ENV_FILE:-$ROOT/.env}"   # a contract run points the env backend at a throwaway file
+ENV_FILE="${SUBSTRATE_ENV_FILE:-$ROOT/.env}"
 
-# a value as written in .env (empty if unset)
-env_file_value() {
-  [ -f "$ENV_FILE" ] || return 0   # no .env yet (before bootstrap or up.sh): every setting is empty
-  # the quotes around the value go (one pair, double or single); quotes inside it stay
-  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e t -e "s/^'\(.*\)'\$/\1/"
-}
-
-# is NAME one of the secrets (deploy/secrets.txt)?
-is_secret() { grep -q "^$1[[:space:]]" "$ROOT/deploy/secrets.txt"; }
-secret_names() { sed -n 's/^\([A-Z][A-Z0-9_]*\)[[:space:]].*/\1/p' "$ROOT/deploy/secrets.txt"; }
-
-# a setting's value (empty if unset): the environment wins; a secret comes from the secrets slot
+# a setting's value (empty if unset): the environment wins, then .env; one pair of quotes around a value goes
 env_value() {
-  eval "current=\${$1:-}"
-  if [ -n "$current" ]; then printf '%s' "$current"; return; fi
-  if [ "${SECRETS:-env}" != env ] && is_secret "$1"; then sec_get "$1"; return; fi
-  env_file_value "$1"
+  eval "_v=\${$1:-}"
+  if [ -n "$_v" ]; then printf '%s' "$_v"; return; fi
+  [ -f "$ENV_FILE" ] || return 0
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | sed -e 's/^"\(.*\)"$/\1/' -e t -e "s/^'\(.*\)'\$/\1/" | tr -d '\n'
+}
+setting() { _s=$(env_value "$1"); printf '%s' "${_s:-$2}"; }   # NAME DEFAULT
+
+# set NAME in .env to the value on stdin, which is never an argument of a program
+env_put() {
+  _new=$(cat)
+  [ -n "$_new" ] || { echo "$0: no value for $1" >&2; return 1; }
+  # the mode is set before anything is written: a folder's default ACL overrides umask
+  ( : > "$ENV_FILE.new" && chmod 600 "$ENV_FILE.new" &&
+    V=$_new awk -v n="$1" 'index($0, n "=") == 1 { if (!d) print n "=" ENVIRON["V"]; d = 1; next } { print }
+      END { if (!d) print n "=" ENVIRON["V"] }' "$ENV_FILE" > "$ENV_FILE.new" ) && mv "$ENV_FILE.new" "$ENV_FILE"
 }
 
-# put every secret into this process's environment, for compose's ${...} and the tools container. Only needed
-# when secrets are not in .env; values stay in memory.
-secrets_export() {
-  [ "${SECRETS:-env}" = env ] && return 0
-  [ -n "${_SECRETS_EXPORTED:-}" ] && return 0
-  for name in $(secret_names); do
-    v=$(sec_get "$name") || return 1
-    [ -n "$v" ] && export "$name=$v"
-  done
-  _SECRETS_EXPORTED=1
-}
-
-ENGINE=$(env_value CONTAINER_ENGINE)
-ENGINE=${ENGINE:-podman}
-case "$ENGINE" in
-  docker|podman) ;;
-  *) echo "CONTAINER_ENGINE must be docker or podman, not '$ENGINE'" >&2; exit 1 ;;
-esac
-
-RUNTIME=$(env_value RUNTIME)
-RUNTIME=${RUNTIME:-compose}
-[ -f "$ROOT/scripts/runtime/$RUNTIME.sh" ] || { echo "RUNTIME '$RUNTIME' has no scripts/runtime/$RUNTIME.sh" >&2; exit 1; }
-
-SECRETS=$(env_file_value SECRETS)
-SECRETS=${SECRETS:-env}
-[ -f "$ROOT/scripts/secrets/$SECRETS.sh" ] || { echo "SECRETS '$SECRETS' has no scripts/secrets/$SECRETS.sh" >&2; exit 1; }
-# The secrets slot's verbs: sec_start, sec_stop, sec_get NAME, sec_put NAME (value on stdin), sec_status.
-# env is the one backend (S-41); another is a new file in scripts/secrets/.
-. "$ROOT/scripts/secrets/$SECRETS.sh"
+ENGINE=$(setting CONTAINER_ENGINE podman)
+case "$ENGINE" in docker|podman) ;; *) echo "CONTAINER_ENGINE must be docker or podman, not '$ENGINE'" >&2; exit 1 ;; esac
+MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
+case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
+UNIT=substrate-morphogen.service   # Morphogen on the host: a unit of your own systemd
 
 compose() {
-  secrets_export || return 1
   # one container at a time (S-269): Podman 4.9, creating several keep-id containers at once, gave some a user
-  # namespace with only the user's id in it ("no mapping found for uid 0") and once crashed its API service
+  # namespace with only the user's id in it and once crashed its API service
   export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
-  "$ENGINE" compose -f "$ROOT/deploy/compose.yaml" --env-file "$ENV_FILE" "$@"
+  if [ "$MORPHOGEN_ON" = host ]; then set -- -f "$ROOT/deploy/compose.host.yaml" "$@"; fi
+  "$ENGINE" compose --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yaml" "$@"
 }
 
-
-say() { printf '\n== %s\n' "$*"; }
-
-# The runtime's verbs: rt_up, rt_down, rt_status, rt_logs SERVICE. compose is the one runtime (S-41);
-# another is a new file in scripts/runtime/.
-. "$ROOT/scripts/runtime/$RUNTIME.sh"
-
-# A part runs from the commit repos.yaml pins (S-226, S-230), never from a sibling folder: its files are exported from
-# the clone in repos/NAME (cloned from its url when missing) into .state/NAME-<sha7>, once. Prints that folder.
-# a part's field in repos.yaml (FIELD of PART), read only inside that part: a part without it has none, never the next one's
+# a part's field in repos.yaml (FIELD of PART), read only inside that part
 part_field() { awk -v n="$1:" -v f="$2:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&$1==f{print $2; exit}' "$ROOT/repos.yaml"; }
-pin_of() { part_field "$1" checked; }
 
-pinned() {
-  _pin=$(pin_of "$1")
-  _url=$(part_field "$1" url)
-  [ -n "$_pin" ] || { echo "$0: no pin for $1 in repos.yaml" >&2; exit 1; }
-  _dir="$ROOT/.state/$1-$(echo "$_pin" | cut -c1-7)"
-  if [ ! -f "$_dir/.exported" ]; then
-    [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$_url" "$ROOT/repos/$1" >&2
-    git -C "$ROOT/repos/$1" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/$1" fetch -q origin >&2
-    if [ "$1" = graphboard ]; then
-      # its agent makes its workspace as a git worktree of the code it runs from (graphboard agent.py), so this one is a
-      # checkout of the pin, not an archive; its own git status must be clean
-      git -C "$ROOT/repos/$1" worktree prune
-      [ ! -d "$_dir" ] || git -C "$ROOT/repos/$1" worktree remove --force "$_dir" 2>/dev/null || rm -rf "$_dir"
-      git -C "$ROOT/repos/$1" worktree add -q --detach "$_dir" "$_pin" >&2
-      _ex=$(git -C "$_dir" rev-parse --path-format=absolute --git-path info/exclude)
-      mkdir -p "$(dirname "$_ex")"; echo .exported >> "$_ex"; : > "$_dir/.exported"
-    else
-      rm -rf "$_dir"; mkdir -p "$_dir"
-      git -C "$ROOT/repos/$1" archive "$_pin" | tar -x -C "$_dir" && : > "$_dir/.exported"
-    fi
-  fi
-  echo "$_dir"
-}
+# a part's clone in repos/, made when missing
+clone() { [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$(part_field "$1" url)" "$ROOT/repos/$1" >&2; }
 
-# Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on the host as a release, which holds its own
-# Erlang and so runs in the runtime image (Ubuntu 24.04 too). Needs mix (Elixir 1.18.4 on OTP 27.3.4) and, for a new
-# commit, GitHub, for its one dependency. Prints the release's folder.
+# For MORPHOGEN_ON=host: Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on this machine as a
+# release (compose builds its own, for Alpine: deploy/morphogen/Containerfile). Needs mix (Elixir 1.18.4 on OTP 27.3.4)
+# and, for a new commit, GitHub, for its one dependency, Cascode. Prints the release's folder.
 morphogen_system() {
   _pin=$(part_field morphogen system)
   _dir="$ROOT/.state/morphogen-system-$(echo "$_pin" | cut -c1-7)"
   if [ ! -x "$_dir/bin/morphogen" ]; then
     _mix=$(command -v mix || echo "$HOME/.local/bin/mix")
-    [ -x "$_mix" ] || { echo "$0: the assistant needs mix (Elixir 1.18.4 on OTP 27.3.4) to build Morphogen's system layer" >&2; exit 1; }
-    [ -d "$ROOT/repos/morphogen/.git" ] || git clone -q "$(part_field morphogen url)" "$ROOT/repos/morphogen" >&2
+    [ -x "$_mix" ] || { echo "$0: Morphogen's system layer needs mix (Elixir 1.18.4 on OTP 27.3.4) to be built" >&2; return 1; }
+    clone morphogen
     git -C "$ROOT/repos/morphogen" cat-file -e "$_pin^{commit}" 2>/dev/null || git -C "$ROOT/repos/morphogen" fetch -q origin >&2
     rm -rf "$_dir" "$_dir.src"; mkdir -p "$_dir.src"
     git -C "$ROOT/repos/morphogen" archive "$_pin" system | tar -x -C "$_dir.src"
     ( cd "$_dir.src/system" && PATH="$(dirname "$_mix"):$PATH" && export PATH MIX_ENV=prod LANG=C.UTF-8 &&
-      mix deps.get && mix release --path "$_dir.new" ) >&2 || { echo "$0: building Morphogen's system layer failed" >&2; exit 1; }
+      mix deps.get && mix release --path "$_dir.new" ) >&2 || { echo "$0: building Morphogen's system layer failed" >&2; return 1; }
     mv "$_dir.new" "$_dir"; rm -rf "$_dir.src"
   fi
   echo "$_dir"
 }
 
-# The judge's tools the agent may call (S-298): reading the map and the evidence, and probe (practice cases, never the
-# held-out answers). The judge's server serves these and no others (Morphogen's --tools), because the agent can reach
-# its port: judge, judge_change, measure (a score on the held-out answers at any commit), tune, improve and evidence_note
-# are the operator's, through scripts/judge.sh.
-JUDGE_TOOLS=status,structure_check,structure_scope,structure_render,probe,evidence_query,evidence_verify,optimizers_list
-
-# Morphogen judges what the agent grows, so the skills folder is Morphogen's project: a git repo with a first commit on
-# main, since the judge reads its rules from main and never from a working tree (S-234). Made once. skills_repo DIR
-# The skills folder of an agent root: ROOT/skills, beside the memory board and not inside it, since the board's folder is
-# write-protected (it changes only through its server) and the agent must branch and commit there (S-241). A root made
-# before keeps its skills: memory/skills is moved once. skills_dir ROOT
-skills_dir() {
-  if [ -d "$1/memory/skills" ] && [ ! -e "$1/skills" ]; then
-    mv "$1/memory/skills" "$1/skills" && echo "skills: moved $1/memory/skills to $1/skills (S-241)" >&2
+# For MORPHOGEN_ON=host: OpenCode, which Cascode's agent backend runs, at the version and checksum the image has too
+# (deploy/morphogen/opencode.sha512). Prints its folder.
+opencode_bin() {
+  _line=$(grep ' opencode-linux-x64-[0-9]' "$ROOT/deploy/morphogen/opencode.sha512"); _tgz=${_line##* }
+  _dir="$ROOT/.state/${_tgz%.tgz}"
+  if [ ! -x "$_dir/opencode" ]; then
+    rm -rf "$_dir.new"; mkdir -p "$_dir.new"
+    ( cd "$_dir.new" && curl -sSfO "https://registry.npmjs.org/opencode-linux-x64/-/$_tgz" && echo "$_line" | sha512sum -c - &&
+      tar -xzf "$_tgz" --strip-components=2 package/bin/opencode && rm "$_tgz" ) >&2 || { echo "$0: no OpenCode" >&2; return 1; }
+    mv "$_dir.new" "$_dir"
   fi
-  echo "$1/skills"
-}
-# The operator's folder for an agent root: ROOT.operator, beside the root and outside every folder the agent may read or
-# write. It holds morphogen.local.yaml (MORPHOGEN_LOCAL) and the held-out answers it names (S-243). operator_dir ROOT
-operator_dir() {
-  mkdir -p "$1.operator" && chmod 700 "$1.operator"
-  echo "$1.operator"
-}
-# Each candidate runs in a container of its own (Morphogen's podman runner), never as a process beside the judge, which
-# can read the held-out answers (S-297; analysis 4.1.3). Compose's judge starts them through the host's Podman service
-# (its socket, JUDGE_PODMAN_DIR) and keeps their trees in ROOT.judge, a folder the host can mount and the agent never
-# sees. Without a sandbox Morphogen refuses verdicts on held-out answers unless the operator's file says `unhidden_answers: true`.
-# A `sandbox:` the operator set is kept; on Docker none is set (the judge's image has no Docker client).
-# Sets JUDGE_DIR, JUDGE_PODMAN_DIR and JUDGE_CONTAINER_HOST for compose. judge_sandbox ROOT
-judge_sandbox() {
-  _jop=$(operator_dir "$1")
-  judge_dir="$1.judge"; mkdir -p "$judge_dir/tmp"; chmod 700 "$judge_dir"
-  JUDGE_PODMAN_DIR="$judge_dir" JUDGE_CONTAINER_HOST=""
-  if [ "$ENGINE" = podman ]; then
-    _sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
-    [ -S "$_sock" ] || [ -n "${SUBSTRATE_DRY:-}" ] || systemctl --user start podman.socket >/dev/null 2>&1 || true
-    if [ -S "$_sock" ]; then
-      JUDGE_PODMAN_DIR=$(dirname "$_sock") JUDGE_CONTAINER_HOST="unix:///run/podman-host/podman.sock"
-    elif [ -z "${SUBSTRATE_DRY:-}" ]; then
-      echo "start.sh: no Podman service at $_sock (systemctl --user enable --now podman.socket); the judge refuses verdicts on held-out answers until it runs" >&2
-    fi
-    grep -qE '^[[:space:]]*sandbox:' "$_jop/morphogen.local.yaml" ||
-      printf '# scripts/start.sh: candidates run in containers of their own (S-297); the image is the runtime image\nsandbox: podman\nsandbox_image: %s\n' \
-        "${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}" >> "$_jop/morphogen.local.yaml"
-  fi
-  JUDGE_DIR="$judge_dir"
+  echo "$_dir"
 }
 
-skills_repo() {
-  mkdir -p "$1"
-  if [ ! -d "$1/.git" ]; then
-    printf 'morphogen.local.yaml\n' > "$1/.gitignore"
-    git -C "$1" init -q -b main
-    git -C "$1" add .gitignore
-    git -C "$1" -c user.name=substrate -c user.email=substrate@localhost commit -q -m "The skills folder: Morphogen's project (the judge reads its rules from main)"
-  fi
-}
-
-# The environment the harness's MCP server gets (the gateway, the decider, System 2), exported; the key is never shown.
-harness_env() {
-  _p=$(env_value GATEWAY_PORT || true); CASCODE_GATEWAY_URL="http://127.0.0.1:${_p:-8090}"
-  CASCODE_GATEWAY_KEY=$(env_value CASCODE_GATEWAY_KEY)
-  CASCODE_DECIDER_MODEL="local/$(env_value DECIDER_MODEL)"
-  _s2=$(env_value SYSTEM2_MODEL || true); [ -n "$_s2" ] || _s2=$(env_value CASCODE_S2_MODEL || true)
-  [ -z "$_s2" ] || export CASCODE_S2_MODEL="$_s2"
-  export CASCODE_GATEWAY_URL CASCODE_GATEWAY_KEY CASCODE_DECIDER_MODEL
-}
-
-# Cognee's API key (S-250), once: wait for Cognee at URL, log in as its default user with COGNEE_PASSWORD and make a key,
-# kept in the secrets slot as COGNEE_API_KEY. The password goes on stdin, never on a command line.
+# Cognee's API key (S-250), made once: log in to Cognee at URL as its default user, ask for a key, keep it in .env.
+# The password, the token and the key go through pipes, never on a command line.
 cognee_key() {
-  _i=0; until curl -sf -o /dev/null "$1/health"; do _i=$((_i + 1)); [ "$_i" -lt 300 ] || return 1; sleep 2; done
-  env_value COGNEE_PASSWORD | python3 -c '
-import json, sys, urllib.parse, urllib.request
-url, password = sys.argv[1], sys.stdin.read()
-form = urllib.parse.urlencode({"username": "default_user@example.com", "password": password}).encode()
-token = json.load(urllib.request.urlopen(url + "/api/v1/auth/login", form))["access_token"]
-made = urllib.request.Request(url + "/api/v1/auth/api-keys", json.dumps({"name": "substrate"}).encode(),
-                              {"Authorization": "Bearer " + token, "content-type": "application/json"})
-sys.stdout.write(json.load(urllib.request.urlopen(made))["key"])' "$1" | sec_put COGNEE_API_KEY &&
-    echo "$0: made COGNEE_API_KEY (Cognee's key for this stack)" >&2
+  _token=$(env_value COGNEE_PASSWORD | curl -sSf --data-urlencode username=default_user@example.com \
+    --data-urlencode password@- "$1/api/v1/auth/login" | jq -er .access_token) || return 1
+  printf 'header = "Authorization: Bearer %s"\n' "$_token" |
+    curl -sSf -K - --json '{"name":"substrate"}' "$1/api/v1/auth/api-keys" | jq -er .key | env_put COGNEE_API_KEY
 }
-
-# the harness's environment (the MCP server, the skills reader, `cascode serve`), built once per pin, with the system's
-# python3.12 so that the runtime image (Ubuntu 24.04, like the host) runs it unchanged (S-267)
-harness_venv() {
-  [ -x "$1/.venv/bin/cascode" ] || { uv venv -q --python /usr/bin/python3.12 "$1/.venv" &&
-    uv pip install -q --python "$1/.venv/bin/python" "$1[mcp,claude]"; } >&2
-}
-# where uv keeps the Pythons it installed (made when missing): mounted read-only in the runtime image's containers, for
-# the environments built on one (Morphogen's)
-uv_python_dir() { _d=$(uv python dir); mkdir -p "$_d"; printf '%s' "$_d"; }

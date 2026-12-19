@@ -1,34 +1,24 @@
-# The projects substrate assembles, pinned to the commit each part runs from (S-226, S-230). scripts/lib.sh `pinned`
-# exports a part's files at its pin from its clone in repos/ (cloned on first use from `url`; fetched when the pin is
-# not there yet). Any git forge works (S-25): point `url` at a Forgejo, Gitea or GitLab mirror or fork.
-# `checked` is that commit; scripts/tests/check_pins.sh (run by scripts/test.sh, STRICT_PINS=1 to fail on gaps) checks
-# each pin exists and still has what the dogfood instructions rely on.
-morphogen:
-  url: https://github.com/OpenReplicant/Morphogen
-  branch: main
-  checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143 (gitsafe, held-out answers never beside a candidate, --tools)
-  # its system layer (system/, Elixir), which runs the assistant (S-321): a commit of its own, because the judge above
-  # stays at the old build until the new judge replaces it (re-plan step 9). scripts/lib.sh morphogen_system builds it
-  system: a805d5f2a4d230d899c0bac84335933df7555631   # 2026-12-19, step 8
-# graphboard, the map and memory (S-224, S-225, S-239). scripts/start.sh runs this commit (S-230).
-graphboard:
-  url: https://github.com/OpenReplicant/Graphboard
-  branch: main
-  checked: 9449766e99f4d0c3696c695ee5ccaecef8483d76   # 2026-12-17 main after #19 (agent-servers.json may deny tools: S-300)
-# Cognee, the memory engine (S-246, S-247), run with graphboard's plugins in compose's cognee (scripts/memory.sh prepares it); its venv comes from its
-# own uv.lock at this commit (1.6.12; Apache-2.0). The trial of 2026-12-12 ran this commit.
-cognee:
-  url: https://github.com/topoteretes/cognee
-  branch: main
-  checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran
-# Viewspace, the desktop (S-274): windows of the products' ui:// views and of web UIs, behind its own Caddyfile.
-# scripts/start.sh mounts this commit into compose's desktop and writes the words it shows (.state/desktop).
-viewspace:
-  url: https://github.com/OpenReplicant/Viewspace
-  branch: main
-  checked: dc57a2a1a77101622f8834fae3473553f03b9ea1   # 2026-12-15 main, PR #6 merged (password sign-in guards the whole desktop)
-# Cascode, the dual-process harness (S-224, S-229). scripts/start.sh runs this commit (S-230).
+# The projects the stack is made of, each pinned to the commit it runs (S-226, S-230). scripts/up.sh builds from these
+# pins, so moving one makes a new image at the next start; scripts/tests/check_pins.sh checks them. It also clones the
+# first four into repos/, where the assistant reads them.
+
+# Cascode at the core (S-312). Its pin is Morphogen's: the dependency in system/mix.exs.
 cascode:
   url: https://github.com/OpenReplicant/Cascode
-  branch: main
-  checked: 01194c41987ae8a5c711ea734bc0674ffc268262   # 2026-12-15 main after #18 (the Skills view opens a decision: its path through the cascade)
+morphogen:
+  url: https://github.com/OpenReplicant/Morphogen
+  # its system layer (system/, Elixir), which runs the assistant (S-321)
+  system: a805d5f2a4d230d899c0bac84335933df7555631   # 2026-12-19, step 8
+  # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
+  checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
+# graphboard, whose plugins Cognee runs with (graphboard_cognee)
+graphboard:
+  url: https://github.com/OpenReplicant/Graphboard
+  checked: 9449766e99f4d0c3696c695ee5ccaecef8483d76   # 2026-12-17 main after #19
+# Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
+cognee:
+  url: https://github.com/topoteretes/cognee
+  checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran (1.6.12)
+# Viewspace, the desktop (S-274): not in the stack for now (S-312), only read by the assistant
+viewspace:
+  url: https://github.com/OpenReplicant/Viewspace

@@ -1,0 +1,15 @@
+# Cognee (S-246, S-247) with graphboard's plugins (graphboard_cognee), both at the commits repos.yaml pins; scripts/up.sh
+# passes them in. The packages are requirements.txt's, the versions Cognee's trial ran; Cognee itself goes in without
+# dependencies. Its settings are in compose.yaml and its data in COGNEE_HOME, so nothing here is private.
+FROM docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
+ARG COGNEE_REF
+ARG GRAPHBOARD_REF
+ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install -q -r /tmp/requirements.txt
+RUN pip install -q --no-deps "https://github.com/topoteretes/cognee/archive/${COGNEE_REF}.tar.gz"
+ADD https://github.com/OpenReplicant/Graphboard/archive/${GRAPHBOARD_REF}.tar.gz /tmp/graphboard.tar.gz
+RUN mkdir /graphboard && tar -xzf /tmp/graphboard.tar.gz -C /graphboard --strip-components 1 && rm /tmp/*
+ENV PYTHONPATH=/graphboard
+WORKDIR /graphboard
+CMD ["python", "-m", "graphboard_cognee.server", "--host", "0.0.0.0", "--port", "8096", "--extractor", "nuextract"]

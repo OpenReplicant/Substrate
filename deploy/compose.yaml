@@ -1,80 +1,49 @@
-# Substrate's stack (S-228, S-267): the model gateway, the decision model, the memory engine's two models (S-247), Cognee
-# and the learner's two services, the judge and the agent, and the desktop (S-269). scripts/up.sh starts the stack
-# and scripts/start.sh the agent with its judge and desktop; both prepare what compose cannot (the pinned checkouts, their environments, Cognee's
-# settings, the gateway's config) and pass the folders in by name. Everything is published on 127.0.0.1 only.
+# Substrate's stack: the model gateway, the models on this machine, Cognee (the memory), and Morphogen running the
+# assistant (S-321, S-322). Everything is published on 127.0.0.1 only.
 #
-#   scripts/up.sh          # the stack: gateway, decider, extractor, embedder, Cognee, the learners
-#   scripts/start.sh       # then the judge and the agent (profile agent), in this terminal
-#   scripts/down.sh        # all of it stops
-
-x-part: &part   # on compose's own network, where parts find each other by service name
-  image: ${RUNTIME_IMAGE:-localhost/substrate-runtime:dev}
-  build: {context: ./runtime, dockerfile: Containerfile}
-  pull_policy: never   # built here, never pulled
-  userns_mode: keep-id
-  cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
-
-x-runtime: &runtime
-  <<: *part
-  network_mode: host
-
-x-learner: &learner
-  <<: *runtime
-  restart: unless-stopped
-  working_dir: ${SUBSTRATE_GRAPHBOARD:-/nonexistent}
-  environment:
-    CASCODE_GATEWAY_URL: http://127.0.0.1:${GATEWAY_PORT:-8090}
-    CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
-    CASCODE_DECIDER_MODEL: local/${DECIDER_MODEL:-}
-    LEARNER_HOME_DIR: ${LEARNER_HOME_DIR:-/nonexistent}
-    S2: ${SYSTEM2_MODEL:-${CASCODE_S2_MODEL:-}}
-  entrypoint: ["sh", "-c", "cal=\"$$LEARNER_HOME_DIR/$$1/calibration.json\"; [ -f \"$$cal\" ] || cal=auto; exec \"$$0/.venv/bin/cascode\" serve --skill \"skills/learner/$$1\" --arm pair_step --s1-wire systemone --s1-model \"$$CASCODE_GATEWAY_URL\" --s2-model \"$$S2\" --calibration \"$$cal\" --port \"$$2\" --out \"$$LEARNER_HOME_DIR/$$1\"",
-               "${SUBSTRATE_HARNESS:-/nonexistent}"]
-  volumes:
-    - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
-    - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
-    - ${LEARNER_HOME_DIR:-/nonexistent}:${LEARNER_HOME_DIR:-/nonexistent}
-  depends_on:
-    gateway: {condition: service_started}
+#   scripts/up.sh                 # prepares what compose cannot (secrets, folders, the images' pins), then starts it
+#   scripts/up.sh decider         # and a service of a profile: decider, cognee-ui
+#   scripts/down.sh               # all of it stops
+#
+# Morphogen, with Cascode in it, runs here or, with MORPHOGEN_ON=host, as a process on this machine (compose.host.yaml).
 
 name: substrate
 
+x-locked: &locked
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+
 services:
 
-  # The model gateway (S-77; Bifrost): every model call goes through it with the caller's own key and is logged
-  # without content, so a call is counted by something other than its caller. Its config is rendered from .env and
-  # the callers in scripts/gateway.py; the rendered file wins at every start. Its stores are SQLite (S-228): the
-  # config store on the tmpfs (rebuilt each start), the call log in the volume gateway-logs.
+  # The model gateway (S-77; Bifrost): every model call goes through it with the caller's own key and is logged without
+  # content, so a call is counted by something other than its caller. gateway/config.json names its providers and its two
+  # callers; keys are read from here by name. The config store is rebuilt at each start, the call log is kept (gateway-logs).
   gateway:
+    <<: *locked
     image: ${GATEWAY_IMAGE:-docker.io/maximhq/bifrost:v2.3.2}
     read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
     tmpfs: [/tmp, /app/data]
     environment:
       APP_HOST: 0.0.0.0
       APP_PORT: "8080"
-      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:?set in .env}
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:-}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
+      ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
     volumes:
-      - ../.state/gateway/config.json:/app/data/config.json:ro
+      - ./gateway/config.json:/app/data/config.json:ro
       - gateway-logs:/app/logs
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
 
   # The decision model (the dual-process harness's System 1): a GGUF on llama.cpp's /v1/systemone (upstream since
-  # b11361), on the GPU. Reached only through the gateway, as its `openai` provider (scripts/gateway.py). Profile
-  # `decider`; one GPU model at a time on an 8 GB card, so one at a time. Empty DECIDER_MODEL:
-  # not started.
+  # b11361), on the GPU. Reached only through the gateway, as its `openai` provider. Nothing here asks it
+  # yet, so `scripts/up.sh decider` starts it, and it holds ~5.4 GB of the GPU while it runs.
   decider:
+    <<: *locked
     profiles: [decider]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
     entrypoint: ["sh", "-c", "[ -n \"$$DECIDER_MODEL\" ] || { echo 'DECIDER_MODEL is empty: no decider'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$DECIDER_MODEL\" --host 0.0.0.0 --port 8080 $$DECIDER_ARGS"]
     environment:
       DECIDER_MODEL: ${DECIDER_MODEL:-}
@@ -95,8 +64,8 @@ services:
       interval: 5s
       retries: 60
 
-  # A capable chat model, its weights in RAM (S-288, S-289), profile local-llm, reached through the gateway as
-  # local-llm/<LOCAL_LLM_ALIAS>: AGENT_SMALL_MODEL or SYSTEM2_MODEL may name it. The owner's pick is Qwen4 35B-A3B
+  # A capable chat model, its weights in RAM (S-288, S-289), reached through the gateway as
+  # local-llm/<LOCAL_LLM_ALIAS>, as deploy/recipes.json names it. The owner's pick is Qwen4 35B-A3B
   # Uncensored (AtomicChat, Apache-2.0), AD-IQ3_S, two shards; -m names shard 1. Its second shard is only the per-layer
   # embedding table, read from disk on demand (--lazy-mode on, as its model card runs it at llama.cpp b12974; b12973
   # differs only in the Hexagon backend), so it needs ~20 GB of RAM, not 31.
@@ -114,11 +83,8 @@ services:
   # with two (~8 tokens/s), 31% with three (~8). --moe-cache-mib helps only with layers on the GPU and experts in RAM.
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
   local-llm:
-    profiles: [local-llm]
+    <<: *locked
     image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
     entrypoint: ["sh", "-c", "[ -n \"$$LOCAL_LLM_MODEL\" ] || { echo 'LOCAL_LLM_MODEL is empty: no local model'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$LOCAL_LLM_MODEL\" --alias \"$$LOCAL_LLM_ALIAS\" --host 0.0.0.0 --port 8080 $$LOCAL_LLM_ARGS"]
     environment:
       LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
@@ -136,13 +102,13 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
     # no published port (S-298): the gateway reaches it on compose's network as local-llm:8080 and counts each call;
-    # a port on 127.0.0.1 let anything on the host's network, the agent included, call it uncounted
+    # a port on 127.0.0.1 would let anything on the host call it uncounted
     healthcheck:
       test: ["CMD-SHELL", "[ -z \"$$LOCAL_LLM_MODEL\" ] || curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
       retries: 120
 
-  # Cognee's memory models (S-247), profile memory; scripts/up.sh starts them with Cognee. Both GGUFs
+  # Cognee's memory models (S-247). Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).
   #
@@ -151,11 +117,8 @@ services:
   # not fit on an 8 GB GPU and it restarts forever, and 20 layers starve the embedder when it wakes. A ~6.7k-token
   # chunk takes ~60 s. On a larger GPU, or without the decider, set EXTRACTOR_ARGS with -ngl 99.
   extractor:
-    profiles: [memory]
+    <<: *locked
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EXTRACTOR_MODEL\" --host 0.0.0.0 --port 8080 $$EXTRACTOR_ARGS"]
     environment:
       EXTRACTOR_MODEL: ${EXTRACTOR_MODEL:-nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf}
@@ -183,11 +146,8 @@ services:
   # The embedder's layers stay on the CPU (-ngl 0, S-252): beside the decider an 8192-token input ran out of GPU memory
   # with every layer there, and on the CPU it takes 4.5 s, a short query 0.02 s, with ~0.65 GB of VRAM.
   embedder:
-    profiles: [memory]
+    <<: *locked
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EMBEDDER_MODEL\" --host 0.0.0.0 --port 8080 $$EMBEDDER_ARGS"]
     environment:
       EMBEDDER_MODEL: ${EMBEDDER_MODEL:-qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf}
@@ -210,33 +170,112 @@ services:
       interval: 5s
       retries: 60
 
-  # The assistant (S-321; the re-plan's first job, deploy/assistant): Morphogen's system layer, its `system:` commit in
-  # repos.yaml built as a release on the host (scripts/lib.sh morphogen_system), running two Cascode loops as cells,
-  # `triage` and `assistant`, and watching the gateway's traces. A person's messages come in on 127.0.0.1:ASSISTANT_PORT
-  # with a token (scripts/assistant.py). Its ledgers are in ASSISTANT_HOME. Of the host it sees only those, its release,
-  # deploy/ and, under /workspace, what its `read` tool may read; never the folder that holds .env. A single file there
-  # (DECISIONS.md) is the one that was there when the container started: restart it to see a newer one.
+  # Cognee, the memory engine (S-246, S-247), with graphboard's plugins, in an image built from the commits repos.yaml pins
+  # (cognee/Containerfile). Its stores (SQLite, LanceDB, Ladybug) are in COGNEE_HOME, at the same path inside, since they
+  # may hold it. It calls only the two models above. Each dataset has its own stores and every call needs a key (S-250).
+  cognee:
+    <<: *locked
+    image: ${COGNEE_IMAGE:-localhost/substrate-cognee:dev}
+    build:
+      context: ./cognee
+      dockerfile: Containerfile
+      args: {COGNEE_REF: "${COGNEE_REF:-}", GRAPHBOARD_REF: "${GRAPHBOARD_REF:-}"}
+    userns_mode: keep-id
+    depends_on:
+      extractor: {condition: service_healthy}
+      embedder: {condition: service_healthy}
+    environment:
+      HOME: /tmp
+      TELEMETRY_DISABLED: "1"
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      SYSTEM_ROOT_DIRECTORY: ${COGNEE_HOME:-/nonexistent}/system
+      DATA_ROOT_DIRECTORY: ${COGNEE_HOME:-/nonexistent}/data
+      COGNEE_LOGS_DIR: ${COGNEE_HOME:-/nonexistent}/logs
+      ENABLE_BACKEND_ACCESS_CONTROL: "true"
+      DEFAULT_USER_PASSWORD: ${COGNEE_PASSWORD:-}
+      HASH_API_KEY: "true"
+      CACHING: "false"
+      GRAPH_DATABASE_PROVIDER: ladybug
+      # graph extraction is graphboard_cognee's NuExtract task; Cognee's LLM settings point at the same server for its
+      # connection probe, and summaries come from the extraction, so no other model is called
+      NUEXTRACT_URL: http://extractor:8080/v1
+      LLM_PROVIDER: custom
+      LLM_ENDPOINT: http://extractor:8080/v1
+      LLM_MODEL: openai/NuExtract
+      LLM_API_KEY: local
+      SUMMARY_METHOD: from_extraction
+      EMBEDDING_PROVIDER: openai_compatible
+      EMBEDDING_ENDPOINT: http://embedder:8080/v1
+      EMBEDDING_MODEL: qwen3-embedding
+      EMBEDDING_DIMENSIONS: "1024"
+      EMBEDDING_API_KEY: local
+      # the embedder holds 8192; Cognee's own count came out 1.4% under the server's (S-252), so its cap is 6.6% lower
+      EMBEDDING_MAX_COMPLETION_TOKENS: "7680"
+      # a cognify that names ontologies follows their equivalences and bridges (S-255)
+      ONTOLOGY_REASONING: owl_rl
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:${COGNEE_UI_PORT:-8807}
+      JWT_LIFETIME_SECONDS: "604800"
+    volumes:
+      - ${COGNEE_HOME:-/nonexistent}:${COGNEE_HOME:-/nonexistent}
+    ports:
+      - "127.0.0.1:${COGNEE_PORT:-8096}:8096"
+    healthcheck:
+      # through a shell: Podman splits an exec-form argument at its spaces
+      test: ["CMD-SHELL", "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8096/health', timeout=4)\""]
+      interval: 5s
+      retries: 120
+
+  # Cognee's own web page (S-271), built from the commit repos.yaml pins Cognee at: `scripts/up.sh cognee-ui`, then
+  # http://127.0.0.1:COGNEE_UI_PORT, signing in as default_user@example.com with COGNEE_PASSWORD. Your browser calls
+  # Cognee itself, so both are on this machine's loopback.
+  cognee-ui:
+    <<: *locked
+    profiles: [cognee-ui]
+    image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
+    network_mode: host
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    environment:
+      HOSTNAME: 127.0.0.1
+      PORT: ${COGNEE_UI_PORT:-8807}
+      COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_PORT:-8096}
+      NEXT_TELEMETRY_DISABLED: "1"
+
+  # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (assistant/collector.yaml).
+  # On compose's network only.
+  collector:
+    <<: *locked
+    image: ${COLLECTOR_IMAGE:-docker.io/otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83}
+    read_only: true
+    volumes:
+      - ./assistant/collector.yaml:/etc/otelcol/config.yaml:ro
+
+  # The assistant (S-321; assistant/assistant.exs): Morphogen's system layer running two Cascode loops as cells, `triage`
+  # and `assistant`, and watching the gateway's traces; an Alpine image built from the commit repos.yaml pins
+  # (morphogen/Containerfile). Messages come in on 127.0.0.1:ASSISTANT_PORT with a token (scripts/assistant.sh). Its
+  # ledgers are in ASSISTANT_HOME. Of the host it sees only those, deploy/ and, under /workspace, what its `read` tool
+  # may read; never the folder that holds .env. A single file there (DECISIONS.md) is the one that was there when the
+  # container started: restart it to see a newer one.
   morphogen:
-    profiles: [assistant]
-    <<: *part
-    restart: unless-stopped
+    <<: *locked
+    image: ${MORPHOGEN_IMAGE:-localhost/substrate-morphogen:dev}
+    build:
+      context: ./morphogen
+      dockerfile: Containerfile
+      args: {MORPHOGEN_REF: "${MORPHOGEN_REF:-}"}
+    userns_mode: keep-id
     read_only: true
     tmpfs: [/tmp]
     environment:
       HOME: /tmp
-      LANG: C.UTF-8
       MORPHOGEN_CONFIG: /substrate/deploy/assistant/assistant.exs
-      RELEASE_DISTRIBUTION: none
-      RELEASE_TMP: /tmp
-      ASSISTANT_HOME: ${ASSISTANT_HOME_DIR:-/nonexistent}
+      ASSISTANT_HOME: ${ASSISTANT_HOME:-/nonexistent}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
-      ASSISTANT_PRIVATE_KEY:
-      ASSISTANT_TOKEN:
+      ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
+      ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
       COGNEE_API_KEY: ${COGNEE_API_KEY:-}
-    command: ["/morphogen/bin/morphogen", "start"]
     volumes:
-      - ${MORPHOGEN_SYSTEM:-/nonexistent}:/morphogen:ro
-      - ${ASSISTANT_HOME_DIR:-/nonexistent}:${ASSISTANT_HOME_DIR:-/nonexistent}
+      - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
       - .:/substrate/deploy:ro
       - ../docs:/workspace/docs:ro
       - ../scripts:/workspace/scripts:ro
@@ -252,266 +291,9 @@ services:
     depends_on:
       gateway: {condition: service_started}
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8097/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8097/health"]
       interval: 2s
       retries: 60
-
-  # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (deploy/assistant/collector.yaml).
-  # On compose's network only.
-  collector:
-    profiles: [assistant]
-    image: ${COLLECTOR_IMAGE:-docker.io/otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83}
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    restart: unless-stopped
-    volumes:
-      - ./assistant/collector.yaml:/etc/otelcol/config.yaml:ro
-
-  # The parts that run from their pinned checkouts (S-267): Cognee, the learner's services, the judge and the agent, in one
-  # image (deploy/runtime: Ubuntu 24.04 like the host, so the environments scripts/up.sh and start.sh build on the host
-  # with its /usr/bin/python3.12 run unchanged; uv's own Pythons, UV_PYTHON_DIR, are mounted read-only for the others).
-  # Each sees the folders it is given at their host paths and nothing else; the host's network (but for Cognee, S-321), so
-  # the gateway, the models and Cognee keep their loopback addresses; the user's own id (keep-id, Podman), so what they write is the user's.
-  # The folders come from the scripts, by name: run alone, compose gives them /nonexistent and the service fails to start.
-
-  # Cognee, the memory engine (S-246, S-247), at the repos.yaml pin with graphboard's plugins (graphboard_cognee),
-  # published on 127.0.0.1:COGNEE_PORT, and on compose's network as cognee:8096 for the assistant (S-321). Its stores and settings (.env, written by scripts/up.sh, holding its user's password) are in
-  # COGNEE_HOME; it calls only the two models above.
-  cognee:
-    profiles: [memory]
-    <<: *part
-    restart: unless-stopped
-    depends_on:
-      extractor: {condition: service_healthy}
-      embedder: {condition: service_healthy}
-    working_dir: ${COGNEE_HOME_DIR:-/nonexistent}
-    environment:
-      PYTHONPATH: ${SUBSTRATE_GRAPHBOARD:-/nonexistent}
-      NUEXTRACT_URL: http://extractor:8080/v1
-    command: ["sh", "-c", "exec \"$$0\"/bin/python -m graphboard_cognee.server --host 0.0.0.0 --port 8096 --extractor nuextract $$1",
-              "${COGNEE_VENV:-/nonexistent}", "${COGNEE_FACTCHECK_ARGS:-}"]
-    ports:
-      - "127.0.0.1:${COGNEE_PORT:-8096}:8096"
-    volumes:
-      - ${COGNEE_HOME_DIR:-/nonexistent}:${COGNEE_HOME_DIR:-/nonexistent}
-      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
-      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8096/health"]
-      interval: 5s
-      retries: 120
-
-  # The learner (graphboard's learner.py, S-258): Cascode serves graphboard's two skills, adopt-term on LEARNER_ADOPT_PORT
-  # (8098) and match-terms on LEARNER_MATCH_PORT (8099), from the pinned harness, its models through the gateway (S-259):
-  # System 1 the decider, System 2 SYSTEM2_MODEL. Their decisions and outcomes, the calibration's input, are kept in
-  # LEARNER_HOME/<skill>; System 1's calibration is LEARNER_HOME/<skill>/calibration.json when there is one, else `auto`
-  # (as scripts/memory.sh had it).
-  learner-adopt:
-    profiles: [memory]
-    <<: *learner
-    command: ["adopt-term", "${LEARNER_ADOPT_PORT:-8098}"]
-  learner-match:
-    profiles: [memory]
-    <<: *learner
-    command: ["match-terms", "${LEARNER_MATCH_PORT:-8099}"]
-
-  # The judge (Morphogen's MCP server, S-266) for one agent's skills folder, on 127.0.0.1:AGENT_JUDGE_PORT (8095): its
-  # verdicts go to the skills repo's .git/morphogen, which the agent's container sees read-only, and it reads the
-  # operator's held-out answers from ROOT.operator, which the agent's does not see. scripts/start.sh starts it with
-  # the agent and the desktop; it serves the desktop's Morphogen view too.
-  # Candidates never run in here, beside the answers (S-297): the judge starts each in a container of its own through
-  # the host's Podman service (JUDGE_PODMAN_DIR, its socket's folder, read-only; CONTAINER_HOST makes the image's podman
-  # a client of it), and writes their trees under ROOT.judge (TMPDIR), at the host's path, so that container can mount
-  # them. The socket lets the judge start containers as you, so nothing of the agent's may run in here (Morphogen's
-  # gitsafe); SELinux labels are off for it because a confined container may not connect to the socket.
-  judge:
-    profiles: [agent]
-    <<: *runtime
-    security_opt: [no-new-privileges:true, label=disable]
-    environment:
-      MORPHOGEN_PROJECT: ${AGENT_SKILLS:-/nonexistent}
-      MORPHOGEN_LOCAL: ${AGENT_OPERATOR:-/nonexistent}/morphogen.local.yaml
-      CASCODE_HOME: ${SUBSTRATE_HARNESS:-/nonexistent}
-      HOME: /tmp
-      TMPDIR: ${JUDGE_DIR:-/nonexistent}/tmp
-      CONTAINER_HOST: ${JUDGE_CONTAINER_HOST:-}
-    tmpfs: [/tmp]
-    # it serves the tools the agent may call (lib.sh's JUDGE_TOOLS) and no others: the agent reaches this port (S-298)
-    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/morphogen-mcp --http 127.0.0.1:\"$$1\" --tools \"$$2\"",
-              "${SUBSTRATE_MORPHOGEN:-/nonexistent}", "${AGENT_JUDGE_PORT:-8095}", "${AGENT_JUDGE_TOOLS:-status}"]
-    volumes:
-      - ${AGENT_SKILLS:-/nonexistent}:${AGENT_SKILLS:-/nonexistent}
-      - ${AGENT_OPERATOR:-/nonexistent}:${AGENT_OPERATOR:-/nonexistent}:ro
-      - ${JUDGE_DIR:-/nonexistent}:${JUDGE_DIR:-/nonexistent}
-      - ${JUDGE_PODMAN_DIR:-/nonexistent}:/run/podman-host:ro
-      - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
-      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
-      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${AGENT_JUDGE_PORT:-8095}/mcp"]
-      interval: 2s
-      retries: 60
-
-  # The agent you talk to (the manager, S-270: graphboard's agent with Substrate's opening text), in one tmux session
-  # that your terminal (scripts/start.sh) and the desktop's Agent window (ttyd, served by the desktop's Caddy) both
-  # attach to, so they are one conversation (S-271; deploy/runtime/agent.sh). It keeps running when both close;
-  # scripts/down.sh stops it. It sees its root, its own home (ROOT.home, at /home/agent), the parts it runs read-only,
-  # and nothing else of the host (S-266): not ~/.claude, not .env, not ROOT.operator. Read-only too: the judge's records
-  # and main (merging is the operator's, S-234). Its secrets come from start.sh by name.
-  agent:
-    profiles: [agent]
-    <<: *runtime
-    working_dir: ${AGENT_ROOT:-/nonexistent}
-    environment:
-      HOME: /home/agent
-      TMPDIR: /home/agent/.tmp
-      TERM: xterm-256color
-      SUBSTRATE_GRAPHBOARD:
-      AGENT_ROOT:
-      AGENT_HARNESS:
-      AGENT_WEBSEARCH:
-      AGENT_ARGS:
-      AGENT_TERMINAL_CREDENTIAL:
-      GRAPHBOARD_GATEWAY_KEY:
-      COGNEE_API_KEY:
-      CASCODE_SKILLS:
-      CASCODE_STATE:
-      CASCODE_BIN:
-      PYTHONPATH:
-    entrypoint: ["sh", "${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh", "serve"]
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null --unix-socket /run/agent-terminal/ttyd.sock http://agent/"]
-      interval: 2s
-      retries: 300
-    volumes:
-      - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
-      - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
-      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal   # ttyd's socket (S-301)
-      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
-      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
-      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:${SUBSTRATE_GRAPHBOARD:-/nonexistent}.skills:ro
-      - ${SUBSTRATE_MORPHOGEN:-/nonexistent}:${SUBSTRATE_MORPHOGEN:-/nonexistent}:ro
-      - ./dogfood-plugin:${SUBSTRATE_DEPLOY:-/nonexistent}/dogfood-plugin:ro
-      - ./manager:${SUBSTRATE_DEPLOY:-/nonexistent}/manager:ro
-      - ${AGENT_OPERATOR:-/nonexistent}/opencode:/etc/opencode:ro   # OpenCode's managed settings (S-275)
-      - ${AGENT_OPERATOR:-/nonexistent}/little-coder:/etc/little-coder:ro   # little-coder's models (S-295)
-      # the two folders of OpenCode's own settings it always reads (~/.config/opencode, ~/.opencode), read-only: the agent
-      # cannot add a plugin or settings there, even with --auto
-      - ./manager/opencode:/home/agent/.config/opencode:ro
-      - ./manager/opencode:/home/agent/.opencode:ro
-      - ./runtime/agent.sh:${SUBSTRATE_DEPLOY:-/nonexistent}/runtime/agent.sh:ro
-      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
-      - ${AGENT_SKILLS:-/nonexistent}/.git/morphogen:${AGENT_SKILLS:-/nonexistent}/.git/morphogen:ro
-      # the branches folder read-only (S-302), so main is the operator's and always current here (a file bind mount kept
-      # the main of the container's start: git replaces the file on every update); the agent's own branches, agent/*, in
-      # the one folder it may write
-      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads:ro
-      - ${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent:${AGENT_SKILLS:-/nonexistent}/.git/refs/heads/agent
-
-  # The desktop (D4; docs/desktop-plan.md; S-269): the products' MCP servers for one agent's root, the agent's
-  # environments, and Caddy in front of them. scripts/start.sh brings them up with that root's judge (whose server is
-  # also the desktop's Morphogen); scripts/desktop.sh does it without opening the agent in the terminal. Profile desktop.
-  desktop-cascode:
-    profiles: [desktop]
-    <<: *runtime
-    environment:
-      HOME: /tmp
-      CASCODE_GATEWAY_URL:
-      CASCODE_GATEWAY_KEY:
-      CASCODE_DECIDER_MODEL:
-      CASCODE_S2_MODEL:
-    tmpfs: [/tmp]
-    command: ["sh", "-c", "exec \"$$0\"/.venv/bin/cascode mcp --skills \"$$1\" --state \"$$2\"/memory/.cascode --http 127.0.0.1:\"$$3\"",
-              "${SUBSTRATE_HARNESS:-/nonexistent}", "${AGENT_SKILLS:-/nonexistent}", "${AGENT_ROOT:-/nonexistent}",
-              "${DESKTOP_CASCODE_PORT:-8801}"]
-    volumes:
-      - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
-      - ${SUBSTRATE_HARNESS:-/nonexistent}:${SUBSTRATE_HARNESS:-/nonexistent}:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${DESKTOP_CASCODE_PORT:-8801}/mcp"]
-      interval: 2s
-      retries: 60
-
-  # graphboard's server over the agent's memory board (DESKTOP_MEMORY: graphboard.py memory ROOT). uv's cache is the agent's home.
-  desktop-graphboard:
-    profiles: [desktop]
-    <<: *runtime
-    environment:
-      HOME: /home/agent
-      COGNEE_API_KEY:
-    command: ["sh", "-c", "exec uv run --quiet --script \"$$0\"/mcp_server.py \"$$1\" --http 127.0.0.1:\"$$2\"",
-              "${SUBSTRATE_GRAPHBOARD:-/nonexistent}", "${DESKTOP_MEMORY:-/nonexistent}", "${DESKTOP_GRAPHBOARD_PORT:-8802}"]
-    volumes:
-      - ${AGENT_ROOT:-/nonexistent}:${AGENT_ROOT:-/nonexistent}
-      - ${AGENT_ROOT:-/nonexistent}.home:/home/agent
-      - ${SUBSTRATE_GRAPHBOARD:-/nonexistent}:${SUBSTRATE_GRAPHBOARD:-/nonexistent}:ro
-      - ${UV_PYTHON_DIR:-/nonexistent}:${UV_PYTHON_DIR:-/nonexistent}:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${DESKTOP_GRAPHBOARD_PORT:-8802}/mcp"]
-      interval: 2s
-      retries: 90
-
-  # Cognee's own web UI (cognee/cognee-ui, built from the commit repos.yaml pins Cognee at), a window of the desktop (S-271),
-  # signed in by it (S-286): the desktop's Caddy serves it on COGNEE_UI_PORT from COGNEE_UI_SERVER_PORT, and serves Cognee
-  # on COGNEE_UI_API_PORT, which your browser calls (memory.sh lets the UI's origin in); both get default_user's token.
-  cognee-ui:
-    profiles: [desktop]
-    image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
-    network_mode: host
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    tmpfs: [/tmp, /app/.next/cache]
-    environment:
-      HOSTNAME: 127.0.0.1
-      PORT: ${COGNEE_UI_SERVER_PORT:-8817}
-      COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_UI_API_PORT:-8808}
-      NEXT_TELEMETRY_DISABLED: "1"
-
-  # A server with one ui:// view, for the desktop's own checks (DESKTOP_FIXTURE=1). Profile desktop-fixture.
-  # Viewspace's cmd/viewspace-fixture, built by start.sh from the pinned commit into its bin/ (static, so any image runs it).
-  desktop-fixture:
-    profiles: [desktop-fixture]
-    <<: *runtime
-    command: ["${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin/viewspace-fixture", "-listen", "127.0.0.1:${DESKTOP_FIXTURE_PORT:-8804}"]
-    volumes:
-      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin:${SUBSTRATE_VIEWSPACE:-/nonexistent}/bin:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:${DESKTOP_FIXTURE_PORT:-8804}/mcp"]
-      interval: 2s
-      retries: 60
-
-  # The desktop: Viewspace's page and Caddyfile from its pinned commit (S-274), one origin for the page and the servers
-  # above, a second for the MCP Apps sandbox proxy. On the host's network, so it reaches their loopback ports, binding
-  # loopback only. start.sh writes .state/desktop: the words (config, servers, apps .json) and servers.caddy, the routes.
-  desktop:
-    profiles: [desktop]
-    image: ${DESKTOP_IMAGE:-docker.io/library/caddy:2.11.7-alpine}
-    network_mode: host
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]   # the image's caddy binary carries that file capability; without it exec fails (operation not permitted)
-    security_opt: [no-new-privileges:true]
-    tmpfs: [/data, /config]
-    environment:
-      VIEWSPACE_PORT: ${DESKTOP_PORT:-8100}
-      VIEWSPACE_SANDBOX_PORT: ${DESKTOP_SANDBOX_PORT:-8101}
-      VIEWSPACE_WEB: /srv/web
-      VIEWSPACE_GEN: /srv/gen
-      # the web UIs the desktop shows as windows (start.sh): their origins, for the page's frame-src
-      VIEWSPACE_FRAME_SRC: ${DESKTOP_FRAME_SRC:-}
-      # signing in (S-279, Viewspace's README): the users, their keys, their credentials for the web UIs it serves
-      # (apps.caddy); made by start.sh at each start; secrets, by name
-      VIEWSPACE_ACCOUNTS: ${DESKTOP_ACCOUNTS:-}
-      VIEWSPACE_KEYS: ${DESKTOP_KEYS:-}
-      VIEWSPACE_LOGINS: ${DESKTOP_LOGINS:-}
-    volumes:
-      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/caddy:/srv/caddy:ro   # the parts its toggles choose (sign-in, files)
-      - ${SUBSTRATE_VIEWSPACE:-/nonexistent}/web:/srv/web:ro
-      - ../.state/desktop:/srv/gen:ro
-      - ${AGENT_ROOT:-/nonexistent}.terminal:/run/agent-terminal:ro   # the agent's terminal, its Agent window (S-301)
 
 volumes:
   gateway-logs:
