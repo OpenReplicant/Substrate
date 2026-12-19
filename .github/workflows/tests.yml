@@ -1,6 +1,4 @@
-# Substrate's offline tests on every pull request and on main (the analysis of 2026-12-17, fix 8; S-303): scripts/test.sh
-# with the pinned clones of Cascode, graphboard and Morphogen and a made-up .env, so the agent's dry start
-# (test_agent_container) runs too; compose's file checked by docker compose, the OpenCode plugin by node.
+# Substrate's offline tests on every pull request and on main (S-303, S-322): scripts/test.sh with the pinned clones.
 # No stack is started and no secret is used: `pull_request`, a read-only token.
 name: tests
 on:
@@ -16,23 +14,14 @@ concurrency:
 jobs:
   offline:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with: {persist-credentials: false}
-      - name: Tools (uv, PyYAML)
+      - name: The pinned clones (repos.yaml)
         run: |
-          pipx install uv==0.8.6 && command -v uv
-          python3 -m pip install --user --break-system-packages pyyaml==6.0.3
-          docker compose version && node --version
-      - name: The pinned clones (repos.yaml) and a made-up .env
-        run: |
-          for n in cascode graphboard morphogen; do
-            url=$(awk -v n="$n:" '$1==n{m=1} m&&/url:/{print $2; exit}' repos.yaml)
-            git clone -q "$url" "repos/$n"
+          for n in graphboard morphogen; do
+            git clone -q "$(awk -v n="$n:" '$1==n{m=1} m&&/url:/{print $2; exit}' repos.yaml)" "repos/$n"
           done
-          git config --global user.name tests && git config --global user.email tests@localhost
-          umask 077
-          sed -E 's/^(GATEWAY_ADMIN_PASSWORD|CASCODE_GATEWAY_KEY|GRAPHBOARD_GATEWAY_KEY|COGNEE_API_KEY|NVIDIA_API_KEY)=.*/\1=ci-made-up-'"$RANDOM"'/' .env.example > .env
       - name: scripts/test.sh
         run: sh scripts/test.sh

@@ -18,10 +18,11 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | 2 | The Cascode loop: an Elixir library, the tier behaviour (answer with a confidence or abstain), exact cache, rule match, nearest case, abstain, and the hash-chained ledger; no supervision, placement or telemetry intake | done: Cascode #23 merged (see below) |
 | 3 | Cascode: skill standard v0.1 | done: Cascode #24 merged (see below) |
 | 4 | Cascode: the System 2 tier (ACP wrapper over OpenCode, small toolset plus `find_tools`, context manager) | done: Cascode #24 and Substrate #85 merged (see below) |
-| 5 | Cascode: recipes, profiles and the privacy limit | built, checks pass; Cascode #25 and Substrate #86, open (see below) |
-| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | built, checks pass; Morphogen #149, open (see below) |
-| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | built, checks pass on made and on recorded traces; the same PR (see below) |
-| 8 to 12 | the first job end to end, Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
+| 5 | Cascode: recipes, profiles and the privacy limit | done: Cascode #25 and Substrate #86 merged (see below) |
+| 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | done: Morphogen #149 merged (see below) |
+| 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | done: Morphogen #149 and Substrate #87 merged (see below) |
+| 8 | The first job end to end: the assistant in compose | built and run live; its check is Pete's use of it for real work (see below) |
+| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
 passes offline, and replaying a ledger recorded by Python Cascode gives the same decisions from exact cache and
@@ -95,8 +96,8 @@ the start of Morphogen's step 6.
 
 ### Steps 6 and 7 as of 2026-12-19
 
-Both are in Morphogen's `system/`, on branch `system-step-6`. It pins Cascode by commit, at the head of Cascode #25, so
-merge #25 first. If #25 is squashed, or its branch is deleted before the merge, the pin must move.
+Both are in Morphogen's `system/`, which pins Cascode by commit: merge Cascode first, and not squashed, or the pin must
+move.
 
 - **Step 6's check:** killing any part brings it back, with the live map compared each time with what the processes
   themselves say their parents are. Live, with Bifrost and the CPU embedder from compose: killing a proxy reconnected
@@ -110,12 +111,53 @@ merge #25 first. If #25 is squashed, or its branch is deleted before the merge, 
   221 embedding requests with the model stopped in the middle. Morphogen reported the breach and its end at the seconds
   that the client's own log gives. The recording is `test/fixtures/traces-recorded.jsonl.gz`; the two incident fixtures
   are still made (`test/fixtures/make.exs`). A pattern about requests must select `span_kind` `server` (S-320).
-- **Not wired yet:** nothing in compose sends traces to Morphogen. The gateway's `otel` plugin, the Collector and
-  Morphogen itself go into compose with step 8. Cognee has not been recorded.
-- The KPI file's format is in `Morphogen.Kpi`. No targets are set: nothing is watched until Pete names some.
+- The gateway's traces reach Morphogen in compose since step 8. Cognee's have not been recorded.
+- The KPI file's format is in `Morphogen.Kpi`. No targets are set; step 8 ships one provisional pattern.
 - The choices made on the way are S-318 to S-320. Not built: carrying a plan out (a plan is only reported), metrics and
   logs, windows that survive a restart (a restarted evaluator starts empty), signed KPI files.
 - Known gap in Cascode: if a cell is killed while System 2 waits for the model, that run stops only at its next step.
+
+### Step 8 as of 2026-12-19
+
+Branches: `replan-step-8` in Cascode and Substrate, `system-step-8` in Morphogen. Merge Cascode, then Morphogen (it pins
+Cascode's commit), then Substrate (it pins Morphogen's), none of them squashed. The choices are S-321; how to use it is
+in the README, "The assistant".
+
+- **Run live** on this machine, OpenCode with the local Qwen4 35B: a quick answer, a question answered from the files, a
+  fact noted in Cognee and recalled in a new conversation, and a question handed to the reader sub-agent. Times were 15
+  to 86 s a message, the longest with a cold model. Both ledgers verify, and each message has its class, recipe, cost,
+  time and result.
+- **A correction is learned:** after `/class`, and a restart of Morphogen, the same message was routed from the exact
+  cache, with no model call. Only the same words match; rules and nearest cases for the routing are step 10.
+- **An outage is reported:** with the chat model stopped, messages came back with the reason, after about 80 s of
+  OpenCode's own retries, and Morphogen logged the breach 14 s after the stop. That run showed that breaches were
+  reported to no one; they are now lines in the log.
+- **Still open, the plan's check:** Pete uses it for real work. The test messages were deleted from the ledgers and
+  Cognee, so the record starts with Pete's.
+- **Not built:** tools that change files or run commands (so `coder` only proposes), web search, Cascode's own traces,
+  a window in the desktop. A message cut off by a killed cell gets no result row. A restart of Morphogen forgets a
+  breach that is going on, and reports it again if it still is. `manager-triage`'s logged turns were not loaded as first
+  cases: they know two actions (reply, work), not the five classes.
+
+**Then, in the same pull request (S-322):** "let's further de-python Substrate in this PR... its just containers and
+config." Substrate is now a compose file, configuration and shell.
+
+- **Two ways to run Morphogen**, by `MORPHOGEN_ON` in `.env`: in an Alpine container, or on the host as a unit of your own
+  systemd. The rest stays in containers. The README has the differences; the container holds the assistant to its files
+  better.
+- **Images:** Morphogen with Cascode 58 MB, 281 MB with OpenCode, in place of the 4 GB runtime image. Cognee's is Debian
+  (1.7 GB): LanceDB and ONNX Runtime publish no builds for Alpine. Both are named by what goes into them, so a new pin is a
+  new image.
+- **Retired to the tag `archive/scripts-1`:** the agent's container, the judge's service, the desktop, the manager and its
+  shadow, the learners, the trials, the dogfood plugin, Graphboard's host commands, and every Python script. What steps 9
+  and 10 need again (the judge, the labelled cases) is there or in `cases/triage/`.
+- **`triage` runs without the model's thinking** (Pete: "have we tried running 'triage' with Qwen's thinking disabled?").
+  On 20 made-up messages, each twice both ways: 38 of 40 right without it and 39 with it, 3.7 s against 5.1 s (medians),
+  faster in 34 of 40 pairs. Too few to show a small loss of accuracy. The field is `reasoning_effort: "none"`; Bifrost
+  drops `chat_template_kwargs` without an error.
+- **No compose service uses `deploy/runtime/Containerfile`** any more. It stays for the harness tests below.
+- **The folder's default ACL overrode `umask`**, so a rewritten `.env` came out readable by others; `env_put` now sets the
+  mode itself.
 
 ### Next: options to test (Pete, 2026-12-18)
 
@@ -128,12 +170,40 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
 - The model spent its last two turns looking for a tool to file its answer with: the prompt should say the answer is
   recorded for it.
 
+- **The language each actor is written in** (Pete, 2026-12-19: "if we can isolate development per-actor and choose a
+  language, Erlang might be the go-to"; "OTP really is our base, then we choose a BEAM language"). So the base is OTP,
+  and the language is a choice per actor. The lead is Longtail-SWE (arXiv 2611.10304, table 2): all nine models do
+  better on its Erlang tasks than on its Elixir ones (Opus 5.5 100 and 75, Qwen 3.8 27B 58 and 30). It does not show
+  that Erlang is the easier language to write: the tasks are different ones, 12 from 7 repositories against 23 from 13,
+  and the Elixir ones are harder (16 of 23 rated hard and none easy; Erlang 6 of 12 and 2). The authors say the
+  differences "reflect these tasks ... rather than inherent language difficulty". The test: the same cells, with the
+  same contract and the same tests, written in both by the same model, the local Qwen first. Mixing needs nothing new:
+  both compile to the BEAM, `mix` builds `src/*.erl`, and a cell only has to meet Morphogen's behaviour and messages.
+  What works stays in Elixir; the choice is for new actors, above all those Morphogen's builder writes (step 11).
+- **A benchmark of our own: the same problems in Erlang and Elixir** (Pete, 2026-12-19: "we could contribute to the field
+  by authoring our own head-to-head benchmark between the two"; "maybe something Morphogen can do is build novel
+  benchmarks"; "leave Gleam out of the tests then and measure cleanly between Erlang & Elixir, see if we can get the same
+  problems expressed"). It is the test above, made to be published; a web search on 2026-12-19 found no such comparison.
+  One contract and one hidden test suite per task, which calls the compiled module on the BEAM, so the same tests judge
+  both; several runs per task and language, compared task by task. Start small, with the cells Morphogen needs anyway.
+  For Morphogen it is the judge's own work (contracts, held-out tests, repeated runs), so it waits for step 9.
+- **A smaller harness, or none, or one in a container of its own** (Pete, 2026-12-19: "we can test an alternative/smaller
+  harness for Morphogen or decouple it & spin up any harness in another container (via A2A?)"). OpenCode is about 220 of
+  the image's 281 MB, and Cascode uses only its loop: its tools, memory, project files and compaction are switched off,
+  and the tools, prompt, context and caps are Cascode's. So the first option to test is a backend in Cascode that calls
+  the model and the tools itself, against OpenCode on the same messages and model: answers, time, tokens. `triage` has no
+  tools and needs no harness at all. For harnesses with tools of their own (Claude Code, Qwen Code) as coding workers, a
+  container each is right. The contract there is ACP, which Cascode speaks over stdio; its remote transport is still a
+  draft. A2A suits whole agents that keep their own model, tools and caps, so Cascode could not count or limit their
+  steps.
+
 ## Open technical questions (from the plan)
 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
-- When Viewspace's NATS package gets built (off the MVP's path).
+- Viewspace's live state: NATS with JetStream, or Phoenix (Pete, 2026-12-19: "still debating"). Viewspace comes in later as
+  the desktop; off the MVP's path.
 
 ## Where earlier work sits
 

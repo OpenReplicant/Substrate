@@ -1,0 +1,13 @@
+# The OpenTelemetry Collector (compose's collector, S-321): takes the gateway's traces and hands them to Morphogen in the
+# one encoding its receiver reads (OTLP's JSON). Nothing is kept here. Versions and settings checked in S-320.
+extensions:
+  health_check: {endpoint: 0.0.0.0:13133}
+receivers:
+  otlp: {protocols: {http: {endpoint: 0.0.0.0:4318}}}
+exporters:
+  otlp_http/morphogen: {traces_endpoint: http://morphogen:4318/v1/traces, encoding: json}
+service:
+  extensions: [health_check]
+  telemetry: {metrics: {level: none}}
+  pipelines:
+    traces: {receivers: [otlp], exporters: [otlp_http/morphogen]}

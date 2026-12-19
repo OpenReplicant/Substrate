@@ -1,0 +1,9 @@
+# trace-relay (compose.host.yaml): the collector's traces from the socket, to Morphogen on this machine's loopback.
+receivers:
+  otlp: {protocols: {grpc: {transport: unix, endpoint: /traces/otlp.sock}}}
+exporters:
+  otlp_http/morphogen: {traces_endpoint: "http://127.0.0.1:${env:OTLP_PORT}/v1/traces", encoding: json}
+service:
+  telemetry: {metrics: {level: none}}
+  pipelines:
+    traces: {receivers: [otlp], exporters: [otlp_http/morphogen]}

@@ -1,0 +1,22 @@
+# Morphogen's system layer (S-321) with Cascode in it, at the commit repos.yaml pins; scripts/up.sh passes it in. Built
+# with Elixir and left without it: the image is Alpine, the release (which holds its own Erlang), the libraries it needs and
+# OpenCode, the agent Cascode runs when a task needs a model with tools (one file, most of the image).
+FROM docker.io/library/elixir:1.18.4-otp-27-alpine@sha256:dcb48d7210897f6453584f050147459417276359fa9c366dae0fbc212e5a862b AS build
+ARG MORPHOGEN_REF
+ENV MIX_ENV=prod LANG=C.UTF-8
+RUN apk add --no-cache git
+COPY opencode.sha512 /tmp/
+RUN cd /tmp && f=$(awk '/musl/ {print $2}' opencode.sha512) \
+ && wget -q "https://registry.npmjs.org/opencode-linux-x64-musl/-/$f" \
+ && grep musl opencode.sha512 | sha512sum -c - && tar -xzf "$f" -C /tmp package/bin/opencode
+RUN git init -q /src && cd /src && git fetch -q --depth 1 https://github.com/OpenReplicant/Morphogen.git "$MORPHOGEN_REF" && git checkout -q FETCH_HEAD
+WORKDIR /src/system
+RUN mix deps.get && mix release --path /morphogen
+
+FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+RUN apk add --no-cache libstdc++ ncurses-libs openssl
+COPY --from=build /tmp/package/bin/opencode /usr/local/bin/opencode
+RUN opencode --version
+COPY --from=build /morphogen /morphogen
+ENV LANG=C.UTF-8 RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp
+CMD ["/morphogen/bin/morphogen", "start"]

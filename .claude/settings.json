@@ -10,18 +10,5 @@
   },
   "enabledPlugins": {
     "morphogen@morphogen": true
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/scripts/manager_shadow.py\" hook",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
   }
 }

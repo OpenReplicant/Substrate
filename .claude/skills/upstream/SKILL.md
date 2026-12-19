@@ -5,7 +5,7 @@ description: Contribute a fix or improvement found while running the substrate b
 
 # Contribute upstream
 
-Each project in `repos.yaml` is a full clone in `repos/NAME`, made by `start.sh` from the url there. A fix to one
+Each project in `repos.yaml` is a full clone in `repos/NAME`, made by `scripts/up.sh` from the url there. A fix to one
 belongs there, not in substrate.
 
 **Any forge** (S-25). The canonical repositories are on GitHub, but a clone's `origin` may be a Forgejo, Gitea
@@ -42,5 +42,6 @@ the canonical repository; say where it landed and what is left.
 
 ## When the fix lands
 
-Update `repos.yaml`'s `checked` commit to the main commit substrate was tested against (for Morphogen, the `ref` in
-`.claude/settings.json` too), run `scripts/test.sh`, and commit.
+Update the part's commit in `repos.yaml` to the main commit substrate was tested against, run `scripts/test.sh`, and commit.
+Morphogen has two: `system` (what runs the assistant; it pins Cascode) and `checked` (the judge's plugin, with the `ref` in
+`.claude/settings.json`).

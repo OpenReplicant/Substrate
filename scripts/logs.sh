@@ -1,8 +1,9 @@
 #!/bin/sh
-# A service's recent logs, by the runtime in .env.
-#
-#   scripts/logs.sh SERVICE     # gateway, decider, extractor, embedder, cognee, learner-adopt, learner-match, judge, desktop, desktop-*
+# A service's recent log: scripts/logs.sh morphogen (or gateway, local-llm, cognee, extractor, embedder, collector, ...)
 set -eu
 . "$(dirname "$0")/lib.sh"
-
-rt_logs "${1:?usage: scripts/logs.sh SERVICE}"
+name=${1:?usage: scripts/logs.sh SERVICE}
+if [ "$name" = morphogen ] && [ "$MORPHOGEN_ON" = host ]; then
+  exec journalctl --user -u "$UNIT" -n 200 --no-pager -o cat
+fi
+compose --profile '*' logs --tail 200 "$name"
