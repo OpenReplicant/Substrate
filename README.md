@@ -1,5 +1,7 @@
 # Substrate
 
+> **Being reshaped in place (2026-12-19).** The OpenReplicant re-plan ([docs/replan-2026-12-18.md](docs/replan-2026-12-18.md), recorded as S-312 in [DECISIONS.md](DECISIONS.md); where the build stands: [docs/replan-handoff.md](docs/replan-handoff.md)) puts Cascode at the core and has Morphogen grow the system; Substrate shrinks to a compose file and configs, the first demo of the two. The scripts-driven stack this README describes is kept at the tag `archive/scripts-1`.
+
 Substrate composes four projects into one agent stack that starts blank from a conversation (S-224, S-228):
 
 - **graphboard**: the map and memory: typed graphs whose items cite their sources, with the skills and tools to work them.
