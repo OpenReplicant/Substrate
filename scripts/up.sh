@@ -40,5 +40,7 @@ if curl -sf -o /dev/null -m3 "http://127.0.0.1:${_p:-8096}/health" && [ -z "$(co
 fi
 # shellcheck disable=SC2086
 compose --profile decider --profile local-llm --profile memory up -d --wait $services >&2
-[ -n "$(env_value COGNEE_API_KEY || true)" ] || { _p=$(env_value COGNEE_PORT || true); cognee_key "http://127.0.0.1:${_p:-8096}"; }
+_p=$(env_value COGNEE_PORT || true)
+[ -n "$(env_value COGNEE_API_KEY || true)" ] || cognee_key "http://127.0.0.1:${_p:-8096}"
+cognee_agent "http://127.0.0.1:${_p:-8096}" || { echo "$0: the agent's Cognee user was not made or given the boards" >&2; exit 1; }
 echo "$0: the stack is up ($services); scripts/logs.sh SERVICE for a log, scripts/down.sh to stop it"

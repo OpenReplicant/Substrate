@@ -15,12 +15,23 @@ decisions win. History (the kernel, the 2026-12-08 draft of this page) is in git
 | **Substrate** | the wiring: pinned versions, the model gateway, the local decision model, start scripts, the desktop | hold logic of its own |
 | **You** | the person: you decide what "better" means, what the answers are, and what gets merged | (everything else can be handed to an agent) |
 
+*Current direction, 2026-12-17 [S-308]:* the table above is how the stack runs today. Where it is going: **the manager**
+becomes a belief, desire, intention (BDI) agent that hands any gap it has no action, skill or observer for to a worker of
+your choice; **graphboard** ships three agents (system mapper, blueprint designer, catalog researcher) that write the map,
+catalogs and blueprints from Cognee into git; **Cascode** is the loop every agent runs and applies a worker's change as
+provisional until the judge decides; **Morphogen** has two halves, a frozen judge in a forge's CI that decides which changes
+are kept, and a keeper (a watcher plus an Elixir orchestrator) that deploys only what the judge signed and rolls back what
+fails. Morphogen still writes no code.
+
 ## One loop, at every level [S-242]
 
 Everything that acts runs the same loop: **watch, work out what is going on, plan, act**, using knowledge kept
 outside its context window (MAPE-K: Monitor, Analyse, Plan, Execute over Knowledge). A System 1 skill deciding one
 case, an agent doing a task and the manager running the stack are the same shape at different sizes. graphboard
 holds the knowledge.
+
+*Current direction, 2026-12-17 [S-308]:* the loop is Cascode's, and two agents run it: Substrate's BDI agent and
+Morphogen's keeper (its watcher). Neither forks it.
 
 ## How a change gets in
 
@@ -83,6 +94,12 @@ the wrong thing: the end-to-end run's 14 bike-triage cases, written by Claude as
 | Events (`event.v1`, JSON Lines) | everything that acts | anything that watches |
 
 Each part runs alone; Morphogen's meter is a command and the gateway is OpenAI-compatible (CLAUDE.md, rule 1).
+
+*Current direction, 2026-12-17 [S-308]:* the catalog row widens to three kinds of file in `morphogen-spec`, each with a
+versioned schema: **the map** (what a system is), **catalogs** (the options for a role) and **blueprints** (what the
+system should be). graphboard's agents write them from Cognee; Morphogen's judge and keeper read the same files, and a
+change to them is a pull request the judge gates. Backstage files become one import and export. This answers the open
+item below on where blueprints live: in their own files.
 
 ## Open
 

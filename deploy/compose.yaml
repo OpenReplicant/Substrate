@@ -311,7 +311,8 @@ services:
       AGENT_ARGS:
       AGENT_TERMINAL_CREDENTIAL:
       GRAPHBOARD_GATEWAY_KEY:
-      COGNEE_API_KEY:
+      # the agent's own Cognee user (S-310), under the name graphboard reads
+      COGNEE_API_KEY: ${COGNEE_AGENT_KEY:-}
       CASCODE_SKILLS:
       CASCODE_STATE:
       CASCODE_BIN:

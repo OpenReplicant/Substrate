@@ -91,6 +91,11 @@ ONTOLOGY_REASONING=owl_rl
 CORS_ALLOWED_ORIGINS=http://127.0.0.1:$cognee_ui
 # A sign-in's token lasts 7 days, not 1 hour: the desktop signs Cognee's UI in with one start.sh makes at each start (S-286)
 JWT_LIFETIME_SECONDS=604800
+# Cognee's audit ledger (S-310): a hash-chained row per data item Cognee ingests, attributed to the user whose call
+# stored it, kept after a delete as a tombstone; read with cognee-cli provenance or /api/v1/provenance. On from the
+# start, before new data goes in. It records what goes through Cognee's pipelines (add, cognify): graphboard's board
+# writes call add_data_points with no pipeline context, and Cognee skips those
+PROVENANCE_TRACKING=true
 EOF
 chmod 600 "$home/.env"
 

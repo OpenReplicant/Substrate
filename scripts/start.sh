@@ -45,6 +45,8 @@ if [ -z "${SUBSTRATE_DRY:-}" ] && { ! curl -sf -o /dev/null -m3 "http://127.0.0.
    ! curl -sf -o /dev/null -m3 "$_cg/health"; }; then
   sh "$ROOT/scripts/up.sh"
 fi
+# the agent's own Cognee user (S-310), and read and write on every board the person holds, at every start (lib.sh)
+[ -n "${SUBSTRATE_DRY:-}" ] || cognee_agent "$_cg" || { echo "start.sh: the agent's Cognee user was not made or given the boards" >&2; exit 1; }
 
 # Morphogen judges what the agent grows, so the skills folder is Morphogen's project (MORPHOGEN_PROJECT below): a git repo with a first
 # commit on main, since the judge reads its rules from main and never from a working tree. The operator's held-out answers go in the
@@ -228,8 +230,11 @@ if name:
 with open(sys.argv[1], "w") as f:
     json.dump(models, f, indent=1)
 PY
-# Cognee's access control is on (S-250): graphboard sends COGNEE_API_KEY (memory.sh makes it on its first start)
+# Cognee's access control is on (S-250): the agent's graphboard sends the agent's own key (COGNEE_AGENT_KEY, S-310), the
+# desktop's graphboard window, the person's view, the person's (COGNEE_API_KEY); up.sh makes both
 COGNEE_API_KEY=$(env_value COGNEE_API_KEY || true); [ -z "$COGNEE_API_KEY" ] || export COGNEE_API_KEY
+COGNEE_AGENT_KEY=$(env_value COGNEE_AGENT_KEY || true)
+[ -n "$COGNEE_AGENT_KEY" ] || [ -n "${SUBSTRATE_DRY:-}" ] || { echo "start.sh: no COGNEE_AGENT_KEY (lib.sh cognee_agent makes it)" >&2; exit 1; }
 GRAPHBOARD_GATEWAY_KEY=$(python3 "$ROOT/scripts/gateway.py" key dogfood:claude-code) && export GRAPHBOARD_GATEWAY_KEY
 export CASCODE_SKILLS="$skills" CASCODE_STATE="$root/memory/.cascode"   # for the harness's prompt hook
 export CASCODE_BIN="$harness/.venv/bin/cascode"   # the hook runs the pinned harness, never another cascode on PATH
@@ -265,7 +270,7 @@ export AGENT_ROOT="$root" AGENT_SKILLS="$skills" AGENT_OPERATOR="$(operator_dir 
   SUBSTRATE_HARNESS="$harness" SUBSTRATE_GRAPHBOARD="$graphboard" SUBSTRATE_MORPHOGEN="$morphogen" SUBSTRATE_DEPLOY="$ROOT/deploy" \
   UV_PYTHON_DIR="$(uv_python_dir)" JUDGE_DIR JUDGE_PODMAN_DIR JUDGE_CONTAINER_HOST
 # its secrets go by name (compose's environment lists them), never as values on a command line
-export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH AGENT_TERMINAL_CREDENTIAL
+export GRAPHBOARD_GATEWAY_KEY COGNEE_API_KEY COGNEE_AGENT_KEY CASCODE_SKILLS CASCODE_STATE CASCODE_BIN PYTHONPATH AGENT_TERMINAL_CREDENTIAL
 
 # The judge and the desktop for this root (S-269): the products' MCP servers (their views), the web UIs it opens as
 # windows (S-271: the agent's terminal, Cognee's UI), DESKTOP_FIXTURE=1 its test server. `compose up` recreates only what
@@ -374,7 +379,7 @@ echo "The desktop: http://127.0.0.1:$(_p DESKTOP_PORT 8100)/   (the agent's fold
 [ -z "${DESKTOP_ONLY:-}" ] || exit 0
 
 [ "$container" = 1 ] || { echo "Starting the agent in $root (skills in skills/). Say what you want; it starts blank."
-                          exec "$graphboard/graphboard.py" agent "$root" "$@"; }
+                          COGNEE_API_KEY=$COGNEE_AGENT_KEY exec "$graphboard/graphboard.py" agent "$root" "$@"; }
 # The agent's container keeps running between starts (compose recreates it for another root or other arguments); this
 # terminal attaches to its session, as the desktop's Agent window does
 export AGENT_ARGS="$*"
