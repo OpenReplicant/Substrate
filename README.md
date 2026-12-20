@@ -36,8 +36,8 @@ the configuration is the same file, and everything else stays in containers.
 
 | | `container` (the default) | `host` |
 |---|---|---|
-| Runs as | an Alpine container (281 MB, most of it OpenCode), read-only | a unit of your own systemd, `substrate-morphogen` |
-| Needs on your machine | nothing more | Elixir 1.18.4 on OTP 27.3.4 (`mix`) and systemd; OpenCode is fetched into `.state` |
+| Runs as | an Alpine container (58 MB), read-only | a unit of your own systemd, `substrate-morphogen` |
+| Needs on your machine | nothing more | Elixir 1.18.4 on OTP 27.3.4 (`mix`) and systemd |
 | The assistant's `read` tool is held by | the folders mounted into it; `.env` is not there | Cascode alone: this repository, less `.env`, `.git`, `.state` and the other names in `assistant.exs` |
 | Traces reach it | on compose's network | through a small relay (`deploy/compose.host.yaml`) |
 
