@@ -302,6 +302,15 @@ stack down for some seconds, and `BACKUP_PASSPHRASE_FILE`). No copy of the real 
   by itself, against 8 of 12 before: too few to be sure. All 4 look-ups were handed over both times.
 - **Sorting first is gone**, with `ASSISTANT_TRIAGE` and `/class`: looking back, next, takes its place.
 
+### A longer prompt (S-333, 2026-12-20)
+
+- The assistant's prompt is `deploy/assistant/prompt.md`, for Pete to edit; `scripts/up.sh` starts the assistant again when it
+  has changed. It now says what each part is and how Pete likes his answers. Reading 1,000 tokens costs the model server about
+  6 seconds, once; after that they are in its cache.
+- **More words did not make it choose better.** It still hands about 1 plain request in 12 to a sub-agent, with the old prompt
+  and the new, and sometimes says its reasoning aloud first. What is left to try is not words: letting it think briefly,
+  or a check in the loop. Look-ups take 1 to 4 minutes, about 20 steps each; a better search tool for the reader would do most there.
+
 ### Next: looking back, instead of sorting first (Pete, 2026-12-20; not built)
 
 - Pete: "maybe we should be using the decision model rather than asking the LLM... and that's something which could happen
