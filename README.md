@@ -20,8 +20,8 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
 
     cp .env.example .env && chmod 600 .env   # then set LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL and its alias,
                                              # MEMORY_MODELS_DIR, EXTRACTOR_MODEL and EMBEDDER_MODEL
-    scripts/up.sh                            # makes the secrets, builds five images the first time, starts it all
-                                             # then http://127.0.0.1:8100/: sign in as owner, VIEWSPACE_APP_PASSWORD
+    scripts/up.sh                            # makes the secrets, builds four images the first time, starts it all
+                                             # then http://127.0.0.1:8100/: sign in as owner, DESKTOP_PASSWORD
     scripts/assistant.sh                     # or write to the assistant in a terminal
     scripts/down.sh                          # stops it; data stays
 
@@ -45,7 +45,7 @@ the configuration is the same file, and everything else stays in containers.
 
 | | `container` (the default) | `host` |
 |---|---|---|
-| Runs as | an Alpine container (58 MB), read-only | a unit of your own systemd, `substrate-morphogen` |
+| Runs as | an Alpine container (45 MB), read-only | a unit of your own systemd, `substrate-morphogen` |
 | Needs on your machine | nothing more | Elixir 1.18.4 on OTP 27.3.4 (`mix`) and systemd |
 | The assistant's `read` tool is held by | the folders mounted into it; `.env` is not there | Cascode alone: this repository, less `.env`, `.git`, `.state` and the other names in `assistant.exs` |
 | Traces reach it | on compose's network | through a small relay (`deploy/compose.host.yaml`) |
@@ -55,21 +55,23 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 ## The assistant
 
-Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): two Cascode loops, `triage`, which says
-which class of task a message is, and `assistant`, which does it with that class's recipe, hands work to sub-agents
-(`reader`, `coder`, and `researcher` when the web is on) and remembers through Cognee (S-321): what memory holds near a message comes with it, and
-answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without thinking first; its
-sub-agents think (S-325).
+Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
+talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
+`researcher` searches the web when that is on (S-331). It has no other tools. What memory holds near a message comes with
+it, and answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without
+thinking first; `coder` and `researcher` think (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with two windows, the chat and Cognee's own page with the graph of what it remembers. You sign in once, as `owner`, with
-`VIEWSPACE_APP_PASSWORD` from `.env`, and both windows let you in.
+page, with two windows, the assistant's page and Cognee's own with the graph of what it remembers. You sign in once, as `owner`, with
+`DESKTOP_PASSWORD` from `.env`, and both windows let you in.
 
-**The chat window** is in it, and alone at http://127.0.0.1:8110/ (any name, the same password). It shows
-each step as it happens. Say something while it works and it stops and takes that instead. The tools named in
-`ASSISTANT_ASK` wait there for your yes. In a terminal:
+**The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
+[Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
+happens and the answer as it is written; one run as a tree, with the time and tokens of each step; and the decisions, with
+Good and Bad for each. Say something while it works and it stops and takes that instead. The tools named in `ASSISTANT_ASK`
+wait there for your yes. In a terminal, the same conversation:
 
-    scripts/assistant.sh                 # a conversation; /class, /good and /bad say how the last answer did
+    scripts/assistant.sh                 # a conversation; /good and /bad say how the last answer did
     scripts/assistant.sh "a question"    # one message
     scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
 
@@ -79,26 +81,23 @@ each step as it happens. Say something while it works and it stops and takes tha
   search, through a [SearXNG](https://docs.searxng.org) of your own, and read public pages, and answers with its sources.
   What it searches for reaches public search engines and sites, from your address. It sees only the question the assistant
   gives it, never your files, memory or messages; but the assistant writes that question, and it has seen them. To read
-  each search before it goes, put `web_search` and `web_fetch` in `ASSISTANT_ASK`, and say yes in the chat window.
+  each search before it goes, put `web_search` and `web_fetch` in `ASSISTANT_ASK`, and say yes on the page.
 - **The coder** (S-327) is Qwen Code with its own tools, in a container that reaches only the gateway. It works in copies of
   what is committed here and in `repos/`, can run the shell and Elixir tests there, and hands back a patch; one job at a
   time, some minutes each. `scripts/changes.sh` lists the patches; `scripts/changes.sh N` shows one and, on your yes, puts it
   on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
 - **Private:** every message counts as private, so no model but the one on this machine sees it. The gateway holds its key to
   that model too.
-- **Routing starts blank:** the model sorts each message until you correct it. A message you corrected is sorted from
-  memory the next time, without the model.
-- **The record:** two ledgers in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold the class, recipe,
-  cost, time and result of every message.
+- **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold every message, each
+  step, what it took and your word on it.
 
 ## What is here
 
 - `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its three callers.
-  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/`, `deploy/morphogen/` and `deploy/viewspace/`: the five images built
-  here.
+  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/` and `deploy/morphogen/`: the four images built here.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
-- `cases/triage/`: made-up messages with the right decision for each, for judging the `triage` cell later (step 10). The
+- `cases/triage/`: made-up messages with the right decision for each, for judging a classifier later (step 10). The
   assistant cannot read them.
 - `DECISIONS.md`: every default and why (append-only). [docs/composition.md](docs/composition.md) describes the parts as
   they were before the plan.

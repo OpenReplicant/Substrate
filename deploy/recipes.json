@@ -2,58 +2,16 @@
   "local": ["local-llm"],
   "profile": "local only",
   "prices": {
-    "local-llm/qwen4-35b-a3b": {"in": 0, "out": 0},
-    "nim/nvidia/nemotron-3.5-super-vl-120b-a12b": {"in": 0, "out": 0}
+    "local-llm/qwen4-35b-a3b": {"in": 0, "out": 0}
   },
   "classes": {
-    "quick answer": {
-      "about": "answered from what the model knows, by the assistant itself",
-      "tools": [],
-      "steps": 1,
-      "models": {
-        "local only": "local-llm/qwen4-35b-a3b",
-        "cheapest": "local-llm/qwen4-35b-a3b",
-        "best quality": "local-llm/qwen4-35b-a3b"
-      }
-    },
-    "short tool task": {
-      "about": "a few steps with memory and read-only files, by the assistant itself",
-      "tools": ["recall", "note", "read", "delegate", "ledger", "file_gap"],
-      "steps": 10,
-      "models": {
-        "local only": "local-llm/qwen4-35b-a3b",
-        "cheapest": "local-llm/qwen4-35b-a3b",
-        "best quality": "local-llm/qwen4-35b-a3b"
-      }
-    },
-    "coding": {
-      "about": "a change to a repository, handed to the coder",
-      "tools": ["delegate", "recall", "ledger", "file_gap"],
+    "assistant": {
+      "about": "talk with Pete, and hand work over",
+      "tools": ["delegate", "file_gap"],
       "steps": 8,
       "time": 3900000,
       "models": {
-        "local only": "local-llm/qwen4-35b-a3b",
-        "cheapest": "local-llm/qwen4-35b-a3b",
-        "best quality": "nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
-      }
-    },
-    "research": {
-      "about": "finding something out, on the web or in memory and files",
-      "tools": ["delegate", "recall", "read", "ledger", "file_gap"],
-      "models": {
-        "local only": "local-llm/qwen4-35b-a3b",
-        "cheapest": "local-llm/qwen4-35b-a3b",
-        "best quality": "nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
-      }
-    },
-    "long-context reading": {
-      "about": "reading much and reporting little, in a fresh context",
-      "tools": ["read", "ledger", "file_gap"],
-      "result_chars": 16000,
-      "models": {
-        "local only": "local-llm/qwen4-35b-a3b",
-        "cheapest": "local-llm/qwen4-35b-a3b",
-        "best quality": "local-llm/qwen4-35b-a3b"
+        "local only": "local-llm/qwen4-35b-a3b"
       }
     }
   }

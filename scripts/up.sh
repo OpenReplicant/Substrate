@@ -11,7 +11,7 @@ for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
   [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
 done
 
-# what compose is given by name: the folders, and the five images built here, each named by all that goes into it, so that
+# what compose is given by name: the folders, and the four images built here, each named by all that goes into it, so that
 # a new pin is a new image
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
 data="$HOME/.local/share/substrate"
@@ -22,9 +22,8 @@ chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/c
 COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard checked)
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
-VIEWSPACE_IMAGE=$(image viewspace "$VIEWSPACE_REF") DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF VIEWSPACE_IMAGE \
-  DESKTOP_IMAGE CODER_IMAGE
+DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
@@ -68,7 +67,7 @@ fi
 compose_up "$@"
 
 if [ "$MORPHOGEN_ON" = host ]; then
-  settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
+  settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
     GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
   made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
     sha256sum | cut -c1-64)
@@ -93,4 +92,4 @@ if [ "$MORPHOGEN_ON" = host ]; then
   done
 fi
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
-echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is VIEWSPACE_APP_PASSWORD in .env); scripts/assistant.sh is the terminal's"
+echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is DESKTOP_PASSWORD in .env); scripts/assistant.sh is the terminal's"

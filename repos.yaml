@@ -8,7 +8,7 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 522ac313624b982525081f563fc296b543d2534c   # 2026-12-19, with tools of MCP servers in Cascode
+  system: f4902dd711a8f14c6ea9208d97f80ffe7bd599fe   # 2026-12-20, Cascode's session and pages in it (S-332)
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
 # graphboard, whose plugins Cognee runs with (graphboard_cognee)
@@ -19,7 +19,7 @@ graphboard:
 cognee:
   url: https://github.com/topoteretes/cognee
   checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran (1.6.12)
-# Viewspace: its app (app/, Elixir) is the chat window (S-325), and its page, behind Caddy, the desktop (S-329)
+# Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
-  checked: 4844cdf7c4fb29ecf88f222105b70139f1154d22   # 2026-12-19, the first with app/
+  checked: 9a11ed0ea2bf7d893030a6653164b56107b0263e   # 2026-12-20, the desktop only
