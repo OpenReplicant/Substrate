@@ -18,7 +18,7 @@
     },
     "short tool task": {
       "about": "a few steps with memory and read-only files, by the assistant itself",
-      "tools": ["recall", "note", "read", "delegate", "ledger", "file_gap", "find_tools", "use_tool"],
+      "tools": ["recall", "note", "read", "delegate", "ledger", "file_gap"],
       "steps": 10,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
@@ -27,7 +27,7 @@
       }
     },
     "coding": {
-      "about": "a change to a repository, in a fresh context; its tools for files, shell and git come with the coding agent",
+      "about": "a change to a repository, in a fresh context",
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",
@@ -35,8 +35,8 @@
       }
     },
     "research": {
-      "about": "finding something out from memory and, when the task is not private, the web, in a fresh context",
-      "tools": ["recall", "ledger", "file_gap", "find_tools", "use_tool"],
+      "about": "finding something out, in a fresh context",
+      "tools": ["recall", "ledger", "file_gap"],
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",

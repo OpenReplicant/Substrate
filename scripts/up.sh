@@ -11,7 +11,7 @@ for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
   [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
 done
 
-# what compose is given by name: the folders, and the two images built here, each named by all that goes into it, so that
+# what compose is given by name: the folders, and the three images built here, each named by all that goes into it, so that
 # a new pin is a new image
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
 data="$HOME/.local/share/substrate"
@@ -20,9 +20,10 @@ ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME"
 mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
 chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
 COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard checked)
-MORPHOGEN_REF=$(part_field morphogen system)
+MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE
+VIEWSPACE_IMAGE=$(image viewspace "$VIEWSPACE_REF")
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF VIEWSPACE_IMAGE
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
@@ -65,7 +66,7 @@ if [ "$MORPHOGEN_ON" = host ]; then
     export SUBSTRATE_ROOT="$ROOT" MORPHOGEN_CONFIG="$ROOT/deploy/assistant/assistant.exs" \
       RELEASE_DISTRIBUTION=none RELEASE_TMP="$ROOT/.state/morphogen-tmp" LANG=C.UTF-8
     names="SUBSTRATE_ROOT MORPHOGEN_CONFIG RELEASE_DISTRIBUTION RELEASE_TMP LANG ASSISTANT_HOME"
-    for n in CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY \
+    for n in CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY ASSISTANT_ASK \
              GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT; do
       export "$n=$(env_value "$n")"; names="$names $n"
     done
@@ -78,4 +79,5 @@ if [ "$MORPHOGEN_ON" = host ]; then
     sleep 1
   done
 fi
-echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/assistant.sh writes to the assistant, scripts/down.sh stops it"
+echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
+echo "write to the assistant at http://127.0.0.1:$(setting VIEWSPACE_APP_PORT 8110) (any name; the password is VIEWSPACE_APP_PASSWORD in .env) or with scripts/assistant.sh"
