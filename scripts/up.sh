@@ -37,16 +37,17 @@ case "$(env_value ASSISTANT_WEB)" in
 esac
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
-# Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. Unless
-# one was made from another configuration (compose labels each with its hash), they are kept
+# Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. So only
+# those made from another configuration (compose labels each with its hash) are made anew, and all others are kept
 compose_up() {
   want=$(compose "$@" config --hash '*')
   have=$("$ENGINE" ps -a --filter label=com.docker.compose.project=substrate \
     --format '{{index .Labels "com.docker.compose.service"}} {{index .Labels "com.docker.compose.config-hash"}}')
-  keep=$(printf '%s\n--\n%s\n' "$want" "$have" |
-    awk '$1 == "--" { h = 1; next } !h { w[$1] = $2; next } $1 in w && w[$1] != $2 { d = 1 } END { if (!d) print "--no-recreate" }')
-  # shellcheck disable=SC2086  # empty or one word
-  compose "$@" up -d --wait --remove-orphans $keep
+  changed=$(printf '%s\n--\n%s\n' "$want" "$have" |
+    awk '$1 == "--" { h = 1; next } !h { w[$1] = $2; next } $1 in w && w[$1] != $2 { print $1 }')
+  # shellcheck disable=SC2086  # names of services
+  [ -z "$changed" ] || compose "$@" up -d --no-deps $changed
+  compose "$@" up -d --wait --remove-orphans --no-recreate
 }
 
 # Morphogen runs in one place: stop it in the other
