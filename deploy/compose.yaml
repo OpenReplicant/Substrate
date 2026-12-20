@@ -260,12 +260,12 @@ services:
     volumes:
       - ./assistant/collector.yaml:/etc/otelcol/config.yaml:ro
 
-  # The assistant (S-321; assistant/assistant.exs): Morphogen's system layer running two Cascode loops as cells, `triage`
-  # and `assistant`, and watching the gateway's traces; an Alpine image built from the commit repos.yaml pins
-  # (morphogen/Containerfile). Messages come in on 127.0.0.1:ASSISTANT_PORT with a token (scripts/assistant.sh). Its
-  # ledgers are in ASSISTANT_HOME. Of the host it sees only those, deploy/ and, under /workspace, what its `read` tool
-  # may read; never the folder that holds .env. A single file there (DECISIONS.md) is the one that was there when the
-  # container started: restart it to see a newer one.
+  # The assistant (S-321; assistant/assistant.exs): Morphogen's system layer running one conversation with a Cascode loop as
+  # a cell, with Cascode's pages for it, and watching the gateway's traces; an Alpine image built from the commit
+  # repos.yaml pins (morphogen/Containerfile). The pages and scripts/assistant.sh come in on 127.0.0.1:ASSISTANT_PORT with
+  # the desktop's password. Its ledger is in ASSISTANT_HOME. Of the host it sees only that, deploy/ and, under /workspace,
+  # what its `read` tool may read; never the folder that holds .env. A single file there (DECISIONS.md) is the one that was
+  # there when the container started: restart it to see a newer one.
   morphogen:
     <<: *locked
     image: ${MORPHOGEN_IMAGE:-localhost/substrate-morphogen:dev}
@@ -283,11 +283,10 @@ services:
       ASSISTANT_HOME: ${ASSISTANT_HOME:-/nonexistent}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
-      ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
+      DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
       COGNEE_API_KEY: ${COGNEE_API_KEY:-}
       ASSISTANT_ASK: ${ASSISTANT_ASK:-}
       ASSISTANT_WEB: ${ASSISTANT_WEB:-}
-      ASSISTANT_TRIAGE: ${ASSISTANT_TRIAGE:-}
     networks: [default, web]
     volumes:
       - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
@@ -392,30 +391,7 @@ services:
       interval: 2s
       retries: 60
 
-  # The chat window (S-325): Viewspace's Elixir app. It is on this machine's network because Morphogen answers on
-  # 127.0.0.1 there wherever it runs (MORPHOGEN_ON), and it listens on 127.0.0.1 only. It has no key but Morphogen's.
-  viewspace:
-    <<: *locked
-    image: ${VIEWSPACE_IMAGE:-localhost/substrate-viewspace:dev}
-    build:
-      context: ./viewspace
-      dockerfile: Containerfile
-      args: {VIEWSPACE_REF: "${VIEWSPACE_REF:-}"}
-    network_mode: host
-    read_only: true
-    tmpfs: [/tmp]
-    environment:
-      HOME: /tmp
-      VIEWSPACE_ASSISTANT_URL: http://127.0.0.1:${ASSISTANT_PORT:-8092}
-      VIEWSPACE_ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
-      VIEWSPACE_APP_PASSWORD: ${VIEWSPACE_APP_PASSWORD:-}
-      VIEWSPACE_APP_PORT: ${VIEWSPACE_APP_PORT:-8110}
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${VIEWSPACE_APP_PORT:-8110}/health"]
-      interval: 2s
-      retries: 60
-
-  # The desktop (S-329): Viewspace's page behind Caddy, with the chat window and Cognee's page in it, one sign-in for all. On
+  # The desktop (S-329): Viewspace's page behind Caddy, with the assistant's page and Cognee's in it, one sign-in for all. On
   # this machine's network because both windows are, and it listens on 127.0.0.1 only. desktop/start.sh makes what it needs.
   desktop:
     <<: *locked
@@ -428,12 +404,12 @@ services:
     read_only: true
     tmpfs: [/tmp]
     environment:
-      VIEWSPACE_APP_PASSWORD: ${VIEWSPACE_APP_PASSWORD:-}
+      DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
       COGNEE_API_KEY: ${COGNEE_API_KEY:-}
       VIEWSPACE_PORT: ${DESKTOP_PORT:-8100}
       VIEWSPACE_SANDBOX_PORT: ${DESKTOP_SANDBOX_PORT:-8101}
       DESKTOP_CHAT_PORT: ${DESKTOP_CHAT_PORT:-8111}
-      VIEWSPACE_APP_PORT: ${VIEWSPACE_APP_PORT:-8110}
+      ASSISTANT_PORT: ${ASSISTANT_PORT:-8092}
       COGNEE_PORT: ${COGNEE_PORT:-8096}
       COGNEE_UI_PORT: ${COGNEE_UI_PORT:-8807}
       COGNEE_UI_INNER_PORT: ${COGNEE_UI_INNER_PORT:-8808}

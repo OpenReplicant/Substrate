@@ -1,6 +1,6 @@
 # The desktop's windows (Viewspace's README, "What a composition gives it"): each on its own port, let in by the
 # desktop's sign-in, which gives each request the credential start.sh put in VIEWSPACE_LOGINS.
-import app chat {$DESKTOP_CHAT_PORT} 127.0.0.1:{$VIEWSPACE_APP_PORT}
+import app chat {$DESKTOP_CHAT_PORT} 127.0.0.1:{$ASSISTANT_PORT}
 import app memory {$COGNEE_UI_PORT} unix//tmp/memory.sock
 
 # Cognee's page and its API on one address, so that the page's calls are let in as it is. Viewspace gives a window's

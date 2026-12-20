@@ -20,4 +20,5 @@ old part. The stack that scripts drove is at the tag `archive/scripts-1`.
    An image holds only what it runs, on Alpine where the program allows it. Morphogen runs in compose or on the host
    (`MORPHOGEN_ON`); a change must work both ways.
 5. **Clean up after yourself**: no stray branches, worktrees or containers; restore services you stop.
-6. Changes to other projects go to their repositories by pull request; the owner merges.
+6. Changes to other projects go to their repositories by pull request, one per repository for a milestone. Claude may merge
+   its own in Cascode, Viewspace and Substrate once their tests pass; Morphogen's are the owner's (S-332).

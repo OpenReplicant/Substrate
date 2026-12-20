@@ -16,9 +16,9 @@ same "a setting of yours stays" "1234 a b kept" "$(lib 'echo "$(env_value GATEWA
 same "a new setting is added" container "$(lib 'env_value MORPHOGEN_ON')"
 same "the environment wins" 9 "$(GATEWAY_PORT=9 lib 'env_value GATEWAY_PORT')"
 same "a key's form" 46 "$(lib 'env_value ASSISTANT_PRIVATE_KEY' | grep -E '^sk-bf-[0-9a-f]{40}$' | tr -d '\n' | wc -c)"
-same "a token's form" 43 "$(lib 'env_value ASSISTANT_TOKEN' | grep -E '^[A-Za-z0-9_-]{43}$' | tr -d '\n' | wc -c)"
+same "a token's form" 24 "$(lib 'env_value DESKTOP_PASSWORD' | grep -E '^[A-Za-z0-9_-]{24}$' | tr -d '\n' | wc -c)"
 same "what you provide is not made" "" "$(lib 'env_value NVIDIA_API_KEY; env_value COGNEE_API_KEY')"
-! grep -qF "$(lib 'env_value ASSISTANT_TOKEN')" "$tmp/said" || { echo "FAIL settings.sh printed a secret" >&2; exit 1; }
+! grep -qF "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/said" || { echo "FAIL settings.sh printed a secret" >&2; exit 1; }
 cp "$tmp/.env" "$tmp/before"; sh "$here/settings.sh" > /dev/null
 cmp "$tmp/before" "$tmp/.env" || { echo "FAIL a second run changed .env" >&2; exit 1; }
 printf '%s' 'a\n&"$b' | lib 'env_put MINE'
@@ -32,24 +32,23 @@ cat > "$tmp/bin/curl" <<'STUB'
 for a; do url=$a; done
 echo "$*" >> "$STUB/args"; { echo "${url##*/}"; cat; } >> "$STUB/sent"
 case $url in
-  */messages) printf '{"message":"m1","triage":"t1","class":"coding","chosen_by":"default","model":"x/y","ms":2400,"cost":null,"reply":"hello"}\n200' ;;
-  */results) printf '{"error":"no such message"}\n404' ;;
+  */say) printf '{"id":3,"state":"answered","reply":"hello","why":null,"took":{"model":"x/y","ms":2400}}\n200' ;;
+  */rate) printf '{"message":"no such answer"}\n404' ;;
   *) printf '{}\n200' ;;
 esac
 STUB
 chmod +x "$tmp/bin/curl"
 export STUB="$tmp" PATH="$tmp/bin:$PATH" ASSISTANT_HOME="$tmp"
 same "one message, one answer" hello "$("$here/assistant.sh" 'what "now"?' 2>"$tmp/err")"
-same "what it took" "[coding by the default; x/y; 2 s; no price]" "$(cat "$tmp/err")"
-same "the message as JSON" '{"text":"what \"now\"?","earlier":[]}' "$(sed -n 2p "$tmp/sent")"
+same "what it took" "[x/y; 2 s]" "$(cat "$tmp/err")"
+same "the message as JSON" '{"text":"what \"now\"?","wait":true}' "$(sed -n 2p "$tmp/sent")"
 : > "$tmp/sent"
-printf '%s\n' first second '/class coding' '/class nonsense' '/good well done' /new third /quit | "$here/assistant.sh" > "$tmp/out" 2>&1
-same "the conversation goes with the next message" '{"text":"second","earlier":[{"text":"first","reply":"hello","message":"m1"}]}' "$(sed -n 4p "$tmp/sent")"
-same "a correction" '{"triage":"t1","class":"coding"}' "$(sed -n '/^corrections/{n;p}' "$tmp/sent")"
-same "a result" '{"message":"m1","good":true,"note":"well done"}' "$(sed -n '/^results/{n;p}' "$tmp/sent")"
-same "/new forgets" '{"text":"third","earlier":[]}' "$(tail -1 "$tmp/sent")"
-grep -q "no class 'nonsense'" "$tmp/out" && grep -q '^no such message$' "$tmp/out" || { echo "FAIL the client's words:"; cat "$tmp/out"; exit 1; }
-! grep -qF "$(lib 'env_value ASSISTANT_TOKEN')" "$tmp/args" || { echo "FAIL the token was an argument of curl" >&2; exit 1; }
+printf '%s\n' /good first '/good well done' /new /bad /nonsense /quit | "$here/assistant.sh" > "$tmp/out" 2>&1
+same "a result" '{"id":3,"good":true,"note":"well done"}' "$(sed -n '/^rate/{n;p}' "$tmp/sent")"
+same "/new forgets" "new {}" "$(tail -2 "$tmp/sent" | tr '\n' ' ' | sed 's/ $//')"
+same "nothing to rate before an answer, nor after /new" 2 "$(grep -c '^there is no answer yet$' "$tmp/out")"
+grep -q '^no such answer$' "$tmp/out" && grep -q '^/good, /bad, /new or /quit$' "$tmp/out" || { echo "FAIL the client's words:"; cat "$tmp/out"; exit 1; }
+! grep -qF "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/args" || { echo "FAIL the password was an argument of curl" >&2; exit 1; }
 
 # the coder's changes: shown, and on a branch of their own after a yes only
 root="$tmp/root"; mkdir -p "$root/scripts" "$tmp/home"; cp "$here/lib.sh" "$here/changes.sh" "$root/scripts/"

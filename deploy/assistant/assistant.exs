@@ -1,10 +1,8 @@
 # The assistant (the re-plan's first job): what Morphogen's system layer runs, in compose's `morphogen` service or as a
 # process on the host (MORPHOGEN_ON). Morphogen reads this file as it starts (MORPHOGEN_CONFIG). It is configuration only; the behaviour is Cascode's and Morphogen's.
 #
-# A message goes to the cell `assistant`. With ASSISTANT_TRIAGE=on it first goes to the cell `triage`, which says which class
-# of task it is, and the class picks the recipe (deploy/recipes.json: model and caps; the tools are the same for all, since
-# another list has the model server read the whole conversation again). `triage` starts blank: no skill, no rule and no
-# case, so a language model answers every time, until corrections and Morphogen's builder give it something cheaper.
+# The assistant is one conversation, run as a cell (`Morphogen.Cell.Session`), and Cascode's pages show it to Pete
+# (`CascodeWeb`). Its model and caps are the recipe `assistant` in deploy/recipes.json.
 import Config
 
 env = fn name ->
@@ -37,7 +35,7 @@ at =
         collector: "http://collector:13133",
         # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
         local_llm: ["http://local-llm:8080"],
-        messages: [port: 8097, bind: {0, 0, 0, 0}],
+        pages: [port: 8097, bind: {0, 0, 0, 0}],
         otlp: [port: 4318, bind: {0, 0, 0, 0}]
       }
 
@@ -51,15 +49,13 @@ at =
         web: here.("WEB_PORT", 8098) <> "/mcp",
         collector: here.("COLLECTOR_PORT", 13133),
         local_llm: [],
-        messages: [port: port.("ASSISTANT_PORT", 8092), bind: {127, 0, 0, 1}],
+        pages: [port: port.("ASSISTANT_PORT", 8092), bind: {127, 0, 0, 1}],
         otlp: [port: port.("OTLP_PORT", 4318), bind: {127, 0, 0, 1}]
       }
   end
 
 recipes = Path.join(at.deploy, "recipes.json")
 table = recipes |> File.read!() |> JSON.decode!()
-classes = table["classes"] |> Map.keys() |> Enum.sort()
-about = Enum.map_join(classes, "\n", &"- #{&1}: #{table["classes"][&1]["about"]}")
 state = env.("ASSISTANT_HOME")
 
 # the gateway, the only way to a model. A private task goes with the second key, which the gateway holds to local models
@@ -80,7 +76,7 @@ files = [
 
 recall = [recall: Cascode.System2.Cognee.recall(memory)]
 
-local = table["classes"]["quick answer"]["models"]["local only"]
+local = table["classes"]["assistant"]["models"]["local only"]
 
 # the web (S-328), when ASSISTANT_WEB is on: two tools of compose's `web`, an MCP server. What they are given leaves this
 # machine, so Cascode lets a run have them only with nothing else, and the researcher sees only its brief
@@ -210,19 +206,13 @@ web_prompt =
     """,
     else: "You cannot use the web, and nobody here can: when a question needs it, say so at once."
 
-triage_prompt = """
-You sort messages that Pete writes to his assistant. You do not answer them. Say which class of task the message is:
-#{about}
-"earlier", when there is one, is the exchange just before the message. A short go-ahead ("yes", "do it") has the class \
-of the work it lets go ahead. Answer at once, in one line, with a lower confidence when two classes fit.\
-"""
-
 assistant_prompt = """
 You are Pete's assistant. You talk with him in a chat window: plain words, the answer first, \
 in one to four sentences unless he asks for more. A greeting or a thank you gets one back, and nothing is looked up for it.
 
 What you have is this conversation, what memory adds under his message (it may be old, or beside the point), and \
-sub-agents. Small talk, opinions, and what is already said here you answer yourself, at once. Anything else about his \
+sub-agents. Small talk, opinions, general knowledge, anything you are asked to write (a note, a story), and what \
+is already said here you answer yourself, at once, without a sub-agent. Anything else about his \
 projects (the plan, decisions, dates, settings, names, how something works) you do not know until it is looked up: give it to a sub-agent with delegate, one at a time, and tell him what \
 came of it. When it found nothing, that is the answer: do not send it again. Say what could not be found or done; a \
 number, date or name that nothing here gave you is made up. When something was missing that you all needed, \
@@ -245,16 +235,6 @@ system2 = fn own -> fn -> {Cascode.Tier.System2, gateway ++ own} end end
 # no thinking (S-322, S-325). The gateway drops llama.cpp's own chat_template_kwargs
 no_thinking = %{"reasoning_effort" => "none"}
 
-triage =
-  system2.(
-    recipes: %{table | "classes" => %{"triage" => %{"tools" => [], "steps" => 2, "models" => %{"local only" => local}}}},
-    class: "triage",
-    profile: "local only",
-    actions: classes,
-    request: no_thinking,
-    prompt: triage_prompt
-  )
-
 # the assistant talks and delegates without thinking first, and so does what works in place; the other sub-agents think
 assistant =
   system2.(
@@ -265,46 +245,36 @@ assistant =
     remind: Cascode.System2.Cognee.remind(memory)
   )
 
-# what the cells do is on Morphogen's feed, for the chat window; the tools named in ASSISTANT_ASK wait there for a yes
+# the tools that wait for Pete's yes on the page
 ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
 
-# a class costs a turn of the model before each answer, and every class has the same model here, so it is off until it is
-# worth that (S-331)
-triage? = System.get_env("ASSISTANT_TRIAGE", "") == "on"
-
-triage_cell =
-  {"triage",
-   %{
-     intent: "say which class of task a message of Pete's is",
-     kpis: %{"error on Pete's corrections" => "no worse than System 2 alone", "System 2 call rate" => "falling"}
-   },
-   fn ->
-     [
-       ledger_path: Path.join(state, "triage.jsonl"),
-       tiers: [{Cascode.Tier.ExactCache, []}, triage.()],
-       hooks: Morphogen.Messages.Feed.hooks("triage")
-     ]
-   end}
-
-assistant_cell =
+assistant_session =
   {"assistant",
    %{
      intent: "answer Pete's messages about his projects",
      kpis: %{"result" => "Pete's word on it", "cost" => "dollars a message", "ms" => "time to the answer"}
    },
-   fn ->
-     [
-       ledger_path: Path.join(state, "assistant.jsonl"),
-       tiers: [assistant.()],
-       # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-       hooks:
-         Morphogen.Messages.Feed.hooks("assistant", ask: ask) ++
-           Cascode.System2.Cognee.keep([person: "Pete"] ++ memory)
-     ]
-   end}
+   [
+     input: %{"class" => "assistant"},
+     ask: ask,
+     loop: fn ->
+       [
+         ledger_path: Path.join(state, "assistant.jsonl"),
+         tiers: [assistant.()],
+         # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
+         hooks: Cascode.System2.Cognee.keep([person: "Pete"] ++ memory)
+       ]
+     end
+   ]}
 
 config :morphogen,
-  cells: if(triage?, do: [triage_cell, assistant_cell], else: [assistant_cell]),
+  sessions: [assistant_session],
+  # the pages: the conversation, each run step by step, and the decisions
+  children: [
+    {CascodeWeb,
+     at.pages ++
+       [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]}
+  ],
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
      %{intent: "the one way to a model, counted", kpis: %{}, endpoint: %{url: at.gateway}}},
@@ -317,15 +287,6 @@ config :morphogen,
          %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: url}}}
       end
   ],
-  messages:
-    at.messages ++
-      [
-        token: env.("ASSISTANT_TOKEN"),
-        triage: if(triage?, do: "triage"),
-        assistant: "assistant",
-        classes: classes,
-        default_class: "short tool task"
-      ],
   # traces from the Collector, on compose's network or the loopback only, and what to watch in them
   otlp: at.otlp,
   kpi_file: Path.join(at.deploy, "assistant/kpis.json")
