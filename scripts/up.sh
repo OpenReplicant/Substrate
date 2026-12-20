@@ -24,9 +24,17 @@ MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspac
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
 VIEWSPACE_IMAGE=$(image viewspace "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
 export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF VIEWSPACE_IMAGE CODER_IMAGE
+# what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
+ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
+export ASSISTANT_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
+case "$(env_value ASSISTANT_WEB)" in
+  on) set -- "$@" web ;;
+  '') compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;   # off is off
+  *) echo "$0: ASSISTANT_WEB must be on or empty" >&2; exit 1 ;;
+esac
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
 # Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. Unless
@@ -59,20 +67,24 @@ fi
 compose_up "$@"
 
 if [ "$MORPHOGEN_ON" = host ]; then
-  if ! systemctl --user is-active -q "$UNIT" || ! systemctl --user show -p ExecStart "$UNIT" | grep -qF "$MORPHOGEN_SYSTEM/bin/"; then
+  settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
+    GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
+  made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
+    sha256sum | cut -c1-64)
+  if ! systemctl --user is-active -q "$UNIT" || [ "$made" != "$(cat "$ROOT/.state/morphogen-made" 2>/dev/null)" ]; then
     systemctl --user stop "$UNIT" 2>/dev/null || true
     systemctl --user reset-failed "$UNIT" 2>/dev/null || true
     mkdir -p "$ROOT/.state/morphogen-tmp"
     export SUBSTRATE_ROOT="$ROOT" MORPHOGEN_CONFIG="$ROOT/deploy/assistant/assistant.exs" \
       RELEASE_DISTRIBUTION=none RELEASE_TMP="$ROOT/.state/morphogen-tmp" LANG=C.UTF-8
     names="SUBSTRATE_ROOT MORPHOGEN_CONFIG RELEASE_DISTRIBUTION RELEASE_TMP LANG ASSISTANT_HOME"
-    for n in CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY ASSISTANT_TOKEN COGNEE_API_KEY ASSISTANT_ASK \
-             GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT; do
+    for n in $settings; do
       export "$n=$(env_value "$n")"; names="$names $n"
     done
     set --; for n in $names; do set -- "$@" "--setenv=$n"; done   # by name: no value is on the command line
     systemd-run --user -q --collect --unit="$UNIT" --description="Substrate: Morphogen, running the assistant" \
       -p Restart=always -p RestartSec=2 -p NoNewPrivileges=yes "$@" "$MORPHOGEN_SYSTEM/bin/morphogen" start
+    (umask 077; echo "$made" > "$ROOT/.state/morphogen-made")
   fi
   i=0; until curl -sf -o /dev/null "http://127.0.0.1:$(setting ASSISTANT_PORT 8092)/health"; do
     i=$((i + 1)); [ "$i" -lt 60 ] || { echo "$0: Morphogen does not answer; scripts/logs.sh morphogen" >&2; exit 1; }

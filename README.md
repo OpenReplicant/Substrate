@@ -48,7 +48,7 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): two Cascode loops, `triage`, which says
 which class of task a message is, and `assistant`, which does it with that class's recipe, hands work to sub-agents
-(`researcher`, `reader`, `coder`) and remembers through Cognee (S-321): what memory holds near a message comes with it, and
+(`reader`, `coder`, and `researcher` when the web is on) and remembers through Cognee (S-321): what memory holds near a message comes with it, and
 answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without thinking first; its
 sub-agents think (S-325).
 
@@ -62,12 +62,17 @@ framed by its desktop too. In a terminal:
     scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
 
 - **What it can do:** read this project's docs, scripts and repositories, remember, and have code changed by its coder. It
-  cannot change your files, run a command or use the web.
+  cannot change your files or run a command, and it uses the web only when you let it.
+- **The web** (S-328) is off until you set `ASSISTANT_WEB=on` in `.env` and run `scripts/up.sh`. Then the `researcher` may
+  search, through a [SearXNG](https://docs.searxng.org) of your own, and read public pages, and answers with its sources.
+  What it searches for reaches public search engines and sites, from your address. It sees only the question the assistant
+  gives it, never your files, memory or messages; but the assistant writes that question, and it has seen them. To read
+  each search before it goes, put `web_search` and `web_fetch` in `ASSISTANT_ASK`, and say yes in the chat window.
 - **The coder** (S-327) is Qwen Code with its own tools, in a container that reaches only the gateway. It works in copies of
   what is committed here and in `repos/`, can run the shell and Elixir tests there, and hands back a patch; one job at a
   time, some minutes each. `scripts/changes.sh` lists the patches; `scripts/changes.sh N` shows one and, on your yes, puts it
   on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
-- **Private:** every message counts as private, so only the model on this machine sees it. The gateway holds its key to
+- **Private:** every message counts as private, so no model but the one on this machine sees it. The gateway holds its key to
   that model too.
 - **Routing starts blank:** the model sorts each message until you correct it. A message you corrected is sorted from
   memory the next time, without the model.

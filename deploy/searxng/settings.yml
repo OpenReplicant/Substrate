@@ -1,0 +1,14 @@
+# SearXNG's settings (S-328), on top of its own defaults. Only compose's `web` asks it, and no page of it is published, so
+# it needs no limiter. Its secret is SEARXNG_SECRET in .env.
+use_default_settings: true
+general:
+  instance_name: substrate
+search:
+  # `web` reads the json
+  formats: [html, json]
+server:
+  limiter: false
+  image_proxy: false
+outgoing:
+  # its own 3 s is short where DNS is slow
+  request_timeout: 6.0
