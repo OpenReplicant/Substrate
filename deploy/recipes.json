@@ -38,8 +38,8 @@
       }
     },
     "research": {
-      "about": "finding something out, in a fresh context",
-      "tools": ["recall", "ledger", "file_gap"],
+      "about": "finding something out, on the web or in memory and files",
+      "tools": ["delegate", "recall", "read", "ledger", "file_gap"],
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",

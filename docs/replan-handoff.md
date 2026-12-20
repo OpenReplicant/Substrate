@@ -233,14 +233,27 @@ Branches `cognee-hooks` in Cascode, Morphogen and Substrate, each on top of the 
   interrupt were tried from there. Viewspace's tests (Go, and Phoenix's packages) and Graphboard's (Python) cannot run in the container. The
   yes is in a terminal; in the chat window it would need a part that may write to the repositories.
 
+### The web (S-328, 2026-12-19)
+
+- **What it is:** `Cascode.System2.MCP` calls one tool of an MCP server over HTTP (MCP's revision of 2026-07-28 only). The
+  first server is `mcp-searxng`, with SearXNG behind it; both are services of `deploy/compose.yaml` in the profile `web`.
+- **Off until Pete turns it on** with `ASSISTANT_WEB=on`. Then only the `researcher` has `web_search` and `web_fetch`, and
+  nothing else. Cascode refuses to start a run for private tasks that has a tool marked `sends` beside any private source.
+- **What is left to trust:** the assistant writes the researcher's brief and has seen private things. `ASSISTANT_ASK` with
+  `web_search web_fetch` asks for a yes each time.
+- **A new server** is a service in compose, its tools written in `assistant.exs`, and `sends: true` if it reaches outside.
+- **Waiting:** an option for `mcp-searxng` that leaves out menus, offered to it as a pull request. When it is in a release,
+  move the pin and add `"mainContent" => true` to what `web_fetch` always sends.
+- **For the coder, next to try:** a code graph over MCP inside its container, so that it can ask what calls what instead of
+  searching text: `codebase-memory-mcp` first, `CodeGraph` as its rival (the plan's table), kept only if jobs take fewer
+  tokens or less time, and once it is checked on Elixir.
+
 ### Next
 
-1. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
-   a mark for what leaves this machine; web search and fetch first, for `researcher`.
-2. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
+1. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
    many layouts; we build no graph view where a part has one.
-3. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-4. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+2. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+3. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the
