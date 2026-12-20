@@ -96,8 +96,8 @@ while echo && IFS= read -rep '> ' text; do
   last=$answer
   jq -r '"\n\(.reply // "no answer: \(.reason)")"' <<<"$answer"
   took
-  # the last 6 exchanges go with the next message; Morphogen cuts to its own limits
+  # all of it goes with the next message; Morphogen cuts to its own limits
   earlier=$({ printf %s "$text" | jq -Rs .; printf %s "$answer"; printf %s "$earlier"; } |
-    jq -cs '.[2] + (if .[1].reply then [{text: .[0], reply: .[1].reply}] else [] end) | .[-6:]')
+    jq -cs '.[2] + (if .[1].reply then [{text: .[0], reply: .[1].reply, message: .[1].message}] else [] end)')
 done
 echo

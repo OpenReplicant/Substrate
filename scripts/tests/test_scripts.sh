@@ -44,7 +44,7 @@ same "what it took" "[coding by the default; x/y; 2 s; no price]" "$(cat "$tmp/e
 same "the message as JSON" '{"text":"what \"now\"?","earlier":[]}' "$(sed -n 2p "$tmp/sent")"
 : > "$tmp/sent"
 printf '%s\n' first second '/class coding' '/class nonsense' '/good well done' /new third /quit | "$here/assistant.sh" > "$tmp/out" 2>&1
-same "the conversation goes with the next message" '{"text":"second","earlier":[{"text":"first","reply":"hello"}]}' "$(sed -n 4p "$tmp/sent")"
+same "the conversation goes with the next message" '{"text":"second","earlier":[{"text":"first","reply":"hello","message":"m1"}]}' "$(sed -n 4p "$tmp/sent")"
 same "a correction" '{"triage":"t1","class":"coding"}' "$(sed -n '/^corrections/{n;p}' "$tmp/sent")"
 same "a result" '{"message":"m1","good":true,"note":"well done"}' "$(sed -n '/^results/{n;p}' "$tmp/sent")"
 same "/new forgets" '{"text":"third","earlier":[]}' "$(tail -1 "$tmp/sent")"

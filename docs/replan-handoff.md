@@ -270,7 +270,38 @@ Branch `desktop` in Substrate, on top of `mcp-client`; no other repository chang
 still had its graph. **Open, for Pete:** where the copies go, the passphrase, and whether it runs by itself (it needs the
 stack down for some seconds, and `BACKUP_PASSPHRASE_FILE`). No copy of the real data has been made yet.
 
-### Next
+### The stripped-down assistant (S-331, 2026-12-20)
+
+- Branches `main-agent` in Cascode, Morphogen, Viewspace and Substrate. Merge Cascode, then Morphogen (it pins Cascode's
+  commit), then Viewspace, then Substrate, none of them squashed.
+- **Three ways to run a sub-agent:** outside (the `coder`, over ACP), with a prompt of its own (the `researcher`, which must
+  not see the conversation), and in place (`in_place: true`, the `reader`): the sub-agent's prompt and tools are appended to the
+  conversation and cut off again when it has reported. The server then reads only the report, about 150 tokens. An in-place
+  one must have the parent's model, thinking setting and tool list, or the server reads everything again (10.9 s for 3,400
+  tokens), so its tools are named in its text and called through `use_tool`.
+- **What went wrong on the way, and is fixed:** the reader counted through the ledger entry by entry (the tool is gone from
+  it); the assistant sent the same search three times (the prompt says not to); and with only questions and answers as history
+  it stopped delegating and invented an answer. Ask it something it must look up after any change to the prompt or history.
+- **Still weak:** the reader reads whole pages of long files where a search would do, so a question about the plan took
+  173 s; its first call is sometimes the assistant's tool, which costs about a second.
+
+### Next: looking back, instead of sorting first (Pete, 2026-12-20; not built)
+
+- Pete: "maybe we should be using the decision model rather than asking the LLM... and that's something which could happen
+  after-output, like the LLM is asked "how was that last turn" and it can consider the decision model or anything else
+  prompted ... good for training classifiers"; and "leading up to a faster system 1, the system 2 model might be prompted in a
+  continuous loop to oversee recent decisions since its last loop, able to reason and correct or make manual adjustments".
+- **One mechanism for both:** when the assistant is idle, a run in place on the end of the conversation looks at the
+  decisions since the last look (one turn is the smallest case), with what the decision model said about each, and is cut
+  off again. A new message interrupts it. It costs the person no time, and the server little.
+- **The decision model answers in the shadow first:** it is asked each message's class, its answer and confidence go to the
+  ledger, and nothing acts on it. The look back gives the 35B's label for the same message. Where they agree and how sure it
+  was is the calibration; when it is good enough the decision model may sort before the answer, in well under a second.
+- **The limits:** the 35B's word is a label with its source (`system2`), below a person's, which always wins; it can correct
+  a class or a note, but its opinion of its own answer is never a score (Good, Bad and tests are). It writes to the ledger and
+  teaches a tier only through `Cascode.teach/4`, so every correction can be found and undone.
+
+### After that
 
 1. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.

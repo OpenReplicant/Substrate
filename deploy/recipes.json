@@ -8,8 +8,9 @@
   "classes": {
     "quick answer": {
       "about": "answered from what the model knows, by the assistant itself",
-      "tools": [],
-      "steps": 1,
+      "tools": ["delegate", "file_gap"],
+      "steps": 8,
+      "time": 3900000,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",
@@ -17,9 +18,10 @@
       }
     },
     "short tool task": {
-      "about": "a few steps with memory and read-only files, by the assistant itself",
-      "tools": ["recall", "note", "read", "delegate", "ledger", "file_gap"],
-      "steps": 10,
+      "about": "a question about his projects, looked up in memory or files",
+      "tools": ["delegate", "file_gap"],
+      "steps": 8,
+      "time": 3900000,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",
@@ -28,7 +30,7 @@
     },
     "coding": {
       "about": "a change to a repository, handed to the coder",
-      "tools": ["delegate", "recall", "ledger", "file_gap"],
+      "tools": ["delegate", "file_gap"],
       "steps": 8,
       "time": 3900000,
       "models": {
@@ -39,7 +41,9 @@
     },
     "research": {
       "about": "finding something out, on the web or in memory and files",
-      "tools": ["delegate", "recall", "read", "ledger", "file_gap"],
+      "tools": ["delegate", "file_gap"],
+      "steps": 8,
+      "time": 3900000,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",
@@ -48,8 +52,9 @@
     },
     "long-context reading": {
       "about": "reading much and reporting little, in a fresh context",
-      "tools": ["read", "ledger", "file_gap"],
-      "result_chars": 16000,
+      "tools": ["delegate", "file_gap"],
+      "steps": 8,
+      "time": 3900000,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b",
         "cheapest": "local-llm/qwen4-35b-a3b",

@@ -55,21 +55,22 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 ## The assistant
 
-Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): two Cascode loops, `triage`, which says
-which class of task a message is, and `assistant`, which does it with that class's recipe, hands work to sub-agents
-(`reader`, `coder`, and `researcher` when the web is on) and remembers through Cognee (S-321): what memory holds near a message comes with it, and
-answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without thinking first; its
-sub-agents think (S-325).
+Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
+talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
+`researcher` searches the web when that is on (S-331). It has no other tools. What memory holds near a message comes with
+it, and answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without
+thinking first; `coder` and `researcher` think (S-325). With `ASSISTANT_TRIAGE=on` a second loop, `triage`, first says
+which class of task a message is, and the class picks the recipe; it takes the model a turn before each answer.
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
 page, with two windows, the chat and Cognee's own page with the graph of what it remembers. You sign in once, as `owner`, with
 `VIEWSPACE_APP_PASSWORD` from `.env`, and both windows let you in.
 
 **The chat window** is in it, and alone at http://127.0.0.1:8110/ (any name, the same password). It shows
-each step as it happens. Say something while it works and it stops and takes that instead. The tools named in
+each step as it happens, and the answer as it is written. Say something while it works and it stops and takes that instead. The tools named in
 `ASSISTANT_ASK` wait there for your yes. In a terminal:
 
-    scripts/assistant.sh                 # a conversation; /class, /good and /bad say how the last answer did
+    scripts/assistant.sh                 # a conversation; /good and /bad say how the last answer did
     scripts/assistant.sh "a question"    # one message
     scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
 
@@ -86,9 +87,9 @@ each step as it happens. Say something while it works and it stops and takes tha
   on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
 - **Private:** every message counts as private, so no model but the one on this machine sees it. The gateway holds its key to
   that model too.
-- **Routing starts blank:** the model sorts each message until you correct it. A message you corrected is sorted from
-  memory the next time, without the model.
-- **The record:** two ledgers in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold the class, recipe,
+- **Routing** (with `ASSISTANT_TRIAGE=on`) starts blank: the model sorts each message until you correct it. A message you corrected is sorted from
+  memory the next time, without the model. `/class` in the terminal does that, or the list under each answer.
+- **The record:** the ledgers in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold the class, recipe,
   cost, time and result of every message.
 
 ## What is here

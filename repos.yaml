@@ -8,7 +8,7 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 522ac313624b982525081f563fc296b543d2534c   # 2026-12-19, with tools of MCP servers in Cascode
+  system: 292b416bf33a1454a53116a96dc702d6aaeaadd0   # 2026-12-20, with sub-agents in place (S-331)
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
 # graphboard, whose plugins Cognee runs with (graphboard_cognee)
@@ -22,4 +22,4 @@ cognee:
 # Viewspace: its app (app/, Elixir) is the chat window (S-325), and its page, behind Caddy, the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
-  checked: 4844cdf7c4fb29ecf88f222105b70139f1154d22   # 2026-12-19, the first with app/
+  checked: 2c9dd164dcdebff79e4b2a70024f2150cfff3edc   # 2026-12-20, the answer shows as it is written
