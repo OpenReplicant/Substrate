@@ -204,6 +204,9 @@ services:
       LLM_MODEL: openai/NuExtract
       LLM_API_KEY: local
       SUMMARY_METHOD: from_extraction
+      # after each `remember` Cognee would ask that model to judge which facts conflict. NuExtract cannot: it wrote for
+      # over six minutes, with no limit, and what it wrote was refused (S-326)
+      IMPROVE_REVIEW_CONFLICTS: "false"
       EMBEDDING_PROVIDER: openai_compatible
       EMBEDDING_ENDPOINT: http://embedder:8080/v1
       EMBEDDING_MODEL: qwen3-embedding
