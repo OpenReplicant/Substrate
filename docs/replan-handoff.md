@@ -263,10 +263,16 @@ Branch `desktop` in Substrate, on top of `mcp-client`; no other repository chang
 - **Not done:** other maps, for G6, which has many layouts; we build no graph view where a part has one. The conversation is
   still lost when the chat window's program restarts.
 
+### The backup (S-330, 2026-12-20)
+
+`scripts/backup.sh FOLDER` writes one dated, encrypted file with Cognee's data, the ledgers and `.env`, reads it back, and
+`--restore` puts it back. Checked live on scratch data: after a restore from that file alone, the stack started and Cognee
+still had its graph. **Open, for Pete:** where the copies go, the passphrase, and whether it runs by itself (it needs the
+stack down for some seconds, and `BACKUP_PASSPHRASE_FILE`). No copy of the real data has been made yet.
+
 ### Next
 
-1. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-2. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+1. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the

@@ -29,6 +29,15 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
 shows a service's log. A second `scripts/up.sh` leaves what runs alone, so after editing a file in
 `deploy/`, run `scripts/down.sh` first.
 
+### A backup
+
+    scripts/down.sh
+    scripts/backup.sh /path/on/another/disk          # one dated file, encrypted; gpg asks for a passphrase
+    scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
+
+It holds Cognee's data, the assistant's ledgers and `.env`, with every key in it. Without the passphrase the file cannot be
+read, so keep that somewhere else. Old copies are yours to delete.
+
 ### Two ways to run Morphogen
 
 Morphogen, with Cascode in it, is one Elixir release with its own Erlang. `MORPHOGEN_ON` in `.env` says where it runs;

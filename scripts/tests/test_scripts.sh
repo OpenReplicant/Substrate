@@ -69,4 +69,25 @@ echo yes | changes 7 > /dev/null
 same "a yes makes a branch from where the coder began" "$base two" "$(git rev-parse coder/7^) $(git show coder/7:a)"
 same "and leaves the checkout alone" "mine M a" "$(cat "$root/a") $(git status --short a | tr -s ' ' | sed 's/^ //')"
 ! echo yes | changes 8 > /dev/null 2>&1 || { echo "FAIL a repository that is not ours was taken" >&2; exit 1; }
+# the backup: encrypted, read back, put back only where there is nothing, and refused while the stack runs
+b="$tmp/b"; mkdir -p "$b/root/scripts" "$b/out" "$b/home/cognee/system" "$b/home/cognee/data" "$b/home/assistant" "$b/bin"
+cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; echo secret-word > "$b/pass"
+echo graph > "$b/home/cognee/system/db"; echo text > "$b/home/cognee/data/t"; echo row > "$b/home/assistant/assistant.jsonl"; echo no > "$b/home/cognee/.env"
+printf 'COGNEE_HOME=%s\nCOGNEE_PASSWORD=pw-in-env\n' "$b/home/cognee" > "$b/root/.env"
+printf '#!/bin/sh\n[ ! -e "%s/up" ] || echo substrate-cognee-1\n' "$b" > "$b/bin/podman"; printf '#!/bin/sh\nexit 3\n' > "$b/bin/systemctl"; chmod +x "$b/bin/"*
+backup() { ( unset ASSISTANT_HOME; SUBSTRATE_ENV_FILE="$b/root/.env" PATH="$b/bin:$PATH" GNUPGHOME="$b/gnupg" BACKUP_PASSPHRASE_FILE="$b/pass" "$b/root/scripts/backup.sh" "$@" ); }
+mkdir -m 700 "$b/gnupg"; touch "$b/up"
+! backup "$b/out" 2> /dev/null || { echo "FAIL a running stack was backed up" >&2; exit 1; }
+rm "$b/up"; backup "$b/out" > /dev/null; file=$(echo "$b"/out/*)
+same "one file, for you only" "600 1" "$(stat -c %a "$file") $(find "$b/out" -type f | wc -l)"
+! grep -qaF pw-in-env "$file" || { echo "FAIL the backup is not encrypted" >&2; exit 1; }
+! backup --restore "$file" 2> /dev/null || { echo "FAIL data was written over" >&2; exit 1; }
+mv "$b/home" "$b/was"; mv "$b/root/.env" "$b/env"
+backup --restore "$file" > /dev/null
+rm "$b/was/cognee/.env"   # not Cognee's data, so it is not in it
+diff -r "$b/was" "$b/home" && cmp "$b/env" "$b/root/.env" || { echo "FAIL not restored as it was" >&2; exit 1; }
+same "the folder for copies is gone" "" "$(ls -A "$b/root/.state")"
+rm -rf "$b/home"; head -c 300 "$file" > "$b/cut"
+! backup --restore "$b/cut" 2> /dev/null && [ ! -e "$b/home" ] || { echo "FAIL half a file was restored" >&2; exit 1; }
+gpgconf --homedir "$b/gnupg" --kill all 2> /dev/null || true
 echo "scripts tested"
