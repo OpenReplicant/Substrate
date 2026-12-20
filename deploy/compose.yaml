@@ -2,7 +2,7 @@
 # assistant (S-321, S-322). Everything is published on 127.0.0.1 only.
 #
 #   scripts/up.sh                 # prepares what compose cannot (secrets, folders, the images' pins), then starts it
-#   scripts/up.sh decider         # and a service of a profile: decider, cognee-ui
+#   scripts/up.sh decider         # and a service of a profile: decider
 #   scripts/down.sh               # all of it stops
 #
 # Morphogen, with Cascode in it, runs here or, with MORPHOGEN_ON=host, as a process on this machine (compose.host.yaml).
@@ -237,20 +237,18 @@ services:
       interval: 5s
       retries: 120
 
-  # Cognee's own web page (S-271), built from the commit repos.yaml pins Cognee at: `scripts/up.sh cognee-ui`, then
-  # http://127.0.0.1:COGNEE_UI_PORT, signing in as default_user@example.com with COGNEE_PASSWORD. Your browser calls
-  # Cognee itself, so both are on this machine's loopback.
+  # Cognee's own web page (S-271), built from the commit repos.yaml pins Cognee at: the desktop's window on the memory, at
+  # http://127.0.0.1:COGNEE_UI_PORT through the desktop's Caddy, which serves Cognee's API there too (desktop/apps.caddy).
   cognee-ui:
     <<: *locked
-    profiles: [cognee-ui]
     image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
     network_mode: host
     read_only: true
     tmpfs: [/tmp, /app/.next/cache]
     environment:
       HOSTNAME: 127.0.0.1
-      PORT: ${COGNEE_UI_PORT:-8807}
-      COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_PORT:-8096}
+      PORT: ${COGNEE_UI_INNER_PORT:-8808}
+      COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_UI_PORT:-8807}
       NEXT_TELEMETRY_DISABLED: "1"
 
   # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (assistant/collector.yaml).
@@ -413,6 +411,33 @@ services:
       VIEWSPACE_APP_PORT: ${VIEWSPACE_APP_PORT:-8110}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${VIEWSPACE_APP_PORT:-8110}/health"]
+      interval: 2s
+      retries: 60
+
+  # The desktop (S-329): Viewspace's page behind Caddy, with the chat window and Cognee's page in it, one sign-in for all. On
+  # this machine's network because both windows are, and it listens on 127.0.0.1 only. desktop/start.sh makes what it needs.
+  desktop:
+    <<: *locked
+    image: ${DESKTOP_IMAGE:-localhost/substrate-desktop:dev}
+    build:
+      context: ./desktop
+      dockerfile: Containerfile
+      args: {VIEWSPACE_REF: "${VIEWSPACE_REF:-}"}
+    network_mode: host
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      VIEWSPACE_APP_PASSWORD: ${VIEWSPACE_APP_PASSWORD:-}
+      COGNEE_API_KEY: ${COGNEE_API_KEY:-}
+      VIEWSPACE_PORT: ${DESKTOP_PORT:-8100}
+      VIEWSPACE_SANDBOX_PORT: ${DESKTOP_SANDBOX_PORT:-8101}
+      DESKTOP_CHAT_PORT: ${DESKTOP_CHAT_PORT:-8111}
+      VIEWSPACE_APP_PORT: ${VIEWSPACE_APP_PORT:-8110}
+      COGNEE_PORT: ${COGNEE_PORT:-8096}
+      COGNEE_UI_PORT: ${COGNEE_UI_PORT:-8807}
+      COGNEE_UI_INNER_PORT: ${COGNEE_UI_INNER_PORT:-8808}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${DESKTOP_SANDBOX_PORT:-8101}/"]
       interval: 2s
       retries: 60
 

@@ -248,12 +248,25 @@ Branches `cognee-hooks` in Cascode, Morphogen and Substrate, each on top of the 
   searching text: `codebase-memory-mcp` first, `CodeGraph` as its rival (the plan's table), kept only if jobs take fewer
   tokens or less time, and once it is checked on Elixir.
 
+### The desktop (S-329, 2026-12-20)
+
+Branch `desktop` in Substrate, on top of `mcp-client`; no other repository changes.
+
+- **What it is:** a service `desktop`: Viewspace's page behind stock Caddy (60 MB), at `DESKTOP_PORT`. Its windows are the chat
+  and Cognee's own page, opened at the graph. Its three files are in `deploy/desktop/`; `start.sh` makes the rest at each start.
+- **One sign-in** (`owner`, `VIEWSPACE_APP_PASSWORD`) for both windows. Cognee takes a key in a header of its own, so
+  `apps.caddy` serves its page and its API on one address and puts the key there.
+- **Checked live** in a headless browser on scratch data, with Morphogen in its container and on the host: a question answered
+  in the chat window, the graph of a made-up text beside it, both windows back after a reload, nothing fetched from outside this
+  machine, and 401 or Cognee's sign-in page without the desktop's.
+- **Another window** is a line in `apps.caddy`, an entry in `start.sh`'s `apps.json` and its credential there.
+- **Not done:** other maps, for G6, which has many layouts; we build no graph view where a part has one. The conversation is
+  still lost when the chat window's program restarts.
+
 ### Next
 
-1. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
-   many layouts; we build no graph view where a part has one.
-2. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-3. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+1. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+2. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the
