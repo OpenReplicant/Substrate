@@ -196,7 +196,11 @@ services:
     environment:
       HOME: /tmp
       TELEMETRY_DISABLED: "1"
-      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      # Cognee would ask Hugging Face for a tokenizer by the embedder's local name, which is none of theirs; it counts with
+      # its own either way, and the cap below allows for the difference (S-252)
+      HF_HUB_OFFLINE: "1"
+      # and the encoding it then counts with, cl100k, is in the image already (litellm ships it), so it is not fetched
+      TIKTOKEN_CACHE_DIR: /usr/local/lib/python3.12/site-packages/litellm/litellm_core_utils/tokenizers
       SYSTEM_ROOT_DIRECTORY: ${COGNEE_HOME:-/nonexistent}/system
       DATA_ROOT_DIRECTORY: ${COGNEE_HOME:-/nonexistent}/data
       COGNEE_LOGS_DIR: ${COGNEE_HOME:-/nonexistent}/logs
