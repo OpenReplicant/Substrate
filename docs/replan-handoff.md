@@ -199,21 +199,30 @@ Cascode, then Morphogen (it pins Cascode's commit), then Viewspace, then Substra
 - **Not done:** Viewspace's desktop, through Caddy, in front (the window and Cognee's own page in its frames; a trial of the
   window behind Caddy worked); the conversation is lost when the window's program restarts.
 
+### Memory without asking, 2026-12-19 (S-326)
+
+Branches `cognee-hooks` in Cascode, Morphogen and Substrate, each on top of the chat window's; Viewspace does not change.
+
+- **Recall as a message arrives:** `remind` in Cascode looks the message up and puts what it finds after the task, as a
+  `recall` step in the ledger and the chat window. A hook still only watches or blocks.
+- **Remembering:** `Cognee.keep` sends each answer to memory after five idle minutes, less those marked Bad.
+- **Checked live** on a scratch dataset: a new conversation knew what an earlier one was told; an answer marked Bad was not
+  kept; and with a wrong port planted in memory, two questions about it were answered from the files, which the replies
+  said were newer. Those two took 77 and 86 s.
+- **Cognee's conflict review is off.** It ran after every `remember` on a model that cannot do it, for over six minutes. The
+  same two answers are now remembered in 18 and 7 s.
+- **To watch:** recall gives no score, so something always comes back, related or not. It is labelled so.
+
 ### Next
 
-1. **Cognee by hooks, not only as tools** (Pete: "yes, do the Cognee hooks right after the chat window"): what memory holds on
-   a message is recalled as it arrives, by a new "context" step in Cascode (a hook still only watches or blocks), after the
-   fixed prompt and in the ledger; each turn goes to Cognee's session memory; `improve` runs when the assistant is idle,
-   on the local model. Ratings may choose what is kept, and never show in recalled text. `recall` on an empty memory says
-   "404" today and should say there is nothing.
-2. **A coding harness in a container** with its own tools on: a copy of the repository, no secrets, model calls through the
+1. **A coding harness in a container** with its own tools on: a copy of the repository, no secrets, model calls through the
    gateway, a diff out for Pete's yes. Qwen Code against OpenCode, on real coding tasks.
-3. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
+2. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
    a mark for what leaves this machine; web search and fetch first, for `researcher`.
-4. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
+3. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
    many layouts; we build no graph view where a part has one.
-5. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-6. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+4. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+5. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the

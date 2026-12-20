@@ -48,7 +48,8 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): two Cascode loops, `triage`, which says
 which class of task a message is, and `assistant`, which does it with that class's recipe, hands work to sub-agents
-(`researcher`, `reader`, `coder`) and remembers through Cognee (S-321). The model answers without thinking first; its
+(`researcher`, `reader`, `coder`) and remembers through Cognee (S-321): what memory holds near a message comes with it, and
+answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without thinking first; its
 sub-agents think (S-325).
 
 **The chat window** is at http://127.0.0.1:8110/ (any name; the password is `VIEWSPACE_APP_PASSWORD` in `.env`). It shows
