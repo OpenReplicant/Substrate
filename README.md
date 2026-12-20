@@ -20,8 +20,8 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
 
     cp .env.example .env && chmod 600 .env   # then set LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL and its alias,
                                              # MEMORY_MODELS_DIR, EXTRACTOR_MODEL and EMBEDDER_MODEL
-    scripts/up.sh                            # makes the secrets, builds two images the first time, starts it all
-    scripts/assistant.sh                     # write to the assistant
+    scripts/up.sh                            # makes the secrets, builds three images the first time, starts it all
+    scripts/assistant.sh                     # write to the assistant, or at http://127.0.0.1:8110/
     scripts/down.sh                          # stops it; data stays
 
 `scripts/up.sh decider` also starts the decision model, which nothing here asks yet, and `scripts/up.sh cognee-ui`
@@ -48,7 +48,13 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): two Cascode loops, `triage`, which says
 which class of task a message is, and `assistant`, which does it with that class's recipe, hands work to sub-agents
-(`researcher`, `reader`, `coder`) and remembers through Cognee (S-321).
+(`researcher`, `reader`, `coder`) and remembers through Cognee (S-321). The model answers without thinking first; its
+sub-agents think (S-325).
+
+**The chat window** is at http://127.0.0.1:8110/ (any name; the password is `VIEWSPACE_APP_PASSWORD` in `.env`). It shows
+each step as it happens. Say something while it works and it stops and takes that instead. The tools named in
+`ASSISTANT_ASK` wait there for your yes. It is [Viewspace](https://github.com/OpenReplicant/Viewspace)'s app, made to be
+framed by its desktop too. In a terminal:
 
     scripts/assistant.sh                 # a conversation; /class, /good and /bad say how the last answer did
     scripts/assistant.sh "a question"    # one message
@@ -66,7 +72,7 @@ which class of task a message is, and `assistant`, which does it with that class
 ## What is here
 
 - `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its two callers.
-  `deploy/cognee/` and `deploy/morphogen/`: the two images built here.
+  `deploy/cognee/`, `deploy/morphogen/` and `deploy/viewspace/`: the three images built here.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging the `triage` cell later (step 10). The

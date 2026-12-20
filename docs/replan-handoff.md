@@ -21,7 +21,7 @@ For a fresh Claude Code session picking up the OpenReplicant re-plan. Written 20
 | 5 | Cascode: recipes, profiles and the privacy limit | done: Cascode #25 and Substrate #86 merged (see below) |
 | 6 | Morphogen: the supervision skeleton (cell behaviour, placement with `:via` names, proxy templates) | done: Morphogen #149 merged (see below) |
 | 7 | Morphogen: watching (OTLP receiver, KPI patterns, breaches handed to a Cascode loop) | done: Morphogen #149 and Substrate #87 merged (see below) |
-| 8 | The first job end to end: the assistant in compose | built and run live; its check is Pete's use of it for real work (see below) |
+| 8 | The first job end to end: the assistant in compose, with a chat window since S-325 | built and run live; its check is Pete's use of it for real work (see below) |
 | 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started |
 
 Each step ends with the checks the plan lists; the next step starts only when they pass. Step 2's check: `mix test`
@@ -166,7 +166,7 @@ config." Substrate is now a compose file, configuration and shell.
   right in 2.0 s against OpenCode's 35 of 40 in 3.8 s; in a second run with Qwen Code, 17 of 20 in 2.7 s against its 15
   of 20 in 7.3 s. Eight questions about our own files, each asked twice, all at low effort: 14 of 16 right, OpenCode 12,
   Qwen Code 15 with our prompt and 13 with its own added; at the model's own effort our loop had 16. Samples this small
-  show no clear difference in right answers, only that the harnesses add none. OpenCode sends a low effort without
+  show no clear difference in right answers, only that the harnesses' loops add none (their own tools were off). OpenCode sends a low effort without
   saying so.
 - **Hooks** (`Cascode.Hooks`): named stages, after Claude Code's, from an input arriving to the decision. A process can
   watch them all; a function can refuse at those that come before the fact. Morphogen's cells pass `hooks:` through.
@@ -174,13 +174,46 @@ config." Substrate is now a compose file, configuration and shell.
   (`archive/app-2`), two of Morphogen's demos (`archive/demos-1`), Viewspace's NATS plan (`archive/nats-live-state`).
   Graphboard's learner and fact check asked a service of Cascode's Python, so nothing answers them now; both are off.
 
+### The chat window, 2026-12-19 (S-325)
+
+Branches: `interrupt` in Cascode, `messages-feed` in Morphogen, `elixir-app` in Viewspace, `chat-window` in Substrate. Merge
+Cascode, then Morphogen (it pins Cascode's commit), then Viewspace, then Substrate (it pins the last two), none squashed.
+
+- **The window** is Viewspace's new Elixir app (`app/`, Phoenix LiveView), a service of this compose file. It shows the
+  steps live, lets a message cut in, asks for approvals, and sends back Good, Bad and the right class.
+- **Interrupting is real:** `Cascode.interrupt/1` ends a run in the middle of a reply. Live, a story was cut off about a
+  second after it was asked to stop, and the next answer came 2.4 s later.
+- **Morphogen's feed** (`Morphogen.Messages.Feed`) is how the window hears of it: Cascode's hooks in, long polls out.
+- **`read` can find:** asked about one decision, the assistant paged through `DECISIONS.md` by guessed line numbers for
+  over 12 steps. `read` now takes `find` and returns the lines that hold a text, from a file or a folder.
+- **Without thinking first:** the assistant, not its sub-agents. Nine questions about our own files, each twice both ways, with
+  `find`: 17 of 18 right either way, 70 s against 78 s on average, about 40 s in the median. Both misses were on a
+  question that had gone stale (OpenCode's pin, since removed), which the replies said. The question that took over 12 steps
+  took 2 or 3.
+- **A tool with nothing behind it now stops the start.** `researcher` had `find_tools` with an empty catalog, so it had no way
+  to search at all, and nothing said so. Files come in pages of whole lines.
+- **A correction to "harnesses add none":** in those trials OpenCode and Qwen Code had their own tools switched off and only
+  ours on. They compared the loops, not a harness with its own tools.
+- **Checked live** in both ways to run Morphogen: an answer, Stop, a refused note (not asked again), and Ctrl-C in the
+  terminal client, which now stops the assistant too.
+- **Not done:** Viewspace's desktop, through Caddy, in front (the window and Cognee's own page in its frames; a trial of the
+  window behind Caddy worked); the conversation is lost when the window's program restarts.
+
 ### Next
 
-1. **A chat window in Viewspace**: the assistant live, with approvals. Phoenix behind Caddy, which keeps the pages, the
-   layout and the libraries as they are. Live state is Phoenix's (channels); syncing stops at the window's edge and an app
-   in a window may ignore it. Cascode's hooks feed it, and the ledger's `seq` lets a page catch up.
-2. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-3. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+1. **Cognee by hooks, not only as tools** (Pete: "yes, do the Cognee hooks right after the chat window"): what memory holds on
+   a message is recalled as it arrives, by a new "context" step in Cascode (a hook still only watches or blocks), after the
+   fixed prompt and in the ledger; each turn goes to Cognee's session memory; `improve` runs when the assistant is idle,
+   on the local model. Ratings may choose what is kept, and never show in recalled text. `recall` on an empty memory says
+   "404" today and should say there is nothing.
+2. **A coding harness in a container** with its own tools on: a copy of the repository, no secrets, model calls through the
+   gateway, a diff out for Pete's yes. Qwen Code against OpenCode, on real coding tasks.
+3. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
+   a mark for what leaves this machine; web search and fetch first, for `researcher`.
+4. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
+   many layouts; we build no graph view where a part has one.
+5. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+6. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the

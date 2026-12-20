@@ -274,6 +274,7 @@ services:
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
       ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
       COGNEE_API_KEY: ${COGNEE_API_KEY:-}
+      ASSISTANT_ASK: ${ASSISTANT_ASK:-}
     volumes:
       - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
       - .:/substrate/deploy:ro
@@ -292,6 +293,29 @@ services:
       gateway: {condition: service_started}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8097/health"]
+      interval: 2s
+      retries: 60
+
+  # The chat window (S-325): Viewspace's Elixir app. It is on this machine's network because Morphogen answers on
+  # 127.0.0.1 there wherever it runs (MORPHOGEN_ON), and it listens on 127.0.0.1 only. It has no key but Morphogen's.
+  viewspace:
+    <<: *locked
+    image: ${VIEWSPACE_IMAGE:-localhost/substrate-viewspace:dev}
+    build:
+      context: ./viewspace
+      dockerfile: Containerfile
+      args: {VIEWSPACE_REF: "${VIEWSPACE_REF:-}"}
+    network_mode: host
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      HOME: /tmp
+      VIEWSPACE_ASSISTANT_URL: http://127.0.0.1:${ASSISTANT_PORT:-8092}
+      VIEWSPACE_ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
+      VIEWSPACE_APP_PASSWORD: ${VIEWSPACE_APP_PASSWORD:-}
+      VIEWSPACE_APP_PORT: ${VIEWSPACE_APP_PORT:-8110}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${VIEWSPACE_APP_PORT:-8110}/health"]
       interval: 2s
       retries: 60
 

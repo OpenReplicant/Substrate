@@ -33,7 +33,7 @@ post() {
   status=${answer##*$'\n'} answer=${answer%$'\n'*}
   case $status in
     200) return 0 ;;
-    ''|000) echo "the assistant does not answer at $url; scripts/up.sh starts it" >&2 ;;
+    ''|000) [ -n "${stopped:-}" ] || echo "the assistant does not answer at $url; scripts/up.sh starts it" >&2 ;;
     *) jq -er .error <<<"$answer" >&2 2>/dev/null || echo "HTTP $status" >&2 ;;
   esac
   return 1
@@ -90,7 +90,7 @@ while echo && IFS= read -rep '> ' text; do
   sleep 0.3; kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
   trap - INT
   if [ -n "$stopped" ]; then
-    echo; echo "no longer waiting; the assistant finishes that message by itself, and takes the next one after it"; continue
+    echo; printf '{}' | post /interrupt && echo "stopped"; continue
   fi
   [ "$ok" = 0 ] || continue
   last=$answer

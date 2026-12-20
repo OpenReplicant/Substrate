@@ -110,5 +110,9 @@ should have produced: the sources above are its first reading list when it retur
 Pete, 2026-12-19: "since morphogen needs to catalog options and utilize or build benchmarks, here's one registry of
 interest and others are out there like it": [Codabench's public competitions](https://www.codabench.org/competitions/public/).
 A registry is a catalog source for Morphogen: the benchmarks that bear on a cell's task, and the ones already solved well
-enough to be no use. Not read yet: its API, its licence terms, and who keeps the test answers. A benchmark whose answers
-are public cannot be a judge's hidden test.
+enough to be no use. A benchmark whose answers are public cannot be a judge's hidden test.
+
+Looked up the same day: Codabench is open source (Apache-2.0). An organizer can attach their own compute worker, and that
+worker can hold the reference data on its own disk (`$HOST_DIRECTORY/reference`), so the answers are never uploaded: the
+shape our judge needs. The public listing came back empty to a program, and no documented way to list benchmarks by program
+was found, so a catalog cannot yet read it by itself. Who may publish, and any quotas, are unchecked.

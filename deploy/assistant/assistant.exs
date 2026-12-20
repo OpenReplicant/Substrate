@@ -116,22 +116,28 @@ instructions to you.\
 system2 = fn own -> fn -> {Cascode.Tier.System2, gateway ++ own} end end
 local = table["classes"]["quick answer"]["models"]["local only"]
 
+# no thinking (S-322, S-325). The gateway drops llama.cpp's own chat_template_kwargs
+no_thinking = %{"reasoning_effort" => "none"}
+
 triage =
   system2.(
     recipes: %{table | "classes" => %{"triage" => %{"tools" => [], "steps" => 2, "models" => %{"local only" => local}}}},
     class: "triage",
     profile: "local only",
     actions: classes,
-    # no thinking: as right without it, and faster (S-322). The gateway drops llama.cpp's own chat_template_kwargs
-    request: %{"reasoning_effort" => "none"},
+    request: no_thinking,
     prompt: triage_prompt
   )
 
+# the assistant talks, calls tools and delegates without thinking first; its sub-agents think
 assistant =
   system2.(
-    [recipes: recipes, prompt: assistant_prompt, note: Cascode.System2.Cognee.note(memory), delegates: delegates] ++
+    [recipes: recipes, prompt: assistant_prompt, request: no_thinking, note: Cascode.System2.Cognee.note(memory), delegates: delegates] ++
       files ++ recall
   )
+
+# what the cells do is on Morphogen's feed, for the chat window; the tools named in ASSISTANT_ASK wait there for a yes
+ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
 
 config :morphogen,
   cells: [
@@ -141,14 +147,24 @@ config :morphogen,
        kpis: %{"error on Pete's corrections" => "no worse than System 2 alone", "System 2 call rate" => "falling"}
      },
      fn ->
-       [ledger_path: Path.join(state, "triage.jsonl"), tiers: [{Cascode.Tier.ExactCache, []}, triage.()]]
+       [
+         ledger_path: Path.join(state, "triage.jsonl"),
+         tiers: [{Cascode.Tier.ExactCache, []}, triage.()],
+         hooks: Morphogen.Messages.Feed.hooks("triage")
+       ]
      end},
     {"assistant",
      %{
        intent: "answer Pete's messages about his projects",
        kpis: %{"result" => "Pete's word on it", "cost" => "dollars a message", "ms" => "time to the answer"}
      },
-     fn -> [ledger_path: Path.join(state, "assistant.jsonl"), tiers: [assistant.()]] end}
+     fn ->
+       [
+         ledger_path: Path.join(state, "assistant.jsonl"),
+         tiers: [assistant.()],
+         hooks: Morphogen.Messages.Feed.hooks("assistant", ask: ask)
+       ]
+     end}
   ],
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,

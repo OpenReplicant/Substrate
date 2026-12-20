@@ -1,5 +1,5 @@
 #!/bin/sh
-# A service's recent log: scripts/logs.sh morphogen (or gateway, local-llm, cognee, extractor, embedder, collector, ...)
+# A service's recent log: scripts/logs.sh morphogen (or gateway, local-llm, cognee, extractor, embedder, collector, viewspace, ...)
 set -eu
 . "$(dirname "$0")/lib.sh"
 name=${1:?usage: scripts/logs.sh SERVICE}
