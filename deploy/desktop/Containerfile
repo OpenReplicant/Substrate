@@ -1,0 +1,16 @@
+# The desktop (S-329): Viewspace's page and Caddyfile at the commit repos.yaml pins, behind stock Caddy; scripts/up.sh
+# passes the commit in.
+FROM docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS source
+ARG VIEWSPACE_REF
+RUN apk add --no-cache git
+RUN git init -q /src && cd /src && git fetch -q --depth 1 https://github.com/OpenReplicant/Viewspace.git "$VIEWSPACE_REF" && git checkout -q FETCH_HEAD
+# Caddy is marked as needing the right to ports below 1024, and a container without any rights may not start such a program
+RUN setcap -r /usr/bin/caddy
+
+FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+COPY --from=source /usr/bin/caddy /usr/bin/caddy
+COPY --from=source /src/Caddyfile /etc/caddy/Caddyfile
+COPY --from=source /src/web /srv/web
+COPY --from=source /src/caddy /srv/caddy
+COPY apps.caddy start.sh /srv/
+CMD ["sh", "/srv/start.sh"]

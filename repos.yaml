@@ -19,7 +19,7 @@ graphboard:
 cognee:
   url: https://github.com/topoteretes/cognee
   checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran (1.6.12)
-# Viewspace: its app (app/, Elixir) is the chat window (S-325); its desktop is not in the stack for now
+# Viewspace: its app (app/, Elixir) is the chat window (S-325), and its page, behind Caddy, the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
   checked: 4844cdf7c4fb29ecf88f222105b70139f1154d22   # 2026-12-19, the first with app/

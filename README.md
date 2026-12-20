@@ -20,14 +20,23 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
 
     cp .env.example .env && chmod 600 .env   # then set LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL and its alias,
                                              # MEMORY_MODELS_DIR, EXTRACTOR_MODEL and EMBEDDER_MODEL
-    scripts/up.sh                            # makes the secrets, builds four images the first time, starts it all
-    scripts/assistant.sh                     # write to the assistant, or at http://127.0.0.1:8110/
+    scripts/up.sh                            # makes the secrets, builds five images the first time, starts it all
+                                             # then http://127.0.0.1:8100/: sign in as owner, VIEWSPACE_APP_PASSWORD
+    scripts/assistant.sh                     # or write to the assistant in a terminal
     scripts/down.sh                          # stops it; data stays
 
-`scripts/up.sh decider` also starts the decision model, which nothing here asks yet, and `scripts/up.sh cognee-ui`
-Cognee's web page (http://127.0.0.1:8807; `default_user@example.com`, `COGNEE_PASSWORD`). `scripts/logs.sh SERVICE`
+`scripts/up.sh decider` also starts the decision model, which nothing here asks yet. `scripts/logs.sh SERVICE`
 shows a service's log. A second `scripts/up.sh` leaves what runs alone, so after editing a file in
 `deploy/`, run `scripts/down.sh` first.
+
+### A backup
+
+    scripts/down.sh
+    scripts/backup.sh /path/on/another/disk          # one dated file, encrypted; gpg asks for a passphrase
+    scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
+
+It holds Cognee's data, the assistant's ledgers and `.env`, with every key in it. Without the passphrase the file cannot be
+read, so keep that somewhere else. Old copies are yours to delete.
 
 ### Two ways to run Morphogen
 
@@ -52,10 +61,13 @@ which class of task a message is, and `assistant`, which does it with that class
 answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without thinking first; its
 sub-agents think (S-325).
 
-**The chat window** is at http://127.0.0.1:8110/ (any name; the password is `VIEWSPACE_APP_PASSWORD` in `.env`). It shows
+**The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
+page, with two windows, the chat and Cognee's own page with the graph of what it remembers. You sign in once, as `owner`, with
+`VIEWSPACE_APP_PASSWORD` from `.env`, and both windows let you in.
+
+**The chat window** is in it, and alone at http://127.0.0.1:8110/ (any name, the same password). It shows
 each step as it happens. Say something while it works and it stops and takes that instead. The tools named in
-`ASSISTANT_ASK` wait there for your yes. It is [Viewspace](https://github.com/OpenReplicant/Viewspace)'s app, made to be
-framed by its desktop too. In a terminal:
+`ASSISTANT_ASK` wait there for your yes. In a terminal:
 
     scripts/assistant.sh                 # a conversation; /class, /good and /bad say how the last answer did
     scripts/assistant.sh "a question"    # one message
@@ -82,7 +94,8 @@ framed by its desktop too. In a terminal:
 ## What is here
 
 - `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its three callers.
-  `deploy/coder/`, `deploy/cognee/`, `deploy/morphogen/` and `deploy/viewspace/`: the four images built here.
+  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/`, `deploy/morphogen/` and `deploy/viewspace/`: the five images built
+  here.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging the `triage` cell later (step 10). The

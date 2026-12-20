@@ -1,0 +1,18 @@
+# The desktop's windows (Viewspace's README, "What a composition gives it"): each on its own port, let in by the
+# desktop's sign-in, which gives each request the credential start.sh put in VIEWSPACE_LOGINS.
+import app chat {$DESKTOP_CHAT_PORT} 127.0.0.1:{$VIEWSPACE_APP_PORT}
+import app memory {$COGNEE_UI_PORT} unix//tmp/memory.sock
+
+# Cognee's page and its API on one address, so that the page's calls are let in as it is. Viewspace gives a window's
+# credential as `Authorization`; Cognee takes its key in `X-Api-Key`. Without one, Cognee's own sign-in is left.
+http:// {
+	bind unix//tmp/memory.sock
+	@key header_regexp key Authorization "^Bearer (.+)$"
+	request_header @key X-Api-Key {re.key.1}
+	request_header @key -Authorization
+	@api path /api/v1/* /health
+	reverse_proxy @api 127.0.0.1:{$COGNEE_PORT} {
+		flush_interval -1
+	}
+	reverse_proxy 127.0.0.1:{$COGNEE_UI_INNER_PORT}
+}

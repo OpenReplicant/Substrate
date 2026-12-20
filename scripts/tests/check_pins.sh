@@ -20,6 +20,7 @@ morphogen|system|system/lib|MORPHOGEN_CONFIG|deploy/assistant/assistant.exs is g
 morphogen|checked|.claude-plugin/plugin.json|morphogen|the plugin .claude/settings.json installs
 morphogen|system|system/lib|/interrupt|the chat window and scripts/assistant.sh ask for it
 viewspace|checked|app/config/runtime.exs|VIEWSPACE_ASSISTANT_URL|compose's viewspace
+viewspace|checked|Caddyfile|VIEWSPACE_LOGINS|deploy/desktop signs its windows in with it
 graphboard|checked|graphboard_cognee/server.py|/graphboard/v1|compose's cognee
 cognee|checked|cognee/api/client.py|app = FastAPI(|graphboard_cognee.server wraps Cognee's app
 TABLE
