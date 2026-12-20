@@ -8,7 +8,7 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: a805d5f2a4d230d899c0bac84335933df7555631   # 2026-12-19, step 8
+  system: 0c6c011fff9a72289bec74d9254ade4db1e9ce8a   # 2026-12-19, System 2's own loop and hooks
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
 # graphboard, whose plugins Cognee runs with (graphboard_cognee)

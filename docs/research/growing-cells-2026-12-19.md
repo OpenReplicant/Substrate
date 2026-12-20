@@ -104,3 +104,11 @@ what the map's roles need, turns papers into claim files whose quotes are checke
 would hold here and ranks what to test. Its first session is in `demos/research-loop`. The re-plan retires the code around it
 from the core for now and brings the loop back as a Morphogen agent that files candidates in catalogs. This page is what it
 should have produced: the sources above are its first reading list when it returns.
+
+## Benchmarks to draw on
+
+Pete, 2026-12-19: "since morphogen needs to catalog options and utilize or build benchmarks, here's one registry of
+interest and others are out there like it": [Codabench's public competitions](https://www.codabench.org/competitions/public/).
+A registry is a catalog source for Morphogen: the benchmarks that bear on a cell's task, and the ones already solved well
+enough to be no use. Not read yet: its API, its licence terms, and who keeps the test answers. A benchmark whose answers
+are public cannot be a judge's hidden test.
