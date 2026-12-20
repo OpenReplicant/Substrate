@@ -159,11 +159,40 @@ config." Substrate is now a compose file, configuration and shell.
 - **The folder's default ACL overrode `umask`**, so a rewritten `.env` came out readable by others; `env_put` now sets the
   mode itself.
 
-### Next: options to test (Pete, 2026-12-18)
+### After step 8, 2026-12-19
+
+- **Cascode runs System 2's loop itself** (`Cascode.System2.Loop`, in Elixir). It is the default; a harness stays an option
+  behind the same seam: OpenCode, and now Qwen Code. On the same local model and messages: sorting a message, 36 of 40
+  right in 2.0 s against OpenCode's 35 of 40 in 3.8 s; in a second run with Qwen Code, 17 of 20 in 2.7 s against its 15
+  of 20 in 7.3 s. Eight questions about our own files, each asked twice, all at low effort: 14 of 16 right, OpenCode 12,
+  Qwen Code 15 with our prompt and 13 with its own added; at the model's own effort our loop had 16. Samples this small
+  show no clear difference in right answers, only that the harnesses add none. OpenCode sends a low effort without
+  saying so.
+- **Hooks** (`Cascode.Hooks`): named stages, after Claude Code's, from an input arriving to the decision. A process can
+  watch them all; a function can refuse at those that come before the fact. Morphogen's cells pass `hooks:` through.
+- **Clean-ups, a tag for each:** Cascode's Python (`archive/python-2`), Graphboard's own app and agent
+  (`archive/app-2`), two of Morphogen's demos (`archive/demos-1`), Viewspace's NATS plan (`archive/nats-live-state`).
+  Graphboard's learner and fact check asked a service of Cascode's Python, so nothing answers them now; both are off.
+
+### Next
+
+1. **A chat window in Viewspace**: the assistant live, with approvals. Phoenix behind Caddy, which keeps the pages, the
+   layout and the libraries as they are. Live state is Phoenix's (channels); syncing stops at the window's edge and an app
+   in a window may ignore it. Cascode's hooks feed it, and the ledger's `seq` lets a page catch up.
+2. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+3. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+   expired token is not worth renewing first.
+
+Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the
+same web page, over a channel; **the web page as an environment an agent can act in**; **the system prompt tuned by
+Morphogen**; **Runic**, tried when a feature needs it; the second set of routing cases
+(`cases/triage/scenarios-v2-proposed.json`), written for the old manager, to be revised before Pete reviews it.
+
+### Options to test (Pete, 2026-12-18)
 
 "After we get everything working there's a couple optimization/options spaces I wanted to play around with, run some
 tests... Open code vs Qwencode, and either way, system prompts for what we are trying to accomplish." Both are options
-of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. Two things the live runs showed:
+of the tier (`:backend`, `:prompt`). The first is done (above); the prompts are for Morphogen to tune. Two things the live runs showed:
 
 - A tool from `find_tools` is loaded for one turn, as the plan says, so using it twice cost two more turns. Keeping it
   for the rest of the run would cost the prompt cache nothing.
@@ -187,18 +216,12 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
   One contract and one hidden test suite per task, which calls the compiled module on the BEAM, so the same tests judge
   both; several runs per task and language, compared task by task. Start small, with the cells Morphogen needs anyway.
   For Morphogen it is the judge's own work (contracts, held-out tests, repeated runs), so it waits for step 9.
-- **A smaller harness, or none, or one in a container of its own** (Pete, 2026-12-19: "we can test an alternative/smaller
-  harness for Morphogen or decouple it & spin up any harness in another container (via A2A?)"). OpenCode is about 220 of
-  the image's 281 MB, and Cascode uses only its loop: its tools, memory, project files and compaction are switched off,
-  and the tools, prompt, context and caps are Cascode's. So the first option to test is a backend in Cascode that calls
-  the model and the tools itself, against OpenCode on the same messages and model: answers, time, tokens. `triage` has no
-  tools and needs no harness at all. For harnesses with tools of their own (Claude Code, Qwen Code) as coding workers, a
-  container each is right. The contract there is ACP, which Cascode speaks over stdio; its remote transport is still a
-  draft. A2A suits whole agents that keep their own model, tools and caps, so Cascode could not count or limit their
-  steps.
-
+- **A coding harness in a container of its own** (Pete, 2026-12-19: "spin up any harness in another container (via A2A?)"), for
+  those with tools of their own (Claude Code, Qwen Code), as coding workers. The contract there is ACP, which Cascode
+  speaks over stdio; its remote transport is still a draft. A2A suits whole agents that keep their own model, tools and
+  caps, so Cascode could not count or limit their steps.
 - **How a cell's parts connect** (Pete, 2026-12-19: "think about the idea of what Cascode and Morphogen are meant to do/be"):
-  Runic against plain Elixir, before step 9. That test, the promotion rules, the judge's red and blue team, other machines
+  Runic against plain Elixir, when a feature needs it. That test, the promotion rules, the judge's red and blue team, other machines
   and the research agent are in [research/growing-cells-2026-12-19.md](research/growing-cells-2026-12-19.md).
 
 ## Open technical questions (from the plan)
@@ -206,8 +229,6 @@ of the tier (`:backend`, `:prompt`); Qwen Code needs its own `launch/2` module. 
 - Who sets the first KPI targets (the plan: Pete sets top goals and hard limits; a KPI-writing agent waits until after the MVP)?
 - Claude Code through ACP needs an adapter whose licence and state are unchecked (after the MVP).
 - Voyager's MCP as the mapper's view of the BEAM: licence, and whether read-only process state is fine for an agent to see.
-- Viewspace's live state: NATS with JetStream, or Phoenix (Pete, 2026-12-19: "still debating"). Viewspace comes in later as
-  the desktop; off the MVP's path.
 
 ## Where earlier work sits
 
@@ -222,7 +243,7 @@ The plan's table "What carries over and what retires" says what each piece becom
 | Cascode #20, Graphboard #20 (`claude/project-thread-h09o5x`) | dated direction notes; Graphboard's mapper, blueprint and catalog skills | adapt: the skills move to Morphogen |
 | Morphogen #145 (`claude/project-thread-h09o5x`) | held-out tests behind a wall; the keeper's map and Elixir catalog | adapt: its picks serve cell runners; the wall rule stays |
 | Morphogen #146 (`claude/project-thread-sqj3aa`) | the keeper plan's phases (`docs/keeper-plan.md`) | adapt: folds into build steps 6, 7, 9 and 11 |
-| Viewspace #7 (`claude/live-state-plan`) | the NATS live-state package plan | keep, off the MVP's path |
+| Viewspace #7 (`claude/live-state-plan`) | the NATS live-state package plan | closed; at the tag `archive/nats-live-state`. Phoenix instead (S-324) |
 
 Earlier design documents:
 

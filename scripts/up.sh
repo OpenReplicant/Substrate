@@ -23,7 +23,7 @@ COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard c
 MORPHOGEN_REF=$(part_field morphogen system)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
 export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE
-if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); OPENCODE=$(opencode_bin); fi
+if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
@@ -71,7 +71,7 @@ if [ "$MORPHOGEN_ON" = host ]; then
     done
     set --; for n in $names; do set -- "$@" "--setenv=$n"; done   # by name: no value is on the command line
     systemd-run --user -q --collect --unit="$UNIT" --description="Substrate: Morphogen, running the assistant" \
-      -p Restart=always -p RestartSec=2 -p NoNewPrivileges=yes "--setenv=PATH=$OPENCODE:/usr/local/bin:/usr/bin:/bin" "$@" "$MORPHOGEN_SYSTEM/bin/morphogen" start
+      -p Restart=always -p RestartSec=2 -p NoNewPrivileges=yes "$@" "$MORPHOGEN_SYSTEM/bin/morphogen" start
   fi
   i=0; until curl -sf -o /dev/null "http://127.0.0.1:$(setting ASSISTANT_PORT 8092)/health"; do
     i=$((i + 1)); [ "$i" -lt 60 ] || { echo "$0: Morphogen does not answer; scripts/logs.sh morphogen" >&2; exit 1; }

@@ -63,20 +63,6 @@ morphogen_system() {
   echo "$_dir"
 }
 
-# For MORPHOGEN_ON=host: OpenCode, which Cascode's agent backend runs, at the version and checksum the image has too
-# (deploy/morphogen/opencode.sha512). Prints its folder.
-opencode_bin() {
-  _line=$(grep ' opencode-linux-x64-[0-9]' "$ROOT/deploy/morphogen/opencode.sha512"); _tgz=${_line##* }
-  _dir="$ROOT/.state/${_tgz%.tgz}"
-  if [ ! -x "$_dir/opencode" ]; then
-    rm -rf "$_dir.new"; mkdir -p "$_dir.new"
-    ( cd "$_dir.new" && curl -sSfO "https://registry.npmjs.org/opencode-linux-x64/-/$_tgz" && echo "$_line" | sha512sum -c - &&
-      tar -xzf "$_tgz" --strip-components=2 package/bin/opencode && rm "$_tgz" ) >&2 || { echo "$0: no OpenCode" >&2; return 1; }
-    mv "$_dir.new" "$_dir"
-  fi
-  echo "$_dir"
-}
-
 # Cognee's API key (S-250), made once: log in to Cognee at URL as its default user, ask for a key, keep it in .env.
 # The password, the token and the key go through pipes, never on a command line.
 cognee_key() {
