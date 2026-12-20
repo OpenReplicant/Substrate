@@ -1,0 +1,15 @@
+# The coder (S-327): Qwen Code with its own tools on, in a container that holds no secret but a key of its own at the gateway.
+# It takes one job at a time on a Unix socket, as an agent of the Agent Client Protocol (serve.sh, job.sh). Alpine, with what
+# our repositories need to run their tests: Elixir (Cascode's and Morphogen's) and a shell. Qwen Code is one JavaScript
+# package with no dependencies that it needs here; the checksum is npm's for this version.
+FROM docker.io/library/elixir:1.18.4-otp-27-alpine@sha256:dcb48d7210897f6453584f050147459417276359fa9c366dae0fbc212e5a862b
+RUN apk add --no-cache bash git jq nodejs ripgrep socat
+ARG QWEN_CODE=0.30.6
+ARG QWEN_CODE_SHA512=TiqDdXcO0fjHk27sP7bp45x7bisG9AH3Mb7Y2mKk14C3lHj93IXUqVMNmdNguDbFf7h/NiOqKIhv2hCM56CYNQ==
+RUN wget -q -O /tmp/q.tgz "https://registry.npmjs.org/@qwen-code/qwen-code/-/qwen-code-$QWEN_CODE.tgz" \
+ && [ "$(sha512sum /tmp/q.tgz | cut -d' ' -f1 | xxd -r -p | base64 -w0)" = "$QWEN_CODE_SHA512" ] \
+ && mkdir /opt/qwen-code && tar -xzf /tmp/q.tgz -C /opt/qwen-code --strip-components=1 && rm /tmp/q.tgz \
+ && ln -s /opt/qwen-code/cli-entry.js /usr/local/bin/qwen && chmod +x /opt/qwen-code/cli-entry.js
+COPY serve.sh job.sh prompt.md settings.json /coder/
+ENV LANG=C.UTF-8
+CMD ["sh", "/coder/serve.sh"]

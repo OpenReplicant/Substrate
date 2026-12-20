@@ -164,6 +164,24 @@
             ]
           }
         ]
+      },
+      {
+        "id": "vk-coder",
+        "name": "coder",
+        "is_active": true,
+        "value": "env.CODER_GATEWAY_KEY",
+        "description": "coder's calls, counted by the gateway",
+        "provider_configs": [
+          {
+            "provider": "local-llm",
+            "allowed_models": [
+              "regex:.*"
+            ],
+            "key_ids": [
+              "*"
+            ]
+          }
+        ]
       }
     ]
   }

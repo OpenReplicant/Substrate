@@ -20,7 +20,7 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
 
     cp .env.example .env && chmod 600 .env   # then set LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL and its alias,
                                              # MEMORY_MODELS_DIR, EXTRACTOR_MODEL and EMBEDDER_MODEL
-    scripts/up.sh                            # makes the secrets, builds three images the first time, starts it all
+    scripts/up.sh                            # makes the secrets, builds four images the first time, starts it all
     scripts/assistant.sh                     # write to the assistant, or at http://127.0.0.1:8110/
     scripts/down.sh                          # stops it; data stays
 
@@ -61,8 +61,12 @@ framed by its desktop too. In a terminal:
     scripts/assistant.sh "a question"    # one message
     scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
 
-- **What it can do:** read this project's docs, scripts and repositories, remember, and propose. It cannot change a file,
-  run a command or use the web.
+- **What it can do:** read this project's docs, scripts and repositories, remember, and have code changed by its coder. It
+  cannot change your files, run a command or use the web.
+- **The coder** (S-327) is Qwen Code with its own tools, in a container that reaches only the gateway. It works in copies of
+  what is committed here and in `repos/`, can run the shell and Elixir tests there, and hands back a patch; one job at a
+  time, some minutes each. `scripts/changes.sh` lists the patches; `scripts/changes.sh N` shows one and, on your yes, puts it
+  on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
 - **Private:** every message counts as private, so only the model on this machine sees it. The gateway holds its key to
   that model too.
 - **Routing starts blank:** the model sorts each message until you correct it. A message you corrected is sorted from
@@ -72,8 +76,8 @@ framed by its desktop too. In a terminal:
 
 ## What is here
 
-- `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its two callers.
-  `deploy/cognee/`, `deploy/morphogen/` and `deploy/viewspace/`: the three images built here.
+- `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its three callers.
+  `deploy/coder/`, `deploy/cognee/`, `deploy/morphogen/` and `deploy/viewspace/`: the four images built here.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging the `triage` cell later (step 10). The

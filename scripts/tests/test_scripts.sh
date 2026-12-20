@@ -50,4 +50,23 @@ same "a result" '{"message":"m1","good":true,"note":"well done"}' "$(sed -n '/^r
 same "/new forgets" '{"text":"third","earlier":[]}' "$(tail -1 "$tmp/sent")"
 grep -q "no class 'nonsense'" "$tmp/out" && grep -q '^no such message$' "$tmp/out" || { echo "FAIL the client's words:"; cat "$tmp/out"; exit 1; }
 ! grep -qF "$(lib 'env_value ASSISTANT_TOKEN')" "$tmp/args" || { echo "FAIL the token was an argument of curl" >&2; exit 1; }
+
+# the coder's changes: shown, and on a branch of their own after a yes only
+root="$tmp/root"; mkdir -p "$root/scripts" "$tmp/home"; cp "$here/lib.sh" "$here/changes.sh" "$root/scripts/"
+git() { command git -C "$root" -c user.name=t -c user.email=t@t "$@"; }
+git init -q -b main; printf 'one\n' > "$root/a"; git add a; git commit -qm one; base=$(git rev-parse HEAD)
+printf 'two\n' > "$root/a"; printf 'new\033[2J\n' > "$root/b"; git add a b
+patch="$tmp/patch"; git diff --cached --binary > "$patch"; git reset -q --hard; printf 'mine\n' > "$root/a"
+jq -nc --arg b "$base" --rawfile p "$patch" '{seq: 7, at: "now", entry: {step: "changes", changes: [{repository: ".", base: $b, patch: $p}]}}' > "$tmp/home/assistant.jsonl"
+jq -nc '{seq: 8, at: "now", entry: {step: "changes", changes: [{repository: "../home", base: "x", patch: ""}]}}' >> "$tmp/home/assistant.jsonl"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t PAGER=cat
+changes() { ASSISTANT_HOME="$tmp/home" sh "$root/scripts/changes.sh" "$@"; }
+same "the changes, listed" "7 now . a b" "$(changes | head -1 | tr '\t' ' ')"
+! echo no | changes 7 > "$tmp/shown" || { echo "FAIL a no was a yes" >&2; exit 1; }
+grep -qF 'new^[[2J' "$tmp/shown" || { echo "FAIL a control character was not shown as text" >&2; exit 1; }
+same "a no changes nothing" main "$(git branch --format '%(refname:short)')"
+echo yes | changes 7 > /dev/null
+same "a yes makes a branch from where the coder began" "$base two" "$(git rev-parse coder/7^) $(git show coder/7:a)"
+same "and leaves the checkout alone" "mine M a" "$(cat "$root/a") $(git status --short a | tr -s ' ' | sed 's/^ //')"
+! echo yes | changes 8 > /dev/null 2>&1 || { echo "FAIL a repository that is not ours was taken" >&2; exit 1; }
 echo "scripts tested"
