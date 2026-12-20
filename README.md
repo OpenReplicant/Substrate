@@ -55,7 +55,7 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 ## The assistant
 
-Configuration only (`deploy/assistant/assistant.exs`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
+Configuration only (`deploy/assistant/assistant.exs`, its words in `deploy/assistant/prompt.md`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
 talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
 `researcher` searches the web when that is on (S-331). It has no other tools. What memory holds near a message comes with
 it, and answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without
