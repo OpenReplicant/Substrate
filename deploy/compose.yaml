@@ -17,7 +17,7 @@ x-locked: &locked
 services:
 
   # The model gateway (S-77; Bifrost): every model call goes through it with the caller's own key and is logged without
-  # content, so a call is counted by something other than its caller. gateway/config.json names its providers and its two
+  # content, so a call is counted by something other than its caller. gateway/config.json names its providers and its three
   # callers; keys are read from here by name. The config store is rebuilt at each start, the call log is kept (gateway-logs).
   gateway:
     <<: *locked
@@ -31,6 +31,8 @@ services:
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
+      CODER_GATEWAY_KEY: ${CODER_GATEWAY_KEY:-}
+    networks: [default, coder]
     volumes:
       - ./gateway/config.json:/app/data/config.json:ro
       - gateway-logs:/app/logs
@@ -290,6 +292,7 @@ services:
       - ../repos/graphboard:/workspace/repos/graphboard:ro
       - ../repos/morphogen:/workspace/repos/morphogen:ro
       - ../repos/viewspace:/workspace/repos/viewspace:ro
+      - ../.state/coder:/run/coder
     ports:
       - "127.0.0.1:${ASSISTANT_PORT:-8092}:8097"
     depends_on:
@@ -298,6 +301,38 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8097/health"]
       interval: 2s
       retries: 60
+
+  # The coder (S-327): Qwen Code with its own tools on, for the assistant's `coder` sub-agent. It works in copies of what is
+  # committed in this repository and in repos/, and hands back a patch; nothing it does reaches the repositories
+  # themselves (scripts/changes.sh). It reaches the gateway and nothing else, with a key held to local models. It is asked
+  # over a Unix socket in .state/coder, so that Morphogen finds it from compose and from the host alike.
+  coder:
+    <<: *locked
+    image: ${CODER_IMAGE:-localhost/substrate-coder:dev}
+    build: {context: ./coder, dockerfile: Containerfile}
+    userns_mode: keep-id
+    networks: [coder]
+    read_only: true
+    tmpfs: ["/tmp", "/work:mode=1777"]
+    mem_limit: ${CODER_MEMORY:-4g}   # /tmp and /work are in memory too
+    pids_limit: 1024
+    environment:
+      OPENAI_BASE_URL: http://gateway:8080/v1
+      OPENAI_API_KEY: ${CODER_GATEWAY_KEY:-}
+      OPENAI_MODEL: ${CODER_MODEL:-local-llm/qwen4-35b-a3b}
+    volumes:
+      - ../.state/coder:/run/coder
+      - ../.git:/repos/.git:ro
+      - ../repos/cascode/.git:/repos/repos/cascode/.git:ro
+      - ../repos/graphboard/.git:/repos/repos/graphboard/.git:ro
+      - ../repos/morphogen/.git:/repos/repos/morphogen/.git:ro
+      - ../repos/viewspace/.git:/repos/repos/viewspace/.git:ro
+    depends_on:
+      gateway: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "[ -S /run/coder/acp.sock ]"]
+      interval: 2s
+      retries: 30
 
   # The chat window (S-325): Viewspace's Elixir app. It is on this machine's network because Morphogen answers on
   # 127.0.0.1 there wherever it runs (MORPHOGEN_ON), and it listens on 127.0.0.1 only. It has no key but Morphogen's.
@@ -321,6 +356,11 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${VIEWSPACE_APP_PORT:-8110}/health"]
       interval: 2s
       retries: 60
+
+networks:
+  # no way out: only the gateway is on it
+  coder:
+    internal: true
 
 volumes:
   gateway-logs:

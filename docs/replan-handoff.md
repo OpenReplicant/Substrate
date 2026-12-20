@@ -213,16 +213,34 @@ Branches `cognee-hooks` in Cascode, Morphogen and Substrate, each on top of the 
   same two answers are now remembered in 18 and 7 s.
 - **To watch:** recall gives no score, so something always comes back, related or not. It is labelled so.
 
+### The coder (S-327, 2026-12-19)
+
+- **What it is:** Qwen Code 0.30.6 with its own tools on, in a container (`deploy/coder/`), behind the assistant's `coder`
+  sub-agent. Pete picked one harness over a comparison. It speaks ACP on a Unix socket in `.state/coder`, so Morphogen finds
+  it from compose and from the host. In Cascode it is the backend `Cascode.System2.Remote`.
+- **What holds it:** its network has the gateway on it and nothing else; its gateway key reaches local models only; it sees
+  the repositories' `.git` folders, read-only, and works in clones of them. `.env` and uncommitted work are not there.
+- **What comes back:** each step, as it happens, in the ledger and the chat window; a report; and the patch, taken with git by
+  `job.sh`. `scripts/changes.sh N` shows it and makes a branch after a yes.
+- **Run live** on the local Qwen4 35B: a one-line change to Cascode with its test, 203 s, 132 tests run inside; and a message
+  to the assistant asking for `/help` in `scripts/assistant.sh`, 270 s from message to answer, with a patch whose tests pass on
+  a branch. An interrupt in the middle of a command ends it, and the next job can start about 2 s later.
+- **Slow:** the Cascode change asked through the assistant took 9 minutes once and 14 another time (23 model calls by the coder,
+  540,000 tokens, 12.6 minutes of it). With `read`, the assistant also did the coder's reading first, and one run had not
+  handed over after 9 minutes; the recipe `coding` now has no `read`, and the next run handed over after 12 s. One run each,
+  so these are not measurements of which is better.
+- **Not covered:** a whole job with Morphogen on the host (`MORPHOGEN_ON=host`); only the socket, a job's first steps and an
+  interrupt were tried from there. Viewspace's tests (Go, and Phoenix's packages) and Graphboard's (Python) cannot run in the container. The
+  yes is in a terminal; in the chat window it would need a part that may write to the repositories.
+
 ### Next
 
-1. **A coding harness in a container** with its own tools on: a copy of the repository, no secrets, model calls through the
-   gateway, a diff out for Pete's yes. Qwen Code against OpenCode, on real coding tasks.
-2. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
+1. **An MCP client in Cascode** that fills its catalog from pinned servers with a checked licence, a list of allowed tools and
    a mark for what leaves this machine; web search and fetch first, for `researcher`.
-3. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
+2. **The desktop in front**, with the chat window and Cognee's own page for the graph. Other maps are for G6, which has
    many layouts; we build no graph view where a part has one.
-4. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
-5. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
+3. **A backup**: dated copies of Cognee's data, the ledgers and `.env`, kept apart from the machine.
+4. **Step 9**, the judge. Its hidden cases (`morphogen-judge`, a word-count demo) are to be reworked with it, so the
    expired token is not worth renewing first.
 
 Later, as Pete wants them: **privacy as a setting** (S-324), by how far each machine and service is trusted; **voice** in the

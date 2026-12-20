@@ -11,19 +11,19 @@ for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
   [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
 done
 
-# what compose is given by name: the folders, and the three images built here, each named by all that goes into it, so that
+# what compose is given by name: the folders, and the four images built here, each named by all that goes into it, so that
 # a new pin is a new image
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
 data="$HOME/.local/share/substrate"
 COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
 ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
-mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
-chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces"
+mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder"
+chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder"
 COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard checked)
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
-VIEWSPACE_IMAGE=$(image viewspace "$VIEWSPACE_REF")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF VIEWSPACE_IMAGE
+VIEWSPACE_IMAGE=$(image viewspace "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF VIEWSPACE_IMAGE CODER_IMAGE
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 

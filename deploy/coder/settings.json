@@ -1,0 +1,23 @@
+{
+  "general": {"enableAutoUpdate": false},
+  "privacy": {"usageStatisticsEnabled": false},
+  "telemetry": {"enabled": false},
+  "security": {"auth": {"selectedType": "openai"}},
+  "model": {
+    "catalogRefresh": false,
+    "skipNextSpeakerCheck": true,
+    "maxSessionTurns": 60,
+    "generationConfig": {
+      "maxRetries": 1,
+      "timeout": 900000,
+      "contextWindowSize": 65536,
+      "samplingParams": {"max_tokens": 8192}
+    }
+  },
+  "context": {"fileName": ["CLAUDE.md"], "fileFiltering": {"respectGitIgnore": false}},
+  "memory": {"enableManagedAutoMemory": false, "enableManagedAutoDream": false, "enableAutoSkill": false},
+  "tools": {
+    "useBuiltinRipgrep": false,
+    "disabled": ["agent", "list_agents", "send_message", "monitor", "ask_user_question", "enter_plan_mode", "exit_plan_mode", "enter_worktree", "exit_worktree", "web_fetch", "web_search"]
+  }
+}

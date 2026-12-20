@@ -1,6 +1,6 @@
 # Morphogen's system layer (S-321) with Cascode in it, at the commit repos.yaml pins; scripts/up.sh passes it in. Built
 # with Elixir and left without it: the image is Alpine, the release (which holds its own Erlang) and the libraries it needs.
-# Cascode runs the model and its tools itself; a harness as its backend (OpenCode, Qwen Code) would be added here (S-323).
+# Cascode runs the model and its tools itself; the coding harness is a container of its own (deploy/coder, S-327).
 FROM docker.io/library/elixir:1.18.4-otp-27-alpine@sha256:dcb48d7210897f6453584f050147459417276359fa9c366dae0fbc212e5a862b AS build
 ARG MORPHOGEN_REF
 ENV MIX_ENV=prod LANG=C.UTF-8
