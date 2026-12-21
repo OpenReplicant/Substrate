@@ -93,7 +93,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: cognee-ui
-  description: Cognee's own web page, compose service and profile cognee-ui.
+  description: Cognee's own web page, compose service cognee-ui.
 spec:
   type: website
   lifecycle: experimental
