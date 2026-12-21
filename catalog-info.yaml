@@ -87,6 +87,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
+  providesApis: [cognee-memory]
   dependsOn: [component:extractor, component:embedder]
 ---
 apiVersion: backstage.io/v1alpha1
@@ -129,7 +130,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: morphogen
-  description: The system layer: runs the assistant's loops as supervised cells and watches the gateway's traces; compose service morphogen, or a process on the host (MORPHOGEN_ON). Pinned in repos.yaml.
+  description: "The system layer: runs the assistant's loops as supervised cells and watches the gateway's traces; compose service morphogen, or a process on the host (MORPHOGEN_ON). Pinned in repos.yaml."
 spec:
   type: service
   lifecycle: experimental
@@ -147,3 +148,10 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
+  providesApis: [gateway-traces]
+---
+# The assistant in detail: only what can be changed here, or measured to decide a change (S-336)
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata: {name: assistant}
+spec: {targets: [./catalog/assistant.yaml]}
