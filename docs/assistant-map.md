@@ -9,7 +9,7 @@ times and counts, with the stack down; no message was read, and nothing was run 
 | Measure (`assistant.exs`) | Target | Seen so far |
 | --- | --- | --- |
 | Result: Pete's word on it | none | look-ups 15 of 16 right, in a scratch copy (S-334); nothing from real use |
-| Time to the answer | none | a plain reply 2.5 s, a look-up 57 s, both medians in the same trial; the coder 3 to 14 minutes a job |
+| Time to the answer | none | a plain reply 2.5 s, a look-up 57 s (median), in the same trial; the coder 3 to 14 minutes a job |
 | Cost, dollars a message | none | 0, all models are local |
 
 ## What may vary
