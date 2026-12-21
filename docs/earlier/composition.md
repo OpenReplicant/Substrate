@@ -1,7 +1,7 @@
 # How the parts fit together
 
 > **Before the re-plan.** This page describes the stack at the tag `archive/scripts-1`. What runs now is in the
-> [README](../README.md), and where it is going in [the plan](replan-2026-12-18.md) (S-312, S-322).
+> [README](../../README.md), and where it is going in [the plan](../replan-2026-12-18.md) (S-312, S-322).
 
 This is the whole picture in one place, for the person running Substrate. Each statement is a decision in
 `DECISIONS.md` (the row is named in brackets); where this page and a part's own docs disagree, this page and the

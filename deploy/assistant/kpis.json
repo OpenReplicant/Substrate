@@ -1,6 +1,12 @@
 {"patterns": [
   {"name": "gateway-errors",
+   "about": "gateway",
    "select": {"all": [{"field": "resource.service.name", "eq": "gateway"}, {"field": "span_kind", "eq": "server"}]},
    "aggregate": {"op": "share", "of": {"field": "status", "eq": "error"}},
-   "window_s": 300, "threshold": {"gt": 0.5}, "hold_s": 0}
+   "window_s": 300, "threshold": {"gt": 0.5}, "hold_s": 0},
+  {"name": "slow-answers",
+   "about": "assistant",
+   "select": {"all": [{"field": "kind", "eq": "cell.request"}, {"field": "cell", "eq": "assistant"}, {"field": "answered", "eq": true}]},
+   "aggregate": {"op": "p50", "field": "duration_us"},
+   "window_s": 86400, "threshold": {"gt": 60000000}, "hold_s": 0}
 ]}

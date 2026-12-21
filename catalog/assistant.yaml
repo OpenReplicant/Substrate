@@ -56,7 +56,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-reader
-  description: The sub-agent that looks things up in memory and the projects' files, in place in the conversation. Its prompt and caps are in assistant.exs, with other parts.
+  description: The sub-agent that looks things up in memory and the projects' files, in place in the conversation. Its prompt is a file of its own; its caps and tools are in assistant.exs, with other parts.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "tools: ["read", "recall"]"
@@ -67,6 +67,8 @@ spec:
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
   consumesApis: [openai-chat, cognee-memory]
+  morphogen:
+    change: deploy/assistant/reader.md
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -108,6 +110,7 @@ metadata:
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/kpis.json | ""name": "gateway-errors""
+      stated | deploy/assistant/kpis.json | ""name": "slow-answers""
 spec:
   type: configuration
   lifecycle: experimental

@@ -11,7 +11,7 @@ S-313 to S-334, each with Pete's words.
   settled (S-335): Cascode in front, its quick levels answering each event as it arrives, a harness over ACP as System 2, so
   no terminal agent of our own. Section 8 has Cascode as a model, trained from its ledger by Morphogen. Morphogen as a
   product: its [docs/product-brief-2026-12-20.md](https://github.com/OpenReplicant/Morphogen/blob/main/docs/product-brief-2026-12-20.md)
-  (pull request #158, waiting on Pete's four decisions).
+  (merged 2026-12-21).
 
 ## Build steps
 
@@ -52,6 +52,12 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat and Cognee's own page.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
+- **Outcomes and work items** (S-337; Cascode #38, Morphogen #160): each decision keeps the assistant's `version`, and the session
+  writes how it ended (never good or bad: that is Pete's word). When more than half of a day's answers take over 60 s, or the
+  gateway fails, Morphogen writes `work/NAME.json` in `ASSISTANT_HOME`; nothing acts on it yet.
+- **The look-up cases** (S-337): `cases/lookup/` asks a scratch copy questions whose answers are kept outside the repository.
+  Two runs of version `8115922ffc60` on the 32 practice questions (2026-12-21): 28 and 27 right; 3 and 9 right within
+  60 s; median 107 s (busy machine) and 90 s (some tests ran beside it). Two runs differ by that much, so a gain has to be larger.
 - **Events and lanes** (S-335; Cascode #35 to #37):
   - An event from any source (`POST /api/event`, a timer) goes into the ledger before anything else happens.
   - The quick levels answer events while System 2 works; events stay out of the conversation's earlier context.
@@ -133,7 +139,8 @@ Open pull requests from before the plan, none merged, each to be closed or adapt
 | Cascode #20, Graphboard #20 | direction notes; Graphboard's mapper, blueprint and catalog skills | adapt: the skills move to Morphogen |
 | Morphogen #145, #146 | held-out tests behind a wall; the keeper's plan | adapt: into steps 9 and 11 |
 
-Earlier design documents are in [earlier/](earlier/) (graphboard's boards design and build plan; "Plan the move",
+Earlier design documents are in [earlier/](earlier/) (how the parts fitted together, the manager's principles and the
+analysis of 2026-12-17; graphboard's boards design and build plan; "Plan the move",
 2026-12-17, which the re-plan replaces), and the research on growing cells in
 [research/growing-cells-2026-12-19.md](research/growing-cells-2026-12-19.md). The stack that scripts drove is at the tag
 `archive/scripts-1`.

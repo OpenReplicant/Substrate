@@ -11,7 +11,7 @@ decision: this folder is outside what the assistant may read.
 - `split.json`: a seeded split of the 43 into train 20, dev 10 and held-out 13 (held-out ids as a hash).
 - `portfolio_fixture.json`: the projects and workers the messages are about.
 
-The actions are not the assistant's five classes, so using them needs either a mapping or new labels.
+The actions are not the assistant's classes (it has one, S-332), so using them needs either a mapping or new labels.
 
 The runner, scorer and results are at the tag `archive/scripts-1`, in `scripts/trials/manager`. On the 43, one run each:
 Haiku 5.5 routed 81.4% right (95%: 70 to 93), Inkling 69.8% (56 to 84), LFM3 20.9% (9 to 33).

@@ -7,6 +7,10 @@ import app memory {$COGNEE_UI_PORT} unix//tmp/memory.sock
 # credential as `Authorization`; Cognee takes its key in `X-Api-Key`. Without one, Cognee's own sign-in is left.
 http:// {
 	bind unix//tmp/memory.sock
+	# Cognee down: the outer handle_errors does not see this site's 502, so it is said here
+	handle_errors 502 503 504 {
+		respond "Memory cannot be opened: Cognee does not answer. It may be stopped or still starting. Close this window and open it again." {err.status_code}
+	}
 	@key header_regexp key Authorization "^Bearer (.+)$"
 	request_header @key X-Api-Key {re.key.1}
 	request_header @key -Authorization

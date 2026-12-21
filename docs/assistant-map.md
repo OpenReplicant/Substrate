@@ -19,10 +19,15 @@ times and counts, with the stack down; no message was read, and nothing was run 
 | Prompt | `deploy/assistant/prompt.md` | yes, once there are cases |
 | Model, caps | `deploy/recipes.json` | yes, once there are cases |
 | Coder's prompt and settings | `deploy/coder/` | yes, once there are cases |
-| Reader, memory, researcher, hand-over to the coder | all in `deploy/assistant/assistant.exs` | no: one file holds them all |
+| Reader's prompt | `deploy/assistant/reader.md` (S-337) | yes, on the look-up cases |
+| Reader's caps, memory, researcher, hand-over to the coder | all in `deploy/assistant/assistant.exs` | no: one file holds them all |
 | Model server's settings (threads, cache, context) | `LOCAL_LLM_ARGS` in `.env` | no: not in git, so no candidate can carry them |
 
 ## What the map shows, as work
+
+As drawn on the morning of 2026-12-21. Since then (S-337): look-up cases exist and are kept outside the repository, with their
+runner in `cases/lookup/` (1); slow answers are watched, and become a work item (2); the reader's prompt has a file of its own
+(4). No part has a `run` yet, so nothing is judged.
 
 1. **No test cases are kept.** S-333 and S-334 were measured on about 30 messages and 8 look-ups, in a scratch copy; the cases
    are not in this repository or Cascode's. So no change to the prompt, reader or model can be compared with those results.
