@@ -26,8 +26,9 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
     scripts/down.sh                          # stops it; data stays
 
 `scripts/up.sh decider` also starts the decision model, which nothing here asks yet. `scripts/logs.sh SERVICE`
-shows a service's log. A second `scripts/up.sh` leaves what runs alone, so after editing a file in
-`deploy/`, run `scripts/down.sh` first.
+shows a service's log. A second `scripts/up.sh` recreates only the services whose configuration changed. It does not
+see an edit to `deploy/gateway/config.json`, `deploy/searxng/` or a collector's file in `deploy/assistant/`
+(`collector*.yaml`, `trace-relay.yaml`): run `scripts/down.sh` first.
 
 ### A backup
 
@@ -45,7 +46,7 @@ the configuration is the same file, and everything else stays in containers.
 
 | | `container` (the default) | `host` |
 |---|---|---|
-| Runs as | an Alpine container (45 MB), read-only | a unit of your own systemd, `substrate-morphogen` |
+| Runs as | an Alpine container (70 MB), read-only | a unit of your own systemd, `substrate-morphogen` |
 | Needs on your machine | nothing more | Elixir 1.18.4 on OTP 27.3.4 (`mix`) and systemd |
 | The assistant's `read` tool is held by | the folders mounted into it; `.env` is not there | Cascode alone: this repository, less `.env`, `.git`, `.state` and the other names in `assistant.exs` |
 | Traces reach it | on compose's network | through a small relay (`deploy/compose.host.yaml`) |
@@ -57,9 +58,10 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 Configuration only (`deploy/assistant/assistant.exs`, its words in `deploy/assistant/prompt.md`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
 talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
-`researcher` searches the web when that is on (S-331). It has no other tools. What memory holds near a message comes with
-it, and answers are remembered after five idle minutes, unless you marked them Bad (S-326). The model answers without
-thinking first; `coder` and `researcher` think (S-325).
+`researcher` searches the web when that is on (S-331). Its only other tool, `file_gap`, notes something it was missing.
+What memory holds near a message comes with it, and answers are remembered after five idle minutes, unless you marked
+them Bad (S-326). The assistant and `reader` think briefly before they answer (S-334); `coder` and `researcher` think as
+they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
 page, with two windows, the assistant's page and Cognee's own with the graph of what it remembers. You sign in once, as `owner`, with
@@ -68,8 +70,8 @@ page, with two windows, the assistant's page and Cognee's own with the graph of 
 **The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
 happens and the answer as it is written; one run as a tree, with the time and tokens of each step; and the decisions, with
-Good and Bad for each. Say something while it works and it stops and takes that instead. The tools named in `ASSISTANT_ASK`
-wait there for your yes. In a terminal, the same conversation:
+Good and Bad for each. Say something while it works and it stops and takes that instead (the page's "Interrupting" panel
+can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In a terminal, the same conversation:
 
     scripts/assistant.sh                 # a conversation; /good and /bad say how the last answer did
     scripts/assistant.sh "a question"    # one message
@@ -88,7 +90,7 @@ wait there for your yes. In a terminal, the same conversation:
   on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
 - **Private:** every message counts as private, so no model but the one on this machine sees it. The gateway holds its key to
   that model too.
-- **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) hold every message, each
+- **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) holds every message, each
   step, what it took and your word on it.
 
 ## What is here
