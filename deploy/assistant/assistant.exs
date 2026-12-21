@@ -154,7 +154,7 @@ researcher = [
 
 # the assistant has only this conversation and these (S-331). `reader` goes on from the conversation, in place: what it reads
 # is taken away again when it has reported, so one slot of the model server is enough and nothing is read twice
-# its words are a file too, so that they can be changed and judged alone (S-336)
+# its words are a file too, so that they can be changed and judged alone (S-337)
 reader_prompt = String.trim(File.read!(Path.join(at.deploy, "assistant/reader.md")))
 
 delegates = %{
@@ -225,6 +225,16 @@ assistant =
 # the tools that wait for Pete's yes on the page
 ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
 
+# what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
+# this file, its words and the recipes. The model server's settings are in .env and not in it
+version =
+  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "recipes.json"],
+    do: File.read!(Path.join(at.deploy, name))
+  )
+  |> :erlang.md5()
+  |> Base.encode16(case: :lower)
+  |> String.slice(0, 12)
+
 assistant_session =
   {"assistant",
    %{
@@ -237,6 +247,7 @@ assistant_session =
      loop: fn ->
        [
          ledger_path: Path.join(state, "assistant.jsonl"),
+         version: version,
          tiers: [assistant.()],
          # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
          hooks: Cascode.System2.Cognee.keep([person: "Pete"] ++ memory)
@@ -266,4 +277,6 @@ config :morphogen,
   ],
   # traces from the Collector, on compose's network or the loopback only, and what to watch in them
   otlp: at.otlp,
-  kpi_file: Path.join(at.deploy, "assistant/kpis.json")
+  kpi_file: Path.join(at.deploy, "assistant/kpis.json"),
+  # a KPI that stays out of bounds is written there as a work item, for a person or a coding agent. Nothing acts on it
+  work_dir: Path.join(state, "work")

@@ -11,7 +11,7 @@ S-313 to S-334, each with Pete's words.
   settled (S-335): Cascode in front, its quick levels answering each event as it arrives, a harness over ACP as System 2, so
   no terminal agent of our own. Section 8 has Cascode as a model, trained from its ledger by Morphogen. Morphogen as a
   product: its [docs/product-brief-2026-12-20.md](https://github.com/OpenReplicant/Morphogen/blob/main/docs/product-brief-2026-12-20.md)
-  (pull request #158, waiting on Pete's four decisions).
+  (merged 2026-12-21).
 
 ## Build steps
 
@@ -52,6 +52,10 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat and Cognee's own page.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
+- **Outcomes and work items** (S-337; Cascode #38, Morphogen #160): each decision keeps the assistant's `version`, and the session
+  writes how it ended (never good or bad: that is Pete's word). When more than half of a day's answers take over 60 s, or the
+  gateway fails, Morphogen writes `work/NAME.json` in `ASSISTANT_HOME`; nothing acts on it yet.
+- **The look-up cases** (S-337): `cases/lookup/` asks a scratch copy questions whose answers are kept outside the repository.
 - **Events and lanes** (S-335; Cascode #35 to #37):
   - An event from any source (`POST /api/event`, a timer) goes into the ledger before anything else happens.
   - The quick levels answer events while System 2 works; events stay out of the conversation's earlier context.
