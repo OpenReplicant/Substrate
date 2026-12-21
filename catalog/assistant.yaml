@@ -1,0 +1,227 @@
+# The assistant (S-336): what it is made of, limited to what can be changed here or measured to decide a change. What was
+# found, and the work it points to, is in docs/assistant-map.md. Nothing here has a `run` yet, so nothing is judged.
+# Evidence: trust | source | quote.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant
+  description: One conversation with Pete. It answers what it can and hands the rest to sub-agents. A Cascode loop that Morphogen runs as a cell.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "intent: "answer Pete's messages about his projects""
+      stated | deploy/assistant/assistant.exs | "kpis: %{"result" => "Pete's word on it", "cost" => "dollars a message", "ms" => "time to the answer"}"
+spec:
+  type: agent
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  providesApis: [assistant-chat]
+  consumesApis: [openai-chat]
+  dependsOn: [component:cascode]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-prompt
+  description: What the assistant is told; it decides what it answers itself and what it hands over.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "what the assistant is told is a file of words, for Pete to edit"
+spec:
+  type: prompt
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  morphogen:
+    change: deploy/assistant/prompt.md
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-recipe
+  description: The assistant's model, tools, and caps on steps and time.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/recipes.json | ""local only": "local-llm/qwen4-35b-a3b""
+      stated | deploy/recipes.json | ""tools": ["delegate", "file_gap"]"
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  morphogen:
+    change: deploy/recipes.json
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-reader
+  description: The sub-agent that looks things up in memory and the projects' files, in place in the conversation. Its prompt and caps are in assistant.exs, with other parts.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "tools: ["read", "recall"]"
+      stated | docs/replan-handoff.md | "15 of 16 right in a median of 57 s and 3 steps"
+spec:
+  type: agent
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  consumesApis: [openai-chat, cognee-memory]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-memory
+  description: Memory without asking. What Cognee holds near a message comes with it, and each answer is kept after five idle minutes. Set in assistant.exs, with other parts.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "remind: Cascode.System2.Cognee.remind(memory)"
+      stated | deploy/assistant/assistant.exs | "each answer is remembered once nothing was said for five minutes, unless it was marked bad by then"
+      stated | docs/replan-handoff.md | "Recall gives no score, so something always comes back"
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  consumesApis: [cognee-memory]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-researcher
+  description: The sub-agent that searches the web; there only with ASSISTANT_WEB=on, which it is not by default. Set in assistant.exs, with other parts.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "delegates = if web?, do: Map.put(delegates, "researcher", researcher), else: delegates"
+spec:
+  type: agent
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  consumesApis: [openai-chat, web-tools]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-watch
+  description: What Morphogen watches while the assistant runs.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/kpis.json | ""name": "gateway-errors""
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  consumesApis: [gateway-traces]
+  morphogen:
+    change: deploy/assistant/kpis.json
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: coder
+  description: Qwen Code in a container of its own, compose service coder. It changes copies of the repositories and hands back a patch.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | docs/replan-handoff.md | "Slow: 3 to 14 minutes a job."
+      stated | deploy/compose.yaml | "It reaches the gateway and nothing else, with a key held to local models."
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  providesApis: [coder-acp, coder-changes]
+  consumesApis: [openai-chat]
+  morphogen:
+    change: [deploy/coder/prompt.md, deploy/coder/settings.json]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-coder
+  description: How the assistant hands a job to the coder. The brief's description and the caps are in assistant.exs, with other parts.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "backend: {Cascode.System2.Remote, socket: at.coder, cwd: "/work", for: [:private]}"
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  consumesApis: [coder-acp]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: assistant-chat
+  description: The conversation, as pages and an HTTP API (/api/say, /api/event, /api/outcome and others), at 127.0.0.1:ASSISTANT_PORT.
+spec:
+  type: http
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: Cascode, web/lib/cascode_web/api.ex
+  morphogen: {external: consumes}
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: cognee-memory
+  description: Cognee's /api/v1/recall and /api/v1/remember.
+spec:
+  type: http
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: Cascode, lib/cascode/system2/cognee.ex
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: coder-acp
+  description: The Agent Client Protocol on the Unix socket .state/coder/acp.sock.
+spec:
+  type: acp
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: Cascode, lib/cascode/system2/remote.ex
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: coder-changes
+  description: The coder's patch in the assistant's ledger, which scripts/changes.sh puts on a branch after Pete's yes. The tests cover the side that takes the patch, not the coder.
+spec:
+  type: json
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: scripts/changes.sh
+  morphogen: {external: consumes, tests: sh scripts/tests/test_scripts.sh}
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: gateway-traces
+  description: The gateway's OpenTelemetry traces, which the collector passes to Morphogen as OTLP in JSON.
+spec:
+  type: otlp
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: deploy/assistant/collector.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: web-tools
+  description: Search and page reading over MCP, from the services web and searxng (profile web, off by default).
+spec:
+  type: mcp
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: deploy/compose.yaml
+  morphogen: {external: provides}
