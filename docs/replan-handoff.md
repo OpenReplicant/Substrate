@@ -6,10 +6,12 @@ S-313 to S-334, each with Pete's words.
 
 - **The plan:** [replan-2026-12-18.md](replan-2026-12-18.md) (a copy of the Claude Doc, which Pete may keep editing).
 - **The decision:** S-312 in [../DECISIONS.md](../DECISIONS.md).
-- **Where it is heading** (discussed 2026-12-20, not built): Cascode's
-  [docs/design-2026-12-20.md](https://github.com/OpenReplicant/Cascode/blob/main/docs/design-2026-12-20.md): Cascode as an
-  agent in an environment whose policy is the cascade; outside harnesses for coding over ACP; Cascode's own slim loop for
-  roles; fitness functions owned by Morphogen; finding causes.
+- **Where it is heading:** Cascode's
+  [docs/design-2026-12-20.md](https://github.com/OpenReplicant/Cascode/blob/main/docs/design-2026-12-20.md). The shape is
+  settled (S-335): Cascode in front, its quick levels answering each event as it arrives, a harness over ACP as System 2, so
+  no terminal agent of our own. Section 8 has Cascode as a model, trained from its ledger by Morphogen. Morphogen as a
+  product: its [docs/product-brief-2026-12-20.md](https://github.com/OpenReplicant/Morphogen/blob/main/docs/product-brief-2026-12-20.md)
+  (pull request #158, waiting on Pete's four decisions).
 
 ## Build steps
 
@@ -50,6 +52,14 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat and Cognee's own page.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
+- **Events and lanes** (S-335; Cascode #35 to #37):
+  - An event from any source (`POST /api/event`, a timer) goes into the ledger before anything else happens.
+  - The quick levels answer events while System 2 works; events stay out of the conversation's earlier context.
+  - The "Interrupting" panel in the chat page sets how a message cuts in: at once by default, after a pause, or never; and
+    the last message or each one.
+  - Each source has a rate limit (60 a minute by default).
+  - `POST /api/outcome` records what came of a decision, by its number or by its event's `id` and `source`. Nothing
+    sends outcomes yet.
 - **Starting and restarting:** `scripts/up.sh` recreates only the services whose configuration changed (S-334).
 
 ## What to know before changing things
@@ -69,16 +79,28 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 
 ## Next
 
-1. **Load S-334 into the running stack** when it is idle, after Morphogen's pull request is merged.
+1. **Morphogen, reshaped before the pilot** (Pete: "morphogen is probably the fast path to income"; "it needs to be built
+   out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
+   first, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.
 2. **A spec in, a system out** (Pete, 2026-12-20), with Pete's next project as the pilot: Morphogen checks the spec, asks what
    it leaves out (goals that can be measured, limits, roles, interfaces, examples, open decisions), maps it into Cognee, and
    has it built through a coding harness, Claude Code first (Pete trusts the latest Opus and Sonnet for this). Waiting for
    Pete's spec.
-3. **Cascode's shape** (the design note, section 5): the session becomes the environment, sources as supervised processes,
-   CloudEvents fields, a decision as an action, System 2 as the one translation point. Chat and a timer first.
-4. **Fitness, first step** (section 7): outcome events for what is at hand (the next message moved on, rephrased or
+3. **Rollback of what Cascode learns live** (S-335, designed, not built). The quick levels are taught answers as they
+   happen, and they rebuild from the ledger's taught entries, so going back is exact:
+   - Cascode: open a session at a ledger point, leaving out what was taught after it, and record that point in `version`.
+   - Limits on live learning as settings beside the interrupt settings: a confidence cap, how much traffic new answers may
+     take. A bad outcome removes an answer.
+   - Morphogen: a KPI window over outcomes per version; a breach rolls back to the last good point by itself.
+   - Who approves what: undoing needs no one (it goes back to something already approved, and is listed afterwards);
+     taught answers inside the limits need no one each; new levels, thresholds and strategies go through the judge, then
+     Pete's digest or his allowance; fitness functions always to Pete.
+   - Build it when something sends outcomes; until then nothing would trigger it.
+4. **Fitness, first step** (section 7): outcome senders for what is at hand (the next message moved on, rephrased or
    interrupted; time; tokens; the coder's exit status and tests), and each decision's policy version, what each level offered
    and with what confidence; then calibrate one threshold with them.
+   A person gates changes, never single decisions, through a short digest with provenance (the design note, section 8),
+   so as not to tire him.
 5. **Looking back** (Pete, 2026-12-20): when the assistant is idle, a run in place looks at the decisions since its last look,
    with what the decision model said in the shadow, and labels them (as `system2`, below Pete's word, never a score of its own
    answer); a new message interrupts it. This replaces sorting first, which was removed in S-332.
