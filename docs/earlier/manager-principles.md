@@ -2,7 +2,7 @@
 
 > **Before the re-plan.** The manager, its supervisor and its workers were retired to the tag `archive/scripts-1` (S-312,
 > S-322). Morphogen now supervises and watches the loops. The principles below are kept as research;
-> nothing in this repository runs them. See [the plan](replan-2026-12-18.md).
+> nothing in this repository runs them. See [the plan](../replan-2026-12-18.md).
 
 Salvaged 2026-12-10 from closed PR #34 (its design S-223 was never adopted; its S-224 number collides with main's). Under current decisions routing is a cascade decision (a decision model first, System 2 on escalation), not a chat LLM's; who builds a manager is the user's and the dogfood agent's choice.
 

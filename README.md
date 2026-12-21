@@ -101,7 +101,7 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging a classifier later (step 10). The
   assistant cannot read them.
-- `DECISIONS.md`: every default and why (append-only). [docs/composition.md](docs/composition.md) describes the parts as
+- `DECISIONS.md`: every default and why (append-only). [docs/earlier/](docs/earlier/) holds what described the parts as
   they were before the plan.
 
 Apache-2.0 licensed (`LICENSE`).

@@ -137,7 +137,8 @@ Open pull requests from before the plan, none merged, each to be closed or adapt
 | Cascode #20, Graphboard #20 | direction notes; Graphboard's mapper, blueprint and catalog skills | adapt: the skills move to Morphogen |
 | Morphogen #145, #146 | held-out tests behind a wall; the keeper's plan | adapt: into steps 9 and 11 |
 
-Earlier design documents are in [earlier/](earlier/) (graphboard's boards design and build plan; "Plan the move",
+Earlier design documents are in [earlier/](earlier/) (how the parts fitted together, the manager's principles and the
+analysis of 2026-12-17; graphboard's boards design and build plan; "Plan the move",
 2026-12-17, which the re-plan replaces), and the research on growing cells in
 [research/growing-cells-2026-12-19.md](research/growing-cells-2026-12-19.md). The stack that scripts drove is at the tag
 `archive/scripts-1`.
