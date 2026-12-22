@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# One dated, encrypted file with what cannot be made again: Cognee's data, the assistant's ledgers and .env (S-330).
-# Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is copied while it
-# is being written.
+# One dated, encrypted file with what cannot be made again: Cognee's data, the assistant's ledgers, the graph and .env
+# (S-330, S-341). Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is
+# copied while it is being written. The graph is in it if its volume is there: its database alone is started for a
+# pg_dump, and stopped again.
 #
 #   scripts/backup.sh FOLDER           # writes FOLDER/substrate-DATE.tar.zst.gpg; gpg asks for a passphrase
 #   scripts/backup.sh --restore FILE   # puts it back, only where there is nothing yet
 #
 # Keep FOLDER on another disk or machine, and the passphrase apart from both: without it the file cannot be read.
+# The way back, on a machine where the graph's volume is there already (`scripts/down.sh` first; this deletes that graph):
+#   podman volume rm substrate_graph-data; then --restore as above, which fills a new one with pg_restore.
 # BACKUP_PASSPHRASE_FILE names a file that holds the passphrase, for when no one is there to type it.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -22,11 +25,20 @@ homes() {   # as scripts/up.sh has them
   ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
 }
 
+# the graph: its database, started alone, is asked and filled through its container, never by its files
+volume=${PROJECT}_graph-data
+db() { compose --profile graph "$@"; }
+db_in() { db exec -T graph-db "$@"; }
+db_started=
+db_start() { graph_images; db_started=1; db up -d --wait graph-db >&2; }
+db_stop() { [ -z "$db_started" ] || db rm -sf graph-db >/dev/null 2>&1 || true; db_started=; }
+
 [ -n "${1:-}" ] || { sed -n 's/^#   //p' "$0" >&2; exit 2; }
-running=$("$ENGINE" ps --filter label=com.docker.compose.project=substrate --format '{{.Names}}')
+running=$("$ENGINE" ps --filter label=com.docker.compose.project="$PROJECT" --format '{{.Names}}')
 if [ -n "$running" ] || systemctl --user is-active -q "$UNIT" 2>/dev/null; then die "the stack is running; scripts/down.sh first"; fi
 mkdir -p "$ROOT/.state"
-tmp=$(mktemp -d "$ROOT/.state/backup.XXXXXX"); out=; trap 'rm -rf "$tmp"; [ -z "$out" ] || rm -f "$out.part"' EXIT
+tmp=$(mktemp -d "$ROOT/.state/backup.XXXXXX"); out=; made=
+trap 'db_stop; [ -z "$made" ] || "$ENGINE" volume rm "$volume" >/dev/null 2>&1 || true; rm -rf "$tmp"; [ -z "$out" ] || rm -f "$out.part"' EXIT
 
 if [ "$1" = --restore ]; then
   file=${2:?the file to restore}
@@ -40,6 +52,19 @@ if [ "$1" = --restore ]; then
   done
   was=$(cat "$tmp/cognee-home")   # Cognee keeps the whole path of each file it was given
   [ "$was" = "$COGNEE_HOME" ] || die "this data belongs in $was; set COGNEE_HOME to that. Nothing was changed"
+  if [ -e "$tmp/graph.dump" ]; then
+    ! "$ENGINE" volume inspect "$volume" >/dev/null 2>&1 ||
+      die "the volume $volume is there; remove it first ($ENGINE volume rm $volume). Nothing was changed"
+    # first, since it is what can fail; a volume that was not filled is removed again
+    made=1; db_start
+    # its roles, which a dump of one database does not hold; the one for postgres is there already, and says so
+    db_in psql -q -U postgres -d postgres < "$tmp/graph-roles.sql" >/dev/null 2>&1
+    # --create makes the database anew with its own settings, which a restore into the empty one would leave out
+    { db_in pg_restore -U postgres -d template1 --clean --create --exit-on-error < "$tmp/graph.dump" &&
+      db_in psql -q -U postgres -d postgres -v ON_ERROR_STOP=1 < "$ROOT/deploy/graph/restore.sql" >/dev/null; } ||
+      die "the graph did not restore. Nothing was changed"
+    db_stop; made=
+  fi
   mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME"
   cp -a "$tmp/cognee/." "$COGNEE_HOME/"
   cp -a "$tmp/assistant/." "$ASSISTANT_HOME/"
@@ -59,8 +84,16 @@ cp -a "$COGNEE_HOME/system" "$COGNEE_HOME/data" "$tmp/cognee/"
 cp -a "$ASSISTANT_HOME" "$tmp/assistant"
 cp "$ENV_FILE" "$tmp/env"
 echo "$COGNEE_HOME" > "$tmp/cognee-home"
+graph=()
+if "$ENGINE" volume inspect "$volume" >/dev/null 2>&1; then
+  db_start
+  db_in pg_dumpall -U postgres --roles-only --no-role-passwords > "$tmp/graph-roles.sql"
+  db_in pg_dump -U postgres -Fc postgres > "$tmp/graph.dump"
+  db_stop
+  graph=(graph-roles.sql graph.dump)
+fi
 out="$(realpath "$1")/substrate-$(date +%Y-%m-%d-%H%M%S).tar.zst.gpg"
-tar --zstd -c -C "$tmp" cognee assistant env cognee-home | locked --symmetric --cipher-algo AES256 --output "$out.part"
+tar --zstd -c -C "$tmp" cognee assistant env cognee-home "${graph[@]}" | locked --symmetric --cipher-algo AES256 --output "$out.part"
 # read back and compared with what went in, before it gets its name
 locked --decrypt "$out.part" | tar --zstd -d -C "$tmp" || die "the copy does not read back as it was written"
 mv "$out.part" "$out"

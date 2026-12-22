@@ -106,7 +106,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graphboard
-  description: Cognee's extractor (graphboard_cognee), pinned in repos.yaml; it runs inside cognee.
+  description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml), and its extractor (graphboard_cognee) runs inside cognee.
 spec:
   type: library
   lifecycle: experimental
@@ -155,3 +155,8 @@ apiVersion: backstage.io/v1alpha1
 kind: Location
 metadata: {name: assistant}
 spec: {targets: [./catalog/assistant.yaml]}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata: {name: graph}
+spec: {targets: [./catalog/graph.yaml]}

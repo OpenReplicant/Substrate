@@ -1,0 +1,37 @@
+# The graph (S-341): the two services Graphboard adds to the stack, beside Cognee. What is inside them is in Graphboard's
+# own map (its catalog/parts.yaml).
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: graph
+  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, which is to take over from Cognee when it recalls as well.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  providesApis: [graph-api]
+  dependsOn: [component:graph-db, component:embedder]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: graph-db
+  description: Postgres with pgvector and pgGraph from Graphboard's db/Containerfile, compose service graph-db; holds the graph in the volume graph-data.
+spec:
+  type: database
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: graph-api
+  description: Graphboard's HTTP API (add, recall, view, changes, gql and more) under /api at 127.0.0.1:GRAPH_PORT (8120), with a key as bearer token.
+spec:
+  type: rest
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  definition: https://github.com/OpenReplicant/Graphboard/blob/main/docs/spec.md

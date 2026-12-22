@@ -1,0 +1,7 @@
+# What scripts/graph-load.sh runs: the graph's own image with git added, which reads pull requests from the clones. The
+# server runs without it.
+ARG GRAPH_IMAGE
+FROM ${GRAPH_IMAGE}
+USER root
+RUN apk add --no-cache git
+USER graphboard

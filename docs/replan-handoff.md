@@ -50,7 +50,9 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   branch after a yes. Slow: 3 to 14 minutes a job.
 - **The web** (S-328): `mcp-searxng` and SearXNG in the profile `web`, off until `ASSISTANT_WEB=on`; only the `researcher` has
   it, and a private run never gets a tool marked `sends`.
-- **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat and Cognee's own page.
+- **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat, Cognee's own page and the graph's.
+- **The graph** (S-341): Graphboard on Postgres (`graph`, `graph-db`), beside Cognee; `scripts/up.sh graph`, then
+  `scripts/graph-load.sh`. It takes over from Cognee when it recalls at least as well on the same questions.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
 - **Outcomes and work items** (S-337; Cascode #38, Morphogen #160): each decision keeps the assistant's `version`, and the session

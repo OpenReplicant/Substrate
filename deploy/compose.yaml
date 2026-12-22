@@ -2,7 +2,7 @@
 # assistant (S-321, S-322). Everything is published on 127.0.0.1 only.
 #
 #   scripts/up.sh                 # prepares what compose cannot (secrets, folders, the images' pins), then starts it
-#   scripts/up.sh decider         # and a service of a profile: decider
+#   scripts/up.sh decider graph   # and the services of a profile: decider, graph
 #   scripts/down.sh               # all of it stops
 #
 # Morphogen, with Cascode in it, runs here or, with MORPHOGEN_ON=host, as a process on this machine (compose.host.yaml).
@@ -255,6 +255,52 @@ services:
       COGNEE_BACKEND_URL: http://127.0.0.1:${COGNEE_UI_PORT:-8807}
       NEXT_TELEMETRY_DISABLED: "1"
 
+  # The graph (S-341): Graphboard's server and its database, Postgres with pgvector and pgGraph, both built from Graphboard's
+  # own Containerfiles at the commit repos.yaml pins (scripts/up.sh passes it in). Beside Cognee, which stays the memory.
+  # Only with `scripts/up.sh graph`. The database has no port: it is reached on compose's network.
+  graph-db:
+    <<: *locked
+    profiles: [graph]
+    image: ${GRAPH_DB_IMAGE:-localhost/substrate-graph-db:dev}
+    build: {context: "https://github.com/OpenReplicant/Graphboard.git#${GRAPHBOARD_REF:-}:db", dockerfile: Containerfile}
+    # as postgres from the start, so that its entrypoint needs no right to change owner or user
+    user: postgres
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    environment:
+      POSTGRES_PASSWORD: ${GRAPH_DB_PASSWORD:-}
+    volumes:
+      - graph-data:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: while the database is first made, a server answers on its socket only
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 60
+
+  # Its server: the page, and the API under /api, with the owner's key (GRAPH_OWNER_KEY). scripts/graph-load.sh reads
+  # the projects into it.
+  graph:
+    <<: *locked
+    profiles: [graph]
+    image: ${GRAPH_IMAGE:-localhost/substrate-graph:dev}
+    build: {context: "https://github.com/OpenReplicant/Graphboard.git#${GRAPHBOARD_REF:-}", dockerfile: Containerfile}
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      graph-db: {condition: service_healthy}
+    environment:
+      GRAPHBOARD_DATABASE_URL: postgres://postgres:${GRAPH_DB_PASSWORD:-}@graph-db/postgres
+      GRAPHBOARD_OWNER_KEY: ${GRAPH_OWNER_KEY:-}
+      # the embedder Cognee uses too; empty: none
+      GRAPHBOARD_EMBEDDER_URL: ${GRAPHBOARD_EMBEDDER_URL-http://embedder:8080/v1}
+      GRAPHBOARD_EMBEDDER_MODEL: ${GRAPHBOARD_EMBEDDER_MODEL-qwen3-embedding}
+    ports:
+      - "127.0.0.1:${GRAPH_PORT:-8120}:8120"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8120/health"]
+      interval: 2s
+      retries: 60
+
   # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (assistant/collector.yaml).
   # On compose's network only.
   collector:
@@ -395,8 +441,8 @@ services:
       interval: 2s
       retries: 60
 
-  # The desktop (S-329): Viewspace's page behind Caddy, with the assistant's page and Cognee's in it, one sign-in for all. On
-  # this machine's network because both windows are, and it listens on 127.0.0.1 only. desktop/start.sh makes what it needs.
+  # The desktop (S-329): Viewspace's page behind Caddy, with the assistant's page, Cognee's and the graph's in it, one
+  # sign-in for all. On this machine's network because its windows are, and it listens on 127.0.0.1 only. desktop/start.sh makes what it needs.
   desktop:
     <<: *locked
     image: ${DESKTOP_IMAGE:-localhost/substrate-desktop:dev}
@@ -417,6 +463,9 @@ services:
       COGNEE_PORT: ${COGNEE_PORT:-8096}
       COGNEE_UI_PORT: ${COGNEE_UI_PORT:-8807}
       COGNEE_UI_INNER_PORT: ${COGNEE_UI_INNER_PORT:-8808}
+      GRAPH_OWNER_KEY: ${GRAPH_OWNER_KEY:-}
+      GRAPH_PORT: ${GRAPH_PORT:-8120}
+      DESKTOP_GRAPH_PORT: ${DESKTOP_GRAPH_PORT:-8121}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${DESKTOP_SANDBOX_PORT:-8101}/"]
       interval: 2s
@@ -430,3 +479,4 @@ networks:
 
 volumes:
   gateway-logs:
+  graph-data:

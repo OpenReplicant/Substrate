@@ -32,13 +32,25 @@ shows a service's log. A second `scripts/up.sh` recreates only the services whos
 see an edit to `deploy/gateway/config.json`, `deploy/searxng/` or a collector's file in `deploy/assistant/`
 (`collector*.yaml`, `trace-relay.yaml`): run `scripts/down.sh` first.
 
+### The graph
+
+[Graphboard](https://github.com/OpenReplicant/Graphboard) is our own graph on Postgres (S-341). It runs beside Cognee, which
+stays the assistant's memory until the graph recalls at least as well on the same questions.
+
+    scripts/up.sh graph          # the services graph and graph-db, built from Graphboard the first time
+    scripts/graph-load.sh        # reads pull requests, DECISIONS.md and the assistant's log into it; again for what is new
+
+It is the desktop's window "Graph"; its page and API are at http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_OWNER_KEY`
+from `.env`. A plain `scripts/up.sh` does not start it, and does not move it to a new pin.
+
 ### A backup
 
     scripts/down.sh
     scripts/backup.sh /path/on/another/disk          # one dated file, encrypted; gpg asks for a passphrase
     scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
 
-It holds Cognee's data, the assistant's ledgers and `.env`, with every key in it. Without the passphrase the file cannot be
+It holds Cognee's data, the assistant's ledgers, the graph (a `pg_dump`) and `.env`, with every key in it. The graph is put
+back into a new volume only: `podman volume rm substrate_graph-data` first, if it is there. Without the passphrase the file cannot be
 read, so keep that somewhere else. Old copies are yours to delete.
 
 ### Two ways to run Morphogen
@@ -66,8 +78,8 @@ them Bad (S-326). The assistant and `reader` think briefly before they answer (S
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with two windows, the assistant's page and Cognee's own with the graph of what it remembers. You sign in once, as `owner`, with
-`DESKTOP_PASSWORD` from `.env`, and both windows let you in.
+page, with three windows: the assistant's page, Cognee's own with the graph of what it remembers, and the graph's (once started). You sign
+in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and the windows let you in.
 
 **The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
@@ -98,7 +110,8 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 ## What is here
 
 - `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its three callers.
-  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/` and `deploy/morphogen/`: the four images built here.
+  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/` and `deploy/morphogen/`: the four images with a file here; the graph's two are
+  built from Graphboard's own.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging a classifier later (step 10). The
