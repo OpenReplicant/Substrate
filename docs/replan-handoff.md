@@ -58,6 +58,10 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The look-up cases** (S-337): `cases/lookup/` asks a scratch copy questions whose answers are kept outside the repository.
   Two runs of version `8115922ffc60` on the 32 practice questions (2026-12-21): 28 and 27 right; 3 and 9 right within
   60 s; median 107 s (busy machine) and 90 s (some tests ran beside it). Two runs differ by that much, so a gain has to be larger.
+  Later that day, on the new images, with the decider off and a quieter machine, the same reader had 28 right, 17 in time, median 50 s.
+  So the speed came from what runs around it. A first new wording of `reader.md` (search wide at once, stop at the first place
+  that says it) had 30 right, 18 in time, median 52 s, and no lead on the questions versions are chosen on: **not adopted**.
+  Compare versions only when both run in the same conditions.
 - **Events and lanes** (S-335; Cascode #35 to #37):
   - An event from any source (`POST /api/event`, a timer) goes into the ledger before anything else happens.
   - The quick levels answer events while System 2 works; events stay out of the conversation's earlier context.
