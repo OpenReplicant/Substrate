@@ -25,7 +25,7 @@ S-313 to S-334, each with Pete's words.
 | 6 | Morphogen: supervision (cell behaviour, placement with `:via` names, proxies) | done (S-318) |
 | 7 | Morphogen: watching (OTLP in, KPI patterns over windows, breaches to a Cascode loop) | done (S-319, S-320) |
 | 8 | The first job end to end: the assistant | running; its check is Pete's use of it for real work |
-| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started; see Next |
+| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents; Graphboard as packs | Graphboard: done otherwise (S-339); the rest not started, see Next |
 
 ## What runs now
 
@@ -41,7 +41,7 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The conversation and its pages** (S-332): `Cascode.Session`, read back from the ledger after a restart; `cascode_web` shows
   it (Chat, a run as a tree, Decisions) at `ASSISTANT_PORT`, signed in with `DESKTOP_PASSWORD`; `scripts/assistant.sh` is the
   terminal.
-- **Memory** (S-326): Cognee. What it holds near a message comes with the message (`remind`); answers are kept after five idle
+- **Memory** (S-326): Cognee, with one plugin of ours, the extractor (S-339). What it holds near a message comes with the message (`remind`); answers are kept after five idle
   minutes, less those marked Bad. Recall gives no score, so something always comes back; the reply says where from. Cognee's
   conflict review is off (over six minutes a `remember` on the local model). Cognee asks nothing of the internet (S-334).
 - **The coder** (S-327): Qwen Code 0.30.6 in its own container, on a network with only the gateway, in clones of the
@@ -58,6 +58,10 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The look-up cases** (S-337): `cases/lookup/` asks a scratch copy questions whose answers are kept outside the repository.
   Two runs of version `8115922ffc60` on the 32 practice questions (2026-12-21): 28 and 27 right; 3 and 9 right within
   60 s; median 107 s (busy machine) and 90 s (some tests ran beside it). Two runs differ by that much, so a gain has to be larger.
+  Later that day, on the new images, with the decider off and a quieter machine, the same reader had 28 right, 17 in time, median 50 s.
+  So the speed came from what runs around it. A first new wording of `reader.md` (search wide at once, stop at the first place
+  that says it) had 30 right, 18 in time, median 52 s, and no lead on the questions versions are chosen on: **not adopted**.
+  Compare versions only when both run in the same conditions.
 - **Events and lanes** (S-335; Cascode #35 to #37):
   - An event from any source (`POST /api/event`, a timer) goes into the ledger before anything else happens.
   - The quick levels answer events while System 2 works; events stay out of the conversation's earlier context.

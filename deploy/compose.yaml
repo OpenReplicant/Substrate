@@ -179,7 +179,7 @@ services:
       interval: 5s
       retries: 60
 
-  # Cognee, the memory engine (S-246, S-247), with graphboard's plugins, in an image built from the commits repos.yaml pins
+  # Cognee, the memory engine (S-246, S-247), with graphboard's extractor, in an image built from the commits repos.yaml pins
   # (cognee/Containerfile). Its stores (SQLite, LanceDB, Ladybug) are in COGNEE_HOME, at the same path inside, since they
   # may hold it. It calls only the two models above. Each dataset has its own stores and every call needs a key (S-250).
   cognee:

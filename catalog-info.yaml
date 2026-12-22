@@ -81,7 +81,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: cognee
-  description: The memory engine with graphboard's plugins, compose service cognee; built from the commits in repos.yaml.
+  description: The memory engine with graphboard's extractor, compose service cognee; built from the commits in repos.yaml.
 spec:
   type: service
   lifecycle: experimental
@@ -106,7 +106,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graphboard
-  description: Cognee's plugins (graphboard_cognee), pinned in repos.yaml; they run inside cognee.
+  description: Cognee's extractor (graphboard_cognee), pinned in repos.yaml; it runs inside cognee.
 spec:
   type: library
   lifecycle: experimental
