@@ -8,7 +8,8 @@ for your software projects, on a model on your own machine.
   cheapest thing that is sure (a cache, a rule, a skill) and asks a language model only when none is.
 - **[Morphogen](https://github.com/OpenReplicant/Morphogen)** runs the Cascode loops as supervised cells and watches
   what the parts report. Later it judges and grows them.
-- **[Graphboard](https://github.com/OpenReplicant/Graphboard)**'s plugins for **Cognee**, the memory.
+- **Cognee**, the memory, with **[Graphboard](https://github.com/OpenReplicant/Graphboard)**'s extractor, so that a small
+  local model can build its graph.
 - **Bifrost**, the gateway every model call goes through and is counted at, and **llama.cpp**, which runs the models.
 
 Everything listens on 127.0.0.1 only. The stack that was driven by scripts (the agent in its container, the judge's

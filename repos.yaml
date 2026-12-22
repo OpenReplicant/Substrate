@@ -11,10 +11,10 @@ morphogen:
   system: 361389eece738739f50647935be287a5c034e8f1   # 2026-12-21, Cascode cbc25ed: outcomes by the session, a breach as a work item (Morphogen #160, Cascode #38)
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
-# graphboard, whose plugins Cognee runs with (graphboard_cognee)
+# graphboard: the extractor Cognee runs with (graphboard_cognee); its boards and other plugins are at its tag archive/boards-1 (S-339)
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 9449766e99f4d0c3696c695ee5ccaecef8483d76   # 2026-12-17 main after #19
+  checked: fbd1a3036f76c0229886baefabbda69cc07e2023   # 2026-12-21, the extractor and its server only (#23)
 # Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
 cognee:
   url: https://github.com/topoteretes/cognee

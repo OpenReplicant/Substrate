@@ -25,7 +25,7 @@ S-313 to S-334, each with Pete's words.
 | 6 | Morphogen: supervision (cell behaviour, placement with `:via` names, proxies) | done (S-318) |
 | 7 | Morphogen: watching (OTLP in, KPI patterns over windows, breaches to a Cascode loop) | done (S-319, S-320) |
 | 8 | The first job end to end: the assistant | running; its check is Pete's use of it for real work |
-| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents, Graphboard as packs | not started; see Next |
+| 9 to 12 | Morphogen's judge cell, growing the routing cell, Morphogen's agents; Graphboard as packs | Graphboard: done otherwise (S-339); the rest not started, see Next |
 
 ## What runs now
 
@@ -41,7 +41,7 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The conversation and its pages** (S-332): `Cascode.Session`, read back from the ledger after a restart; `cascode_web` shows
   it (Chat, a run as a tree, Decisions) at `ASSISTANT_PORT`, signed in with `DESKTOP_PASSWORD`; `scripts/assistant.sh` is the
   terminal.
-- **Memory** (S-326): Cognee. What it holds near a message comes with the message (`remind`); answers are kept after five idle
+- **Memory** (S-326): Cognee, with one plugin of ours, the extractor (S-339). What it holds near a message comes with the message (`remind`); answers are kept after five idle
   minutes, less those marked Bad. Recall gives no score, so something always comes back; the reply says where from. Cognee's
   conflict review is off (over six minutes a `remember` on the local model). Cognee asks nothing of the internet (S-334).
 - **The coder** (S-327): Qwen Code 0.30.6 in its own container, on a network with only the gateway, in clones of the
