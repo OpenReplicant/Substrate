@@ -10,7 +10,7 @@ morphogen:
   # its system layer (system/, Elixir), which runs the assistant (S-321)
   system: 361389eece738739f50647935be287a5c034e8f1   # 2026-12-21, Cascode cbc25ed: outcomes by the session, a breach as a work item (Morphogen #160, Cascode #38)
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
-  checked: 5ec938211b30fdae0f30996f3d94132a3e587d0e   # 2026-12-17 main after #143
+  checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: the extractor Cognee runs with (graphboard_cognee); its boards and other plugins are at its tag archive/boards-1 (S-339)
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
