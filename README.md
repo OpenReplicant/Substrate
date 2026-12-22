@@ -1,7 +1,8 @@
 # Substrate
 
 The first demo of the OpenReplicant parts working together: a compose file and their configuration, nothing else
-([the plan](docs/replan-2026-12-18.md), S-312; [where the build stands](docs/replan-handoff.md)). It runs one assistant
+([the plan](docs/replan-2026-12-18.md), S-312; [where the build stands](docs/replan-handoff.md);
+[what the parts add up to](docs/the-whole.md)). It runs one assistant
 for your software projects, on a model on your own machine.
 
 - **[Cascode](https://github.com/OpenReplicant/Cascode)**, the core: the cascading agent loop, which answers from the

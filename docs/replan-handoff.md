@@ -6,6 +6,7 @@ S-313 to S-334, each with Pete's words.
 
 - **The plan:** [replan-2026-12-18.md](replan-2026-12-18.md) (a copy of the Claude Doc, which Pete may keep editing).
 - **The decision:** S-312 in [../DECISIONS.md](../DECISIONS.md).
+- **What the parts add up to:** [the-whole.md](the-whole.md) (S-340), with what is not built: the picture of now, activation, fitness.
 - **Where it is heading:** Cascode's
   [docs/design-2026-12-20.md](https://github.com/OpenReplicant/Cascode/blob/main/docs/design-2026-12-20.md). The shape is
   settled (S-335): Cascode in front, its quick levels answering each event as it arrives, a harness over ACP as System 2, so
@@ -89,6 +90,9 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 
 ## Next
 
+0. **The look-up step in the assistant** (2026-12-22). Cascode #41 to #44 bring operators, a step that starts a sub-agent (`starts:`) and
+   the check on operators in use; Morphogen #164 moves its pin there, then `morphogen.system` in `repos.yaml` follows. Measure it in a
+   scratch copy first, with passages found by small models as the reader's head start. Then the test at the end of `the-whole.md`.
 1. **Morphogen, reshaped before the pilot** (Pete: "morphogen is probably the fast path to income"; "it needs to be built
    out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
    first, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.
