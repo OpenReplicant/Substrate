@@ -8,14 +8,14 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: cada5af6851debb0fb34226b17c2620e344e354a   # 2026-12-23, main after #165, Cascode 9c5c6ef: operators, the picture of now, the chat inside another page, each child kept apart
+  system: 58afb257b670aef7dd999f2bc4447c7aa8964e0e   # 2026-12-23, main after #166, Cascode f2f247b: memory on Graphboard, options for values that were fixed
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the extractor Cognee runs with
 # (graphboard_cognee). One pin for both: they are one repository, and the assistant reads one clone of it
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 175a10afc18f764b9d498c42290c0933e726ee59   # 2026-12-23, main after #26: the graph on Postgres, reading over MCP, vocabularies; graphboard_cognee as at fbd1a30
+  checked: 32e0a74dc37836532ff6370e7c3d820254a0a879   # 2026-12-23, main after #27: what stops when something stops, the memory of an assistant; graphboard_cognee as at fbd1a30
 # Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
 cognee:
   url: https://github.com/topoteretes/cognee

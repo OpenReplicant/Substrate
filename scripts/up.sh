@@ -31,6 +31,13 @@ export ASSISTANT_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
+memory=$(env_value ASSISTANT_MEMORY)
+case "$memory" in
+  graph) case " $* " in *" graph "*) ;; *) set -- "$@" graph ;; esac ;;
+  '') ;;
+  *) echo "$0: ASSISTANT_MEMORY must be graph or empty" >&2; exit 1 ;;
+esac
+
 case "$(env_value ASSISTANT_WEB)" in
   on) set -- "$@" web ;;
   '') compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;   # off is off
@@ -66,11 +73,17 @@ if [ -z "$(env_value COGNEE_API_KEY)" ]; then
   cognee_key "http://127.0.0.1:$(setting COGNEE_PORT 8096)" || { echo "$0: Cognee gave no key" >&2; exit 1; }
   echo "made COGNEE_API_KEY"
 fi
+# and the graph's, when that is its memory
+if [ "$memory" = graph ] && [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
+  [ -n "$(compose --profile graph ps -q --status running graph)" ] || compose --profile graph up -d --wait graph
+  graph_assistant || { echo "$0: the graph gave the assistant no key" >&2; exit 1; }
+  echo "made GRAPH_ASSISTANT_KEY"
+fi
 compose_up "$@"
 
 if [ "$MORPHOGEN_ON" = host ]; then
   settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
-    GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
+    ASSISTANT_MEMORY GRAPH_ASSISTANT_KEY GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
   made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
     sha256sum | cut -c1-64)
   if ! systemctl --user is-active -q "$UNIT" || [ "$made" != "$(cat "$ROOT/.state/morphogen-made" 2>/dev/null)" ]; then

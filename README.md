@@ -34,14 +34,22 @@ see an edit to `deploy/gateway/config.json`, `deploy/searxng/` or a collector's 
 
 ### The graph
 
-[Graphboard](https://github.com/OpenReplicant/Graphboard) is our own graph on Postgres (S-341). It runs beside Cognee, which
-stays the assistant's memory until the graph recalls at least as well on the same questions.
+[Graphboard](https://github.com/OpenReplicant/Graphboard) is our own graph on Postgres (S-341). It runs beside Cognee. Either can be
+the assistant's memory (S-345): Cognee, unless `.env` has `ASSISTANT_MEMORY=graph`.
 
     scripts/up.sh graph          # the services graph and graph-db, built from Graphboard the first time
     scripts/graph-load.sh        # reads pull requests, DECISIONS.md and the assistant's log into it; again for what is new
 
 It is the desktop's window "Graph"; its page and API are at http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_OWNER_KEY`
-from `.env`. A plain `scripts/up.sh` does not start it, and does not move it to a new pin.
+from `.env`. A plain `scripts/up.sh` does not start it, and does not move it to a new pin, unless it is the memory.
+
+To make it the assistant's memory, set `ASSISTANT_MEMORY=graph` in `.env`, then
+
+    scripts/up.sh                # gives the assistant a key of its own, for the board `conversations` only
+    scripts/graph-load.sh log    # what was said until now
+
+What is said is in both the ledger and the memory, so to go back, empty the setting and run `scripts/up.sh`: Cognee then lacks only what was said
+in between.
 
 ### A backup
 

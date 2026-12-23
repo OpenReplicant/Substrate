@@ -74,10 +74,10 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What Cognee holds near a message comes with it, and each answer is kept after five idle minutes. Set in assistant.exs, with other parts.
+  description: Memory without asking. What Cognee, or the graph with ASSISTANT_MEMORY=graph, holds near a message comes with it, and each answer is kept after five idle minutes. Set in assistant.exs, with other parts.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "remind: Cascode.System2.Cognee.remind(memory)"
+      stated | deploy/assistant/assistant.exs | "remind: store.remind(memory)"
       stated | deploy/assistant/assistant.exs | "each answer is remembered once nothing was said for five minutes, unless it was marked bad by then"
       stated | docs/replan-handoff.md | "Recall gives no score, so something always comes back"
 spec:
@@ -85,7 +85,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
-  consumesApis: [cognee-memory]
+  consumesApis: [cognee-memory, graph-api]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component

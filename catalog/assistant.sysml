@@ -52,21 +52,24 @@ package Assistant {
             }
             variation attribute thinking : String {
                 doc /* how long it thinks before its first step */
-                @SetIn { place = "deploy/assistant/assistant.exs:213"; alone = false; }
+                @SetIn { place = "deploy/assistant/assistant.exs:233"; alone = false; }
                 variant attribute none = "none" { @Evidence { source = "S-334: the reader took 7 steps"; } }
                 variant attribute low = "low" { @Evidence { source = "S-334: about a second; the reader took 3 steps"; } }
-                variant attribute high = "high" { @Evidence { source = "assistant.exs:212: the server takes it; not measured"; } }
-                variant attribute xhigh = "xhigh" { @Evidence { source = "assistant.exs:212: the server takes it; not measured"; } }
+                variant attribute high = "high" { @Evidence { source = "assistant.exs:232: the server takes it; not measured"; } }
+                variant attribute xhigh = "xhigh" { @Evidence { source = "assistant.exs:232: the server takes it; not measured"; } }
             }
             variation part toolsThatWait {
                 doc /* which tools need a yes on the page first */
                 @SetIn { place = ".env ASSISTANT_ASK"; alone = true; }
-                variant part nothingWaits { @Evidence { source = ".env.example:63"; } }
-                variant part handingOverWaits { @Evidence { source = ".env.example:62"; } }
-                variant part webWaits { @Evidence { source = ".env.example:65"; } }
+                variant part nothingWaits { @Evidence { source = ".env.example:79"; } }
+                variant part handingOverWaits { @Evidence { source = ".env.example:78"; } }
+                variant part webWaits { @Evidence { source = ".env.example:82"; } }
             }
             attribute steps : Integer = 8 { @SetIn { place = "deploy/recipes.json steps"; alone = true; } }
             attribute milliseconds : Integer = 3900000 { @SetIn { place = "deploy/recipes.json time"; alone = true; } }
+            attribute memoryCharacters : Integer = 4000 { @SetIn { place = "deploy/recipes.json remind_chars"; alone = true; } }
+            attribute laterCharactersOfAResult : Integer = 3000 { @SetIn { place = "deploy/recipes.json exchange_chars"; alone = true; } }
+            attribute exchangesWithMessage : Integer = 6 { @SetIn { place = "deploy/assistant/assistant.exs:269"; alone = false; } }
 
             part reader {
                 doc /* looks things up in memory and files, in place in the conversation */
@@ -75,9 +78,9 @@ package Assistant {
                     variant part current { @Evidence { source = "S-337: 28 right, 17 in time, median 50 s"; } }
                     variant part searchWide { @Evidence { source = "handoff: 30 right, 18 in time, median 52 s; no lead where versions are chosen; not adopted"; } }
                 }
-                attribute steps : Integer = 10 { @SetIn { place = "deploy/assistant/assistant.exs:167"; alone = false; } }
-                attribute tokens : Integer = 1000000 { @SetIn { place = "deploy/assistant/assistant.exs:169"; alone = false; } }
-                attribute contextCharacters : Integer = 100000 { @SetIn { place = "deploy/assistant/assistant.exs:170"; alone = false; } }
+                attribute steps : Integer = 10 { @SetIn { place = "deploy/assistant/assistant.exs:187"; alone = false; } }
+                attribute tokens : Integer = 1000000 { @SetIn { place = "deploy/assistant/assistant.exs:189"; alone = false; } }
+                attribute contextCharacters : Integer = 100000 { @SetIn { place = "deploy/assistant/assistant.exs:190"; alone = false; } }
             }
             variation part web {
                 doc /* whether a sub-agent may use the web */
@@ -85,18 +88,22 @@ package Assistant {
                 variant part off { @Evidence { source = "S-328: nothing leaves this machine"; } }
                 variant part researcher {
                     @Evidence { source = "S-328: sees only its brief, which leaves this machine"; }
-                    attribute steps : Integer = 8 { @SetIn { place = "deploy/assistant/assistant.exs:143"; alone = false; } }
-                    attribute tokens : Integer = 400000 { @SetIn { place = "deploy/assistant/assistant.exs:146"; alone = false; } }
-                    attribute contextCharacters : Integer = 140000 { @SetIn { place = "deploy/assistant/assistant.exs:144"; alone = false; } }
+                    attribute steps : Integer = 8 { @SetIn { place = "deploy/assistant/assistant.exs:163"; alone = false; } }
+                    attribute tokens : Integer = 400000 { @SetIn { place = "deploy/assistant/assistant.exs:166"; alone = false; } }
+                    attribute contextCharacters : Integer = 140000 { @SetIn { place = "deploy/assistant/assistant.exs:164"; alone = false; } }
                 }
             }
         }
 
         variation part memory : Memory {
             doc /* what comes with a message without asking, and where answers are kept */
-            @SetIn { place = "deploy/assistant/assistant.exs:68"; alone = false; }
+            @SetIn { place = "deploy/assistant/assistant.exs:72"; alone = false; }
+            attribute passagesWithMessage : Integer = 3 { @SetIn { place = "deploy/assistant/assistant.exs:78"; alone = false; } }
+            attribute passagesRecalled : Integer = 8 { @SetIn { place = "deploy/assistant/assistant.exs:78"; alone = false; } }
+            attribute idleMilliseconds : Integer = 300000 { @SetIn { place = "deploy/assistant/assistant.exs:88"; alone = false; } }
+            attribute charactersKeptOfASide : Integer = 3000 { @SetIn { place = "deploy/assistant/assistant.exs:88"; alone = false; } }
             variant part cognee { @Evidence { source = "S-326; recall gives no score"; } }
-            variant part graphboard { @Evidence { source = "being built; replaces Cognee once it recalls as well on the same questions"; } }
+            variant part graphboard { @Evidence { source = "S-345; ASSISTANT_MEMORY=graph; with a message the right exchange for 69 of 100 questions, Cognee 53"; } }
         }
 
         variation part coder : Coder {
@@ -228,14 +235,14 @@ package Assistant {
     }
     requirement right { doc /* A look-up's answer is right. How many must be is not stated. */ @Evidence { source = "S-337"; } }
     requirement loopKeepsPrivate { doc /* A private task and its sub-agents reach a model on this machine only, and a task that nobody marked is private. */ @Evidence { source = "S-316, S-324"; } }
-    requirement gatewayKeepsPrivate { doc /* The gateway refuses any but a local model to the private key and to the coder's. */ @Evidence { source = "assistant.exs:61"; } }
+    requirement gatewayKeepsPrivate { doc /* The gateway refuses any but a local model to the private key and to the coder's. */ @Evidence { source = "assistant.exs:63"; } }
     requirement nothingPrivateSent { doc /* What can send outside gets nothing private. */ @Evidence { source = "S-328"; } }
-    requirement secretsUnread { doc /* The files that hold keys, and the cases' labels, are never read by the assistant. */ @Evidence { source = "assistant.exs:70"; } }
+    requirement secretsUnread { doc /* The files that hold keys, and the cases' labels, are never read by the assistant. */ @Evidence { source = "assistant.exs:90"; } }
     requirement callsCounted { doc /* Each model call of the assistant and the coder goes through the gateway. */ @Evidence { source = "S-77, S-298"; } }
     requirement coderShutIn { doc /* The coder reaches the gateway and nothing else. */ @Evidence { source = "S-327"; } }
     requirement patchNeedsYes { doc /* No change of the coder's reaches a branch before a person's yes. */ @Evidence { source = "S-327"; } }
-    requirement waitingToolNeedsYes { doc /* A tool that waits does not run without a yes; no answer is a no. */ @Evidence { source = ".env.example:62"; } }
-    requirement badNotRemembered { doc /* An answer marked bad within five idle minutes is not kept as memory. */ @Evidence { source = "assistant.exs:252"; } }
+    requirement waitingToolNeedsYes { doc /* A tool that waits does not run without a yes; no answer is a no. */ @Evidence { source = ".env.example:78"; } }
+    requirement badNotRemembered { doc /* An answer marked bad within five idle minutes is not kept as memory. */ @Evidence { source = "assistant.exs:275"; } }
     requirement survivesRestart { doc /* The conversation is the same after a restart. */ @Evidence { source = "S-332"; } }
     requirement breachIsFiled { doc /* A measure that stays out of bounds becomes a work item, with nothing private in it. */ @Evidence { source = "S-337"; } }
     requirement versionKept { doc /* Each decision keeps which version of the assistant made it. */ @Evidence { source = "S-337"; } }

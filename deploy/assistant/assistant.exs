@@ -31,6 +31,7 @@ at =
         coder: "/run/coder/acp.sock",
         gateway: "http://gateway:8080",
         cognee: "http://cognee:8096",
+        graph: "http://graph:8120",
         web: "http://web:8080/mcp",
         collector: "http://collector:13133",
         # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
@@ -46,6 +47,7 @@ at =
         coder: Path.join(root, ".state/coder/acp.sock"),
         gateway: here.("GATEWAY_PORT", 8090),
         cognee: here.("COGNEE_PORT", 8096),
+        graph: here.("GRAPH_PORT", 8120),
         web: here.("WEB_PORT", 8098) <> "/mcp",
         collector: here.("COLLECTOR_PORT", 13133),
         local_llm: [],
@@ -65,7 +67,25 @@ gateway = [
   private_key: env.("ASSISTANT_PRIVATE_KEY")
 ]
 
-memory = [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]
+# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions. `found` is how many
+# passages come with a message, and how many `recall` gives; how much of them the model sees is in recipes.json (`remind_chars`)
+memory_in = System.get_env("ASSISTANT_MEMORY", "")
+
+{store, memory, found} =
+  case memory_in do
+    "" ->
+      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")],
+       [remind: 3, recall: 8]}
+
+    "graph" ->
+      {Cascode.System2.Graphboard,
+       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"],
+       [remind: 4, recall: 10]}
+  end
+
+# an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
+# reads the ledger with Graphboard's own number, which is the same
+kept = [person: "Pete", idle: 300_000, said_chars: 3_000]
 
 # what `read` may read, less what starts with these names: the folders compose mounts under /workspace, read-only, or, on
 # the host, this repository, where only these names keep it from .env. `cases` holds labels, which no decision may see
@@ -74,7 +94,7 @@ files = [
   denied: ~w(.env .git .ssh .state .venv .claude cases sealed morphogen.local _build deps node_modules __pycache__)
 ]
 
-recall = [recall: Cascode.System2.Cognee.recall(memory)]
+recall = [recall: store.recall([top_k: found[:recall]] ++ memory)]
 
 local = table["classes"]["assistant"]["models"]["local only"]
 
@@ -219,18 +239,19 @@ assistant =
     prompt: assistant_prompt,
     request: brief_thinking,
     delegates: delegates,
-    remind: Cascode.System2.Cognee.remind(memory)
+    remind: store.remind([top_k: found[:remind]] ++ memory)
   )
 
 # the tools that wait for Pete's yes on the page
 ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
 
 # what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
-# this file, its words and the recipes. The model server's settings are in .env and not in it
+# this file, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
 version =
   for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "recipes.json"],
     do: File.read!(Path.join(at.deploy, name))
   )
+  |> Kernel.++([memory_in])
   |> :erlang.md5()
   |> Base.encode16(case: :lower)
   |> String.slice(0, 12)
@@ -244,13 +265,15 @@ assistant_session =
    [
      input: %{"class" => "assistant"},
      ask: ask,
+     # of the conversation, the last 6 exchanges at the least, and up to 11
+     exchanges: 6,
      loop: fn ->
        [
          ledger_path: Path.join(state, "assistant.jsonl"),
          version: version,
          tiers: [assistant.()],
          # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-         hooks: Cascode.System2.Cognee.keep([person: "Pete"] ++ memory)
+         hooks: store.keep(kept ++ memory)
        ]
      end
    ]}
@@ -270,7 +293,10 @@ config :morphogen,
      %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: at.cognee}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
      %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: at.collector}}}
-    | for url <- at.local_llm do
+    | for {name, url} <- [{"graph", at.graph}], memory_in == name do
+        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: url}}}
+      end ++
+      for url <- at.local_llm do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
          %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: url}}}
       end
