@@ -473,6 +473,7 @@ services:
       COGNEE_UI_INNER_PORT: ${COGNEE_UI_INNER_PORT:-8808}
       GRAPH_PORT: ${GRAPH_PORT:-8120}
       DESKTOP_GRAPH_PORT: ${DESKTOP_GRAPH_PORT:-8121}
+      ASSISTANT_MEMORY: ${ASSISTANT_MEMORY:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${DESKTOP_SANDBOX_PORT:-8101}/"]
       interval: 2s

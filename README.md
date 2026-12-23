@@ -86,7 +86,8 @@ them Bad (S-326). The assistant and `reader` think briefly before they answer (S
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with three windows: the assistant's page, Cognee's own with the graph of what it remembers, and the graph's (once started). You sign
+page, with three windows: the assistant's page, Cognee's own with the graph of what it remembers, and the graph's (once started). A first
+visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
 in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and the first two let you in. The graph asks once more, for `owner` and
 `GRAPH_OWNER_KEY`, and then for 30 days no more.
 
