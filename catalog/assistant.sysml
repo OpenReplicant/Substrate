@@ -61,9 +61,9 @@ package Assistant {
             variation part toolsThatWait {
                 doc /* which tools need a yes on the page first */
                 @SetIn { place = ".env ASSISTANT_ASK"; alone = true; }
-                variant part nothingWaits { @Evidence { source = ".env.example:79"; } }
-                variant part handingOverWaits { @Evidence { source = ".env.example:78"; } }
-                variant part webWaits { @Evidence { source = ".env.example:82"; } }
+                variant part nothingWaits { @Evidence { source = ".env.example:80"; } }
+                variant part handingOverWaits { @Evidence { source = ".env.example:79"; } }
+                variant part webWaits { @Evidence { source = ".env.example:83"; } }
             }
             attribute steps : Integer = 8 { @SetIn { place = "deploy/recipes.json steps"; alone = true; } }
             attribute milliseconds : Integer = 3900000 { @SetIn { place = "deploy/recipes.json time"; alone = true; } }
@@ -241,7 +241,7 @@ package Assistant {
     requirement callsCounted { doc /* Each model call of the assistant and the coder goes through the gateway. */ @Evidence { source = "S-77, S-298"; } }
     requirement coderShutIn { doc /* The coder reaches the gateway and nothing else. */ @Evidence { source = "S-327"; } }
     requirement patchNeedsYes { doc /* No change of the coder's reaches a branch before a person's yes. */ @Evidence { source = "S-327"; } }
-    requirement waitingToolNeedsYes { doc /* A tool that waits does not run without a yes; no answer is a no. */ @Evidence { source = ".env.example:78"; } }
+    requirement waitingToolNeedsYes { doc /* A tool that waits does not run without a yes; no answer is a no. */ @Evidence { source = ".env.example:79"; } }
     requirement badNotRemembered { doc /* An answer marked bad within five idle minutes is not kept as memory. */ @Evidence { source = "assistant.exs:275"; } }
     requirement survivesRestart { doc /* The conversation is the same after a restart. */ @Evidence { source = "S-332"; } }
     requirement breachIsFiled { doc /* A measure that stays out of bounds becomes a work item, with nothing private in it. */ @Evidence { source = "S-337"; } }
