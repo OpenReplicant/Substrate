@@ -22,12 +22,19 @@ spec:
     because: about a minute lost each time the assistant is asked after a pause; ten times a day is a guess, there
       is no month of use yet
   answers:
+  - name: more-swap
+    says: With 16 GB of swap instead of 0.5 GB it does not come back in ordinary use.
+    p: 0.5
+    because: The swap was full, so only the pages of files could be given up when memory was wanted, and the model
+      is the largest file. Pete makes it larger anyway, and it costs nothing.
+    by: Claude Opus 5.6
   - name: held-in-memory
     says: With the mapped file locked in memory (--load-mode mlock) the first answer after other work reads its
       prompt as fast as the later ones.
     p: 0.85
-    because: 'What was seen fits pages that were pushed out, and locked pages are not. It may not start: a lock
-      needs a limit that the container has not. It costs about 13 GB for as long as the server runs.'
+    because: 'What was seen fits pages that were pushed out, and locked pages are not. But a lock of 13 GB is refused
+      now: the limit for this user is 4 GB (ulimit -l), and raising it takes root. It costs 13 GB for as long as
+      the server runs.'
     by: Claude Opus 5.6
   - name: read-ahead
     says: Reading the file in one go when the assistant is written to is enough, since the disk gives far more in
