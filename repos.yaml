@@ -8,7 +8,7 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: cada5af6851debb0fb34226b17c2620e344e354a   # 2026-12-23, main after #165, Cascode 9c5c6ef: operators, the picture of now, the chat inside another page, each child kept apart
+  system: 58afb257b670aef7dd999f2bc4447c7aa8964e0e   # 2026-12-23, main after #166, Cascode f2f247b: memory on Graphboard, options for values that were fixed
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the extractor Cognee runs with
