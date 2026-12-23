@@ -21,7 +21,13 @@ token=$(curl -sf 'https://ghcr.io/token?scope=repository:ggml-org/llama.cpp:pull
 get() { curl -sSfL --retry 5 -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' "$@"; }
 get "$reg/manifests/sha256:faf5556af657435c12e26f383b49853bd85466859b8a122eb514898a6992d81f" | jq -r '.layers[] | select(.size > 1000) | .digest' > layers
 while read -r d; do get -o layer "$reg/blobs/$d"; echo "${d#sha256:}  layer" | sha256sum -c --quiet -; tar -xf layer -C llama --exclude='.wh.*' --exclude='dev/*'; rm layer; done < layers
-say "llama.cpp unpacked"
+# its loader and libraries come from its image, by their real folder (/usr/local/cuda is a link that would lead to Kaggle's own); the driver's are Kaggle's
+l=$work/llama; driver=$(dirname "$(find /usr/local/nvidia /usr/lib/x86_64-linux-gnu /usr/lib64 -name 'libcuda.so.1' 2>/dev/null | head -1)")
+llama() { ( cd "$l/app"; exec "$l/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2" \
+  --library-path "$l/app:$l/usr/lib/x86_64-linux-gnu:$l/usr/local/cuda-12.8/targets/x86_64-linux/lib:$driver" "$@" ); }
+say "llama.cpp unpacked, the driver is in $driver"
+# without its GPU part the server would run on the processor and say nothing
+llama ./llama-server --list-devices 2>&1 | tee devices; [ "$(grep -c 'CUDA[01]:' devices)" = 2 ] || { llama --list ./libggml-cuda.so | grep 'not found' || true; say "it does not see both GPUs"; exit 1; }
 
 # the assistant's image, the frozen files and the questions: a private dataset (push.sh)
 data=$(dirname "$(find /kaggle/input -name lookup.bin | head -1)")
@@ -31,19 +37,18 @@ git clone -q https://github.com/OpenReplicant/Substrate; git -C Substrate checko
 git clone -q https://github.com/OpenReplicant/Morphogen; git -C Morphogen checkout -q "$morphogen"
 wait $one; wait $two; say "model fetched and checked"
 
-# its loader and libraries come from its image; the driver's are Kaggle's
-l=$work/llama; driver=$(dirname "$(find /usr/local/nvidia /usr/lib/x86_64-linux-gnu /usr/lib64 -name 'libcuda.so.1' 2>/dev/null | head -1)")
-( cd "$l/app"; exec "$l/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2" --library-path "$l/app:$l/usr/lib/x86_64-linux-gnu:$l/usr/local/cuda/lib64:$driver" ./llama-server \
+llama ./llama-server \
     -m "$work/models/$model-00001-of-00002.gguf" --alias qwen4-35b-a3b --host 127.0.0.1 --port 8080 -t 4 -ngl 99 -sm layer \
-    --spec-type draft-mtp --spec-draft-n-max 1 --load-mode mmap --lazy-mode on --jinja -c 65536 -np 1 --metrics ) > "$out/server.log" 2>&1 & server=$!
+    --spec-type draft-mtp --spec-draft-n-max 1 --load-mode mmap --lazy-mode on --jinja -c 65536 -np 1 --metrics > "$out/server.log" 2>&1 & server=$!
 until curl -sf -o /dev/null http://127.0.0.1:8080/health; do kill -0 $server || { tail -n 40 "$out/server.log"; exit 1; }; sleep 2; done
-say "model server up"; nvidia-smi --query-gpu=memory.used --format=csv,noheader; grep -i -E 'cuda|offloaded' "$out/server.log" | head -12 || true
+say "model server up"; nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | tee used
+[ "$(awk '$1 > 5000' used | wc -l)" = 2 ] || { say "the model is not on both GPUs"; tail -n 40 "$out/server.log"; exit 1; }
 
 export LOOKUP_ROOT="$work/image" LOOKUP_HOME="$work/home" LOOKUP_METRICS=http://127.0.0.1:8080/metrics LOOKUP_KEEP="$out/answers"
 cd "$work/Substrate"
 if [ -n "$only" ]; then
   export LOOKUP_ONLY="$only"
-  for v in now short-results step-budget no-thinking; do say "$v"; sh questions/trials/look-up.sh "$v" 2>&1 | tail -n 3; done
+  for v in now short-results step-budget no-thinking; do say "$v"; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader -l 5 >> "$out/gpu.csv" & g=$!; sh questions/trials/look-up.sh "$v" 2>&1 | tail -n 3; kill $g; done
 else
   command -v uv >/dev/null || pip install -q uv
   earlier=$(find /kaggle/input -path "*/runs/$question/*.json" | head -1)      # a run that was cut off goes on
@@ -54,4 +59,4 @@ else
   kill $copy; cp -r questions/runs "$out/"
 fi
 say "done"; for f in "$out"/answers/*.jsonl; do jq -sc --arg f "$(basename "$f")" '[$f, length, (map(.read) | add), (map(.written) | add), (map(.ms) | add / 1000 | floor), ([.[].steps[] | select(.kind == "model")] | length)]' "$f"; done
-kill $server
+pkill -f llama-server || true
