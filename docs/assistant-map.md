@@ -5,7 +5,12 @@ The map is [catalog/assistant.sysml](../catalog/assistant.sysml): a SysML v2 mod
 decide a change (S-336). It begins with what may vary. [catalog/assistant.yaml](../catalog/assistant.yaml) says the same parts
 to Morphogen's judge, which reads Backstage files; until one is made from the other, change both.
 
-**Not checked yet by a SysML tool.** A small reader of our own resolved every name; that is not a check of the language.
+It is checked with OpenSysML 0.14.1 (Apache-2.0), which found nine errors in the first draft. After a change, from the repository's root:
+
+```sh
+podman run --rm --network none --read-only --cap-drop ALL -v "$PWD/catalog:/work:ro" -w /work --entrypoint sysml \
+  docker.io/openmbee/opensysml@sha256:e707ee11b4440fdea0630abb63963d1b40933cbe199af7192a37a3e829991d5b -validate assistant.sysml
+```
 
 It was tried on three questions that the Backstage files could not answer.
 

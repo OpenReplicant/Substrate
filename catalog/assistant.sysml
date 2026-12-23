@@ -28,6 +28,13 @@ package Assistant {
     item def Patch { doc /* the change to the code, as git has it */ }
     item def WebQuestion { doc /* a search or an address; it leaves this machine */ }
 
+    // ---- what every option of a choice has: a choice itself may hold only its options
+    part def Memory { port recall; }
+    part def Coder { port jobs; port model; }
+    part def ChatModel { port ask; }
+    part def ModelServer { attribute tokensOut : Real; attribute tokensRead : Real; attribute gpuGB : Real; }
+    part def Decider { attribute gpuGB : Real; }
+
     // ---- the parts, and their choices
     abstract part system {
 
@@ -85,18 +92,16 @@ package Assistant {
             }
         }
 
-        variation part memory {
+        variation part memory : Memory {
             doc /* what comes with a message without asking, and where answers are kept */
             @SetIn { place = "deploy/assistant/assistant.exs:68"; alone = false; }
-            port recall;
             variant part cognee { @Evidence { source = "S-326; recall gives no score"; } }
             variant part graphboard { @Evidence { source = "being built; replaces Cognee once it recalls as well on the same questions"; } }
         }
 
-        variation part coder {
+        variation part coder : Coder {
             doc /* who changes code; asked over the Agent Client Protocol */
             @SetIn { place = "deploy/coder/"; alone = true; }
-            port jobs; port model;
             variant part qwenCode {
                 @Evidence { source = "S-327: 3 to 14 minutes a job"; }
                 attribute turns : Integer = 60 { @SetIn { place = "deploy/coder/settings.json maxSessionTurns"; alone = true; } }
@@ -114,16 +119,14 @@ package Assistant {
             port models; port outside; port traces;
         }
 
-        variation part chatModel {
+        variation part chatModel : ChatModel {
             doc /* the model behind the assistant, its sub-agents and the coder */
             @SetIn { place = "deploy/recipes.json models, .env LOCAL_LLM_MODEL"; alone = true; }
-            port ask;
             variant part qwen4_35b_a3b { @Evidence { source = "S-288: the only one the recipe names"; } }
         }
-        variation part modelServer {
+        variation part modelServer : ModelServer {
             doc /* how llama.cpp runs it: what is on the GPU. Measured on a GTX 1070 with 8 GB; one request at a time */
             @SetIn { place = ".env LOCAL_LLM_ARGS"; alone = true; }
-            attribute tokensOut : Real; attribute tokensRead : Real; attribute gpuGB : Real;
             variant part besideDecider {
                 @Evidence { source = "compose.yaml:85, S-290"; }
                 attribute redefines tokensOut = 9; attribute redefines tokensRead = 122; attribute redefines gpuGB = 0.9;
@@ -137,10 +140,9 @@ package Assistant {
                 attribute redefines tokensOut = 29; attribute redefines tokensRead = 275;
             }
         }
-        variation part decider {
+        variation part decider : Decider {
             doc /* a small decision model for System 1. Nothing asks it yet */
             @SetIn { place = ".env DECIDER_ARGS, scripts/up.sh decider"; alone = true; }
-            attribute gpuGB : Real;
             variant part off { @Evidence { source = "S-337"; } attribute redefines gpuGB = 0; }
             variant part onGpu { @Evidence { source = "compose.yaml: about 5.4 GB while it runs"; } attribute redefines gpuGB = 5.4; }
             variant part onCpu { @Evidence { source = ".env.example:33: a decision takes about 2.5 s"; } attribute redefines gpuGB = 0; }
@@ -199,7 +201,7 @@ package Assistant {
         part redefines memory = memory::cognee;
         part redefines coder = coder::qwenCode;
         part redefines chatModel = chatModel::qwen4_35b_a3b;
-        part redefines modelServer = modelServer::besideDecider;
+        part redefines modelServer default = modelServer::besideDecider;
         part redefines decider = decider::off;
         part redefines morphogen { part redefines place = place::container; }
     }
