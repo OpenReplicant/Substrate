@@ -79,7 +79,8 @@ they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
 page, with three windows: the assistant's page, Cognee's own with the graph of what it remembers, and the graph's (once started). You sign
-in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and the windows let you in.
+in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and the first two let you in. The graph asks once more, for `owner` and
+`GRAPH_OWNER_KEY`, and then for 30 days no more.
 
 **The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it

@@ -29,9 +29,7 @@ VIEWSPACE_KEYS="owner $key"
 VIEWSPACE_LOGINS="$key/chat \"Basic $(printf %s "owner:$DESKTOP_PASSWORD" | base64 | tr -d '\n')\""
 [ -z "${COGNEE_API_KEY:-}" ] || VIEWSPACE_LOGINS="$VIEWSPACE_LOGINS
 $key/memory \"Bearer $COGNEE_API_KEY\""
-[ -z "${GRAPH_OWNER_KEY:-}" ] || VIEWSPACE_LOGINS="$VIEWSPACE_LOGINS
-$key/graph \"Bearer $GRAPH_OWNER_KEY\""
 export VIEWSPACE_ACCOUNTS VIEWSPACE_KEYS VIEWSPACE_LOGINS
-unset DESKTOP_PASSWORD COGNEE_API_KEY GRAPH_OWNER_KEY key
+unset DESKTOP_PASSWORD COGNEE_API_KEY key
 rm -f /tmp/memory.sock
 exec caddy run --config /etc/caddy/Caddyfile

@@ -10,6 +10,7 @@
 set -eu
 tree=$(realpath "$1") corpus=$(realpath "$2") cases=$(realpath "$3") out=$(realpath -m "$4")
 here=$(realpath "$(dirname "$0")")
+export SUBSTRATE_ENV_FILE="${SUBSTRATE_ENV_FILE:-$here/../../.env}"   # lib.sh looks beside the folder of what runs it
 . "$here/../../scripts/lib.sh"
 name="lookup-$$" home=$(mktemp -d)
 trap '"$ENGINE" rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$home"' EXIT
