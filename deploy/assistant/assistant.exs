@@ -58,6 +58,8 @@ at =
 
 recipes = Path.join(at.deploy, "recipes.json")
 table = recipes |> File.read!() |> JSON.decode!()
+# a loop is given its own recipe: one with a tool that the loop does not have stops the start
+recipe = fn class -> Map.update!(table, "classes", &Map.take(&1, [class])) end
 state = env.("ASSISTANT_HOME")
 
 # the gateway, the only way to a model. A private task goes with the second key, which the gateway holds to local models
@@ -235,7 +237,7 @@ brief_thinking = %{"reasoning_effort" => "low"}
 # the assistant talks and delegates after brief thinking, and so does what works in place; the other sub-agents think
 assistant =
   system2.(
-    recipes: recipes,
+    recipes: recipe.("assistant"),
     prompt: assistant_prompt,
     request: brief_thinking,
     delegates: delegates,
@@ -248,7 +250,7 @@ ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: tr
 # what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
 # this file, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
 version =
-  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "recipes.json"],
+  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "recipes.json"],
     do: File.read!(Path.join(at.deploy, name))
   )
   |> Kernel.++([memory_in])
@@ -278,13 +280,57 @@ assistant_session =
      end
    ]}
 
+# the office (S-347), when a folder is watched (OFFICE_DIR): what is late or missing in the graph wakes a loop of its own, which
+# proposes one thing to do about it and can do nothing else. Its ledger is its own, so Pete's conversation stays as it is
+office? = System.get_env("OFFICE_DIR", "") != ""
+graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
+
+office_session =
+  {"office",
+   %{
+     intent: "propose what to do about what is late or missing in the office's papers",
+     kpis: %{"result" => "how many proposals Pete says yes to", "ms" => "time to the proposal"}
+   },
+   [
+     loop: fn ->
+       office =
+         system2.(
+           recipes: recipe.("office"),
+           prompt: String.trim(File.read!(Path.join(at.deploy, "assistant/office.md"))),
+           request: brief_thinking,
+           catalog: [Cascode.System2.Graphboard.act(graph)]
+         )
+
+       [ledger_path: Path.join(state, "office.jsonl"), version: version, tiers: [office.()]]
+     end
+   ]}
+
+# where it was in the graph's changes is kept in a file, so that nothing is missed or told twice after a restart
+office_source = fn ->
+  place = Path.join(state, "office.cursor")
+
+  Cascode.Source.Graph.start_link(
+    [
+      session: Morphogen.Placement.via("office"),
+      wants: [%{"what" => "node", "type" => "Discrepancy", "op" => ["added"]}],
+      attributes: %{"class" => "office"},
+      # as much as goes into a view of the late thing and what it is about
+      text: 4_000,
+      actions: true,
+      after: with({:ok, cursor} <- File.read(place), do: cursor, else: (_ -> nil)),
+      on_cursor: &(File.write!(place <> ".new", &1) && File.rename!(place <> ".new", place))
+    ] ++ graph
+  )
+end
+
 config :morphogen,
-  sessions: [assistant_session],
+  sessions: [assistant_session | if(office?, do: [office_session], else: [])],
   # the pages: the conversation, each run step by step, and the decisions
   children: [
     {CascodeWeb,
      at.pages ++
        [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]}
+    | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: [])
   ],
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
@@ -293,8 +339,8 @@ config :morphogen,
      %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: at.cognee}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
      %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: at.collector}}}
-    | for {name, url} <- [{"graph", at.graph}], memory_in == name do
-        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: url}}}
+    | for {name, url} <- [{"graph", at.graph}], memory_in == name or office? do
+        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "what is known: the assistant's memory, the office", kpis: %{}, endpoint: %{url: url}}}
       end ++
       for url <- at.local_llm do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,

@@ -58,6 +58,18 @@ same "it may write what was said, and so may what gives it vectors" 2 "$(grep -c
 grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
 ! grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/args" || { echo "FAIL the graph's key was an argument of curl" >&2; exit 1; }
 
+# the office in the graph: only what reads the folder may write there, the assistant proposes, and the key is made once
+: > "$tmp/args"; : > "$tmp/sent"; lib graph_office
+same "the office's key is kept" gk-1 "$(lib 'env_value GRAPH_OFFICE_KEY')"
+same "the assistant only reads the office" 1 "$(grep -c '"board":"office","principal":"assistant","level":"read"' "$tmp/args")"
+same "both actions wait for a yes, and whoever reads may propose" 2 "$(grep -c '"ask":"agents","propose":"read".*/allow$' "$tmp/args")"
+same "what is expected is said" "$(jq length "$here/../deploy/assistant/expectations.json")" "$(grep -c '"board":"office","expectation":.*/expectations$' "$tmp/args")"
+lib graph_office; same "a second time makes no second key" 1 "$(grep -c '/principals$' "$tmp/args")"
+echo '{}' > "$tmp/no-list"
+! OFFICE_EXPECTS="$tmp/no-list" lib graph_office 2>/dev/null || { echo "FAIL a file that is no list was taken" >&2; exit 1; }
+"$here/example-office.sh" "$tmp/office" >/dev/null
+! "$here/example-office.sh" "$tmp/office" 2>/dev/null || { echo "FAIL the example was written over a folder" >&2; exit 1; }
+
 # the coder's changes: shown, and on a branch of their own after a yes only
 root="$tmp/root"; mkdir -p "$root/scripts" "$tmp/home"; cp "$here/lib.sh" "$here/changes.sh" "$root/scripts/"
 git() { command git -C "$root" -c user.name=t -c user.email=t@t "$@"; }

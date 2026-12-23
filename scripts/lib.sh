@@ -92,6 +92,24 @@ graph_assistant() {
   graph_api access '{"board":"conversations","principal":"assistant","level":"write"}' >/dev/null && graph_embed conversations
 }
 
+# The office (S-347): the board `office`, which only what reads the folder may write; the assistant reads it and proposes.
+# The key is made once. What may be done there and what is expected is said again each time
+graph_office() {
+  graph_api add '{"board":"office"}' >/dev/null || return 1
+  if [ -z "$(env_value GRAPH_OFFICE_KEY)" ]; then
+    graph_api principals '{"name":"office","kind":"agent"}' | jq -er .key | env_put GRAPH_OFFICE_KEY || return 1
+  fi
+  graph_api access '{"board":"office","principal":"office","level":"write"}' >/dev/null &&
+    graph_api access '{"board":"office","principal":"assistant","level":"read"}' >/dev/null && graph_embed office || return 1
+  for _a in "expect it later" "draft a follow-up"; do
+    graph_api allow "{\"board\":\"office\",\"action\":\"$_a\",\"ask\":\"agents\",\"propose\":\"read\"}" >/dev/null || return 1
+  done
+  _f=$(setting OFFICE_EXPECTS "$ROOT/deploy/assistant/expectations.json")
+  jq -e 'type == "array"' "$_f" >/dev/null || { echo "$0: OFFICE_EXPECTS is not a list in JSON: $_f" >&2; return 1; }
+  jq -c '.[] | {board: "office", expectation: .}' "$_f" |
+    while IFS= read -r _e; do graph_api expectations "$_e" >/dev/null || exit 1; done
+}
+
 # Cognee's API key (S-250), made once: log in to Cognee at URL as its default user, ask for a key, keep it in .env.
 # The password, the token and the key go through pipes, never on a command line.
 cognee_key() {
