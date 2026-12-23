@@ -294,6 +294,8 @@ services:
       # the embedder Cognee uses too; empty: none
       GRAPHBOARD_EMBEDDER_URL: ${GRAPHBOARD_EMBEDDER_URL-http://embedder:8080/v1}
       GRAPHBOARD_EMBEDDER_MODEL: ${GRAPHBOARD_EMBEDDER_MODEL-qwen3-embedding}
+      GRAPHBOARD_EMBEDDER_WAIT: ${GRAPHBOARD_EMBEDDER_WAIT:-1000}
+      GRAPHBOARD_PASSAGE_CHARS: ${GRAPHBOARD_PASSAGE_CHARS:-1200}
     ports:
       - "127.0.0.1:${GRAPH_PORT:-8120}:8120"
     healthcheck:

@@ -10,6 +10,8 @@
       "tools": ["delegate", "file_gap"],
       "steps": 8,
       "time": 3900000,
+      "remind_chars": 4000,
+      "exchange_chars": 3000,
       "models": {
         "local only": "local-llm/qwen4-35b-a3b"
       }

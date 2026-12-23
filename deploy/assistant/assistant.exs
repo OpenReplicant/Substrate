@@ -67,18 +67,25 @@ gateway = [
   private_key: env.("ASSISTANT_PRIVATE_KEY")
 ]
 
-# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions
+# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions. `found` is how many
+# passages come with a message, and how many `recall` gives; how much of them the model sees is in recipes.json (`remind_chars`)
 memory_in = System.get_env("ASSISTANT_MEMORY", "")
 
-{store, memory} =
+{store, memory, found} =
   case memory_in do
     "" ->
-      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]}
+      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")],
+       [remind: 3, recall: 8]}
 
     "graph" ->
       {Cascode.System2.Graphboard,
-       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]}
+       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"],
+       [remind: 4, recall: 10]}
   end
+
+# an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
+# reads the ledger with Graphboard's own number, which is the same
+kept = [person: "Pete", idle: 300_000, said_chars: 3_000]
 
 # what `read` may read, less what starts with these names: the folders compose mounts under /workspace, read-only, or, on
 # the host, this repository, where only these names keep it from .env. `cases` holds labels, which no decision may see
@@ -87,7 +94,7 @@ files = [
   denied: ~w(.env .git .ssh .state .venv .claude cases sealed morphogen.local _build deps node_modules __pycache__)
 ]
 
-recall = [recall: store.recall(memory)]
+recall = [recall: store.recall([top_k: found[:recall]] ++ memory)]
 
 local = table["classes"]["assistant"]["models"]["local only"]
 
@@ -232,7 +239,7 @@ assistant =
     prompt: assistant_prompt,
     request: brief_thinking,
     delegates: delegates,
-    remind: store.remind(memory)
+    remind: store.remind([top_k: found[:remind]] ++ memory)
   )
 
 # the tools that wait for Pete's yes on the page
@@ -258,13 +265,15 @@ assistant_session =
    [
      input: %{"class" => "assistant"},
      ask: ask,
+     # of the conversation, the last 6 exchanges at the least, and up to 11
+     exchanges: 6,
      loop: fn ->
        [
          ledger_path: Path.join(state, "assistant.jsonl"),
          version: version,
          tiers: [assistant.()],
          # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-         hooks: store.keep([person: "Pete"] ++ memory)
+         hooks: store.keep(kept ++ memory)
        ]
      end
    ]}
