@@ -23,11 +23,12 @@ get "$reg/manifests/sha256:faf5556af657435c12e26f383b49853bd85466859b8a122eb5148
 while read -r d; do get -o layer "$reg/blobs/$d"; echo "${d#sha256:}  layer" | sha256sum -c --quiet -; tar -xf layer -C llama --exclude='.wh.*' --exclude='dev/*'; rm layer; done < layers
 # its loader and libraries come from its image, by their real folder (/usr/local/cuda is a link that would lead to Kaggle's own); the driver's are Kaggle's
 l=$work/llama; driver=$(dirname "$(find /usr/local/nvidia /usr/lib/x86_64-linux-gnu /usr/lib64 -name 'libcuda.so.1' 2>/dev/null | head -1)")
-llama() { ( cd "$l/app"; exec "$l/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2" \
-  --library-path "$l/app:$l/usr/lib/x86_64-linux-gnu:$l/usr/local/cuda-12.8/targets/x86_64-linux/lib:$driver" "$@" ); }
+# called in a shell of its own: it takes that one's place
+llama() { cd "$l/app"; exec "$l/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2" \
+  --library-path "$l/app:$l/usr/lib/x86_64-linux-gnu:$l/usr/local/cuda-12.8/targets/x86_64-linux/lib:$driver" "$@"; }
 say "llama.cpp unpacked, the driver is in $driver"
 # without its GPU part the server would run on the processor and say nothing
-llama ./llama-server --list-devices 2>&1 | tee devices; [ "$(grep -c 'CUDA[01]:' devices)" = 2 ] || { llama --list ./libggml-cuda.so | grep 'not found' || true; say "it does not see both GPUs"; exit 1; }
+( llama ./llama-server --list-devices ) 2>&1 | tee devices; [ "$(grep -c 'CUDA[01]:' devices)" = 2 ] || { ( llama --list ./libggml-cuda.so ) | grep 'not found' || true; say "it does not see both GPUs"; exit 1; }
 
 # the assistant's image, the frozen files and the questions: a private dataset (push.sh)
 data=$(dirname "$(find /kaggle/input -name lookup.bin | head -1)")
@@ -44,6 +45,8 @@ until curl -sf -o /dev/null http://127.0.0.1:8080/health; do kill -0 $server || 
 say "model server up"; nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | tee used
 [ "$(awk '$1 > 5000' used | wc -l)" = 2 ] || { say "the model is not on both GPUs"; tail -n 40 "$out/server.log"; exit 1; }
 
+# the table that it reads as needed, into memory once: from Kaggle's disk it kept both GPUs waiting more than half of the time
+cat "models/$model-00002-of-00002.gguf" > /dev/null; say "table read"
 export LOOKUP_ROOT="$work/image" LOOKUP_HOME="$work/home" LOOKUP_METRICS=http://127.0.0.1:8080/metrics LOOKUP_KEEP="$out/answers"
 cd "$work/Substrate"
 if [ -n "$only" ]; then
@@ -53,10 +56,11 @@ else
   command -v uv >/dev/null || pip install -q uv
   earlier=$(find /kaggle/input -path "*/runs/$question/*.json" | head -1)      # a run that was cut off goes on
   [ -z "$earlier" ] || { mkdir -p "questions/runs/$question"; cp "$earlier" "questions/runs/$question/"; }
+  nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader -l 30 >> "$out/gpu.csv" & g=$!
   ( while sleep 120; do [ ! -d questions/runs ] || cp -r questions/runs "$out/"; done ) & copy=$!
   # before Kaggle's 12 hours are over, so that what there is can be fetched
   ( cd "$work/Morphogen"; timeout -k 60 39000 uv run -q python -I -m morphogen.questions run "$work/Substrate" "$question" ) || say "not at its end"
-  kill $copy; cp -r questions/runs "$out/"
+  kill $copy $g; cp -r questions/runs "$out/"
 fi
 say "done"; for f in "$out"/answers/*.jsonl; do jq -sc --arg f "$(basename "$f")" '[$f, length, (map(.read) | add), (map(.written) | add), (map(.ms) | add / 1000 | floor), ([.[].steps[] | select(.kind == "model")] | length)]' "$f"; done
-pkill -f llama-server || true
+kill $server

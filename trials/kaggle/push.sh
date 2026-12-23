@@ -4,7 +4,8 @@
 #   trials/kaggle/push.sh data                              # once: the assistant's image and the look-up questions, as a private dataset
 #   trials/kaggle/push.sh try [N]                           # the trial's script on N questions (2), to see that it works there
 #   trials/kaggle/push.sh run QUESTION                      # the registered question's one run
-#   trials/kaggle/push.sh get QUESTION                      # its run into questions/runs/, once it is there
+#   trials/kaggle/push.sh go-on QUESTION                    # when Kaggle's 12 hours were not enough: the same run, from where it was
+#   trials/kaggle/push.sh get QUESTION [2]                  # its run into questions/runs/, once it is there; 2: after go-on
 #
 # The commit has to be on GitHub: the job takes the repository from there. MORPHOGEN: the commit of Morphogen whose `questions` runs it.
 set -eu
@@ -12,14 +13,14 @@ here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd)
 user=${KAGGLE_USER:-$(kaggle config view 2>/dev/null | sed -n 's/^- username: //p')}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-send() {   # NAME QUESTION ONLY
+send() {   # NAME QUESTION ONLY [NOTEBOOK whose output it goes on from]
   commit=$(git -C "$root" rev-parse HEAD)
   [ -n "$(git -C "$root" branch -r --contains "$commit")" ] || { echo "push $commit to GitHub first" >&2; exit 1; }
   sed -e "s/@COMMIT@/$commit/" -e "s/@MORPHOGEN@/${MORPHOGEN:?a commit of Morphogen}/" -e "s/@QUESTION@/$2/" -e "s/@ONLY@/$3/" "$here/job.sh" > "$tmp/job"
   # Kaggle runs Python or R; this one line of it starts the shell
   printf 'import subprocess, sys\nsys.exit(subprocess.run(["bash", "-c", %s]).returncode)\n' "$(jq -Rsa . "$tmp/job")" > "$tmp/run.py"; rm "$tmp/job"
-  jq -n --arg id "$user/$1" --arg title "$1" --arg data "$user/substrate-look-up" '{id: $id, title: $title, code_file: "run.py", language: "python",
-    kernel_type: "script", is_private: "true", enable_gpu: "true", enable_internet: "true", dataset_sources: [$data], kernel_sources: []}' > "$tmp/kernel-metadata.json"
+  jq -n --arg id "$user/$1" --arg title "$1" --arg data "$user/substrate-look-up" --arg from "${4:+$user/$4}" '{id: $id, title: $title, code_file: "run.py", language: "python",
+    kernel_type: "script", is_private: "true", enable_gpu: "true", enable_internet: "true", dataset_sources: [$data], kernel_sources: ($from | if . == "" then [] else [.] end)}' > "$tmp/kernel-metadata.json"
   kaggle kernels push -p "$tmp" --accelerator NvidiaTeslaT4 -t 42000
 }
 
@@ -33,6 +34,7 @@ case ${1:-} in
     if kaggle datasets status "$user/substrate-look-up" >/dev/null 2>&1; then kaggle datasets version -p "$tmp" -m "${image##*:}"; else kaggle datasets create -p "$tmp"; fi ;;
   try) send substrate-try "" "${2:-2}" ;;
   run) grep -q '^  registered:' "$root/questions/$2.yaml" || { echo "register $2 first" >&2; exit 1; }; send "substrate-$2" "$2" "" ;;
-  get) mkdir -p "$root/questions/runs"; kaggle kernels output "$user/substrate-$2" -p "$tmp" >/dev/null; cp -r "$tmp/runs/$2" "$root/questions/runs/" ;;
-  *) sed -n '2,10p' "$0" >&2; exit 2 ;;
+  go-on) send "substrate-$2-2" "$2" "" "substrate-$2" ;;
+  get) mkdir -p "$root/questions/runs"; kaggle kernels output "$user/substrate-$2${3:+-$3}" -p "$tmp" >/dev/null; cp -r "$tmp/runs/$2" "$root/questions/runs/" ;;
+  *) sed -n '2,11p' "$0" >&2; exit 2 ;;
 esac

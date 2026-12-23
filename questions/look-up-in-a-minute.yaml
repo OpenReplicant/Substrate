@@ -8,50 +8,58 @@ spec:
   of: component:default/look-up
   asked:
     at: '2026-12-23T22:20:00Z'
-    because: >-
-      Of 32 practice questions 17 were answered right within 60 seconds and 28 right at all; the median is 50 seconds. Nearly all of the time is the
-      model's (tools take less than 1 %). The slow ones are slow because they take more calls of the model, 9.5 against 5, and each call reads
-      some 800 to 2,800 tokens and writes 50 to 160.
+    because: Of 32 practice questions 17 were answered right within 60 seconds and 28 right at all; the median is
+      50 seconds. Nearly all of the time is the model's (tools take less than 1 %). The slow ones are slow because
+      they take more calls of the model, 9.5 against 5, and each call reads some 800 to 2,800 tokens and writes
+      50 to 160.
     evidence:
       runs: ~/.local/share/substrate-judge/assistant-lookup/runs/0-practice.jsonl and 1-practice.jsonl (2026-12-21)
       requirement: catalog/assistant.sysml, an answer in 60 seconds or less
       speed: local-llm's log, 881 calls from 2026-12-21 to 2026-12-23
   worth:
     hours_a_month: 2
-    because: 'ten look-ups a day, each 20 seconds shorter: a guess, there is no month of use yet. It is also the only requirement on the map that fails.'
+    because: 'ten look-ups a day, each 20 seconds shorter: a guess, there is no month of use yet. It is also the
+      only requirement on the map that fails.'
   answers:
   - name: short-results
-    says: With at most 4,000 characters of a result instead of 8,000, a look-up takes a sixth less time or better, and no more than 6 of 100 right answers are lost.
+    says: With at most 4,000 characters of a result instead of 8,000, a look-up takes a sixth less time or better,
+      and no more than 6 of 100 right answers are lost.
     p: 0.25
-    because: >-
-      Reading is about half of a call here, unlike with a hosted model, so half as much to read could save a quarter. But what was cut off may have to be
-      looked for again, and 8,000 was kept after trials by hand.
+    because: Reading is about half of a call here, unlike with a hosted model, so half as much to read could save
+      a quarter. But what was cut off may have to be looked for again, and 8,000 was kept after trials by hand.
     by: Claude Opus 5.6
     claim: tuned-calls-and-tool-content-tokens
   - name: step-budget
     says: With five calls instead of nine before it has to report, and told so, the same.
     p: 0.3
-    because: >-
-      The slow look-ups are those with many calls, and in the paper the settings that saved most differ mainly in the number of calls allowed. But a hard
-      question may need them, and then the answer is wrong.
+    because: The slow look-ups are those with many calls, and in the paper the settings that saved most differ mainly
+      in the number of calls allowed. But a hard question may need them, and then the answer is wrong.
     by: Claude Opus 5.6
     claim: tuned-calls-and-tool-content-tokens
   - name: no-thinking
     says: Without the short thinking before each step, the same.
     p: 0.08
-    because: A call gets about a second shorter, but in S-334 the reader took 7 steps without it and 3 with it. It is on the map as never measured with the look-up questions.
+    because: A call gets about a second shorter, but in S-334 the reader took 7 steps without it and 3 with it.
+      It is on the map as never measured with the look-up questions.
     by: Claude Opus 5.6
   trial:
-    measure: >-
-      logarithm (base 2) of the seconds a look-up takes on Pete's machine, worked out from the tokens it read and wrote on Kaggle (questions/trials/look-up.sh)
+    measure: logarithm (base 2) of the seconds a look-up takes on Pete's machine, worked out from the tokens it
+      read and wrote on Kaggle (questions/trials/look-up.sh)
     better: lower
     now: sh questions/trials/look-up.sh now
     tries:
       short-results: sh questions/trials/look-up.sh short-results
       step-budget: sh questions/trials/look-up.sh step-budget
       no-thinking: sh questions/trials/look-up.sh no-thinking
-    holds_if: {at_least: 0.25}
-    keeps: {measure: right answers (share), better: higher, at_most_loss: 0.06}
+    holds_if:
+      at_least: 0.25
+    keeps:
+      measure: right answers (share)
+      better: higher
+      at_most_loss: 0.06
     rounds: 6
     timeout_s: 5400
     cost_hours: 8
+  registered:
+    at: '2026-12-23T23:12:38Z'
+    sha256: 3bfb96d7ad02646c4da363255034e3e8f333d028e98f89cf854b09ab78c9f399
