@@ -9,17 +9,28 @@ mkdir -p "$VIEWSPACE_GEN"
 cp /srv/apps.caddy "$VIEWSPACE_GEN/"
 : > "$VIEWSPACE_GEN/servers.caddy"
 echo '[]' > "$VIEWSPACE_GEN/servers.json"
+# the windows in order, and the two that a first visit opens with: the assistant beside what holds its memory
+if [ "${ASSISTANT_MEMORY:-}" = graph ]; then
+  order='"chat", "graph", "memory"' beside=graph
+  graph_about="What the assistant remembers, and the projects, as a graph that changes while you look."
+  memory_title=Cognee memory_about="What Cognee holds from before the assistant's memory moved to the graph."
+else
+  order='"chat", "memory", "graph"' beside=memory
+  graph_about="The graph of the projects, as it changes. It runs once scripts/up.sh graph has started it."
+  memory_title=Memory memory_about="What Cognee remembers, as a graph, with its search and its datasets."
+fi
 cat > "$VIEWSPACE_GEN/config.json" <<JSON
 {"title": "Substrate", "lede": "Your assistant and what it knows.", "sandboxOrigin": "$at:$VIEWSPACE_SANDBOX_PORT",
- "startHint": "Run scripts/up.sh.", "order": ["chat", "memory", "graph"]}
+ "startHint": "Run scripts/up.sh.", "order": [$order],
+ "open": [{"app": "chat", "width": 1}, {"app": "$beside", "width": 2}]}
 JSON
 cat > "$VIEWSPACE_GEN/apps.json" <<JSON
 [{"name": "chat", "title": "Assistant", "window": "Assistant", "url": "$at:$DESKTOP_CHAT_PORT/",
   "about": "Write to the assistant, watch each step it takes, and say how it did."},
- {"name": "memory", "title": "Memory", "window": "Memory graph", "url": "$at:$COGNEE_UI_PORT/knowledge-graph",
-  "about": "What Cognee remembers, as a graph, with its search and its datasets."},
+ {"name": "memory", "title": "$memory_title", "window": "Memory graph", "url": "$at:$COGNEE_UI_PORT/knowledge-graph",
+  "about": "$memory_about"},
  {"name": "graph", "title": "Graph", "window": "Graph", "url": "$at:$DESKTOP_GRAPH_PORT/",
-  "about": "The graph of the projects, as it changes. It runs once scripts/up.sh graph has started it."}]
+  "about": "$graph_about"}]
 JSON
 export VIEWSPACE_FRAME_SRC="$at:$DESKTOP_CHAT_PORT $at:$COGNEE_UI_PORT $at:$DESKTOP_GRAPH_PORT"
 

@@ -15,7 +15,7 @@ morphogen:
 # (graphboard_cognee). One pin for both: they are one repository, and the assistant reads one clone of it
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 32e0a74dc37836532ff6370e7c3d820254a0a879   # 2026-12-23, main after #27: what stops when something stops, the memory of an assistant; graphboard_cognee as at fbd1a30
+  checked: 9e02671e1368205e5363a699a1d1db655b867732   # 2026-12-23, main after #28: the memory of an assistant, a legend of what is in the picture; graphboard_cognee as at fbd1a30
 # Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
 cognee:
   url: https://github.com/topoteretes/cognee
@@ -23,4 +23,4 @@ cognee:
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
-  checked: 07229f0aab7bbf48003cab329be0fb9ce37146a7   # 2026-12-21, no sign-in passed to MCP servers, retry, resize (#10)
+  checked: b68af5b663cc277e697e7e129e9ea4ba0edc1c54   # 2026-12-23, the windows of a first visit (#11)
