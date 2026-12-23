@@ -51,6 +51,20 @@ To make it the assistant's memory, set `ASSISTANT_MEMORY=graph` in `.env`, then
 What is said is in both the ledger and the memory, so to go back, empty the setting and run `scripts/up.sh`: Cognee then lacks only what was said
 in between.
 
+### The office
+
+The assistant can look after a folder of papers, saved mails (.eml) and tables (.csv, .xlsx) (S-347). The folder is only read. What is in it is
+kept in step with the graph's board `office`; what is late there, such as an invoice without a payment after 30 days, wakes the assistant, and it
+proposes one thing: to wait until a day that somebody named, or a message that asks. Nothing is sent or changed: it waits on the graph's page for your yes.
+
+    scripts/example-office.sh ~/office-example    # made-up papers, to try it with
+    # in .env: OFFICE_DIR=/home/you/office-example
+    scripts/up.sh
+
+What is expected is in `deploy/assistant/expectations.json`, written for the example's two tables; for your own, copy it, name the copy in
+`OFFICE_EXPECTS`, and write it as [Graphboard has it](https://github.com/OpenReplicant/Graphboard/blob/main/docs/spec.md#what-should-be-so-and-is-not).
+Its decisions are in `office.jsonl` beside the assistant's ledger. Empty `OFFICE_DIR` and run `scripts/up.sh` to stop it; the board stays.
+
 ### A backup
 
     scripts/down.sh

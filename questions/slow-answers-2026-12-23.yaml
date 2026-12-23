@@ -1,0 +1,43 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: slow-answers-2026-12-23
+spec:
+  question: Why is the first answer after a while so slow (220 s on 2026-12-23), and what puts it right?
+  kind: fix
+  asked:
+    at: '2026-12-23T22:12:30Z'
+    because: 'kpi.breach since 2026-12-23T18:03:13.000Z: 220332612 where {"gt": 60000000} counts as a breach, over
+      1 events. Of the 220 s, 87 s were the first call of the model: it read 1,971 tokens at 27 a second, where
+      the calls after it read about 160 to 190 a second (one short prompt less). In the 20 minutes around it the
+      disk read about 12 GB in pieces of about 25 KB, against about 0.3 GB in quiet ten minutes. The experts lie
+      in a file that is mapped (--cpu-moe, --load-mode mmap); it had been read an hour before, when the server started,
+      and the machine''s memory was wanted by other work since. So its pages were gone, and came back one by one.'
+    evidence:
+      ledger: ASSISTANT_HOME/assistant.jsonl, entries 57 to 81
+      model server: local-llm, its log of 2026-12-23 09:59 to 10:03, task 0
+      machine: sar -B and -d, 2026-12-23 09:50 to 10:10
+  worth:
+    hours_a_month: 5
+    because: about a minute lost each time the assistant is asked after a pause; ten times a day is a guess, there
+      is no month of use yet
+  answers:
+  - name: held-in-memory
+    says: With the mapped file locked in memory (--load-mode mlock) the first answer after other work reads its
+      prompt as fast as the later ones.
+    p: 0.85
+    because: 'What was seen fits pages that were pushed out, and locked pages are not. It may not start: a lock
+      needs a limit that the container has not. It costs about 13 GB for as long as the server runs.'
+    by: Claude Opus 5.6
+  - name: read-ahead
+    says: Reading the file in one go when the assistant is written to is enough, since the disk gives far more in
+      one piece than in pieces of 25 KB.
+    p: 0.4
+    because: 13 GB in one go take about 30 s on this disk, so at best half of the wait goes; it costs no memory
+      in between.
+    by: Claude Opus 5.6
+  - name: read-at-start
+    says: Reading the file in one go when the server starts is enough.
+    p: 0.1
+    because: It had been read at the start, an hour before, and was gone.
+    by: Claude Opus 5.6

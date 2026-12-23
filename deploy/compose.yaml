@@ -300,12 +300,30 @@ services:
       GRAPHBOARD_EMBEDDER_MODEL: ${GRAPHBOARD_EMBEDDER_MODEL-qwen3-embedding}
       GRAPHBOARD_EMBEDDER_WAIT: ${GRAPHBOARD_EMBEDDER_WAIT:-5000}
       GRAPHBOARD_PASSAGE_CHARS: ${GRAPHBOARD_PASSAGE_CHARS:-1200}
+      GRAPHBOARD_TIME_ZONE: ${GRAPHBOARD_TIME_ZONE:-UTC}
     ports:
       - "127.0.0.1:${GRAPH_PORT:-8120}:8120"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8120/health"]
       interval: 2s
       retries: 60
+
+  # The office (S-347), with OFFICE_DIR: that folder's papers, mails and tables, read-only, are kept in step with the graph's
+  # board `office`. Its key may write there and nowhere else
+  office:
+    <<: *locked
+    profiles: [office]
+    image: ${GRAPH_IMAGE:-localhost/substrate-graph:dev}
+    command: ["/app/bin/graphboard", "eval", "Graphboard.Load.main(~w(http://graph:8120 watch folder /office office))"]
+    userns_mode: keep-id:uid=1000,gid=1000   # as you, so that it may read your files
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      GRAPHBOARD_KEY: ${GRAPH_OFFICE_KEY:-}
+      GRAPHBOARD_BOARD: office
+      GRAPHBOARD_WATCH_SECONDS: ${OFFICE_SECONDS:-2}
+    volumes:
+      - ${OFFICE_DIR:-/nonexistent}:/office:ro
 
   # The OpenTelemetry Collector (S-320): the gateway's traces in, Morphogen's receiver out (assistant/collector.yaml).
   # On compose's network only.
@@ -342,6 +360,7 @@ services:
       DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
       COGNEE_API_KEY: ${COGNEE_API_KEY:-}
       ASSISTANT_MEMORY: ${ASSISTANT_MEMORY:-}
+      OFFICE_DIR: ${OFFICE_DIR:-}
       GRAPH_ASSISTANT_KEY: ${GRAPH_ASSISTANT_KEY:-}
       ASSISTANT_ASK: ${ASSISTANT_ASK:-}
       ASSISTANT_WEB: ${ASSISTANT_WEB:-}

@@ -1,0 +1,9 @@
+[
+  {
+    "name": "paid within 30 days",
+    "of": {"type": "Row", "part_of": ["Table", "office/invoices.csv#invoices"]},
+    "from": "Issued",
+    "days": 30,
+    "until": {"link": "refers_to", "part_of": ["Table", "office/payments.csv#payments"], "property": "Date"}
+  }
+]

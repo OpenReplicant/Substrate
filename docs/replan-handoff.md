@@ -55,6 +55,12 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The graph** (S-341): Graphboard on Postgres (`graph`, `graph-db`), beside Cognee; `scripts/up.sh graph`, then
   `scripts/graph-load.sh`. It can be the assistant's memory (`ASSISTANT_MEMORY=graph`, S-345), and found more than Cognee on the same questions: with a
   message, the right exchange for 69 of 100 against 53. Pete switched this machine on 2026-12-23; the default is still Cognee.
+- **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
+  `morphogen/questions.py` (#168). One is open: the slow first answer; its fix waits for a time when the model may be stopped.
+- **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an
+  expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
+  `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two
+  cases, once each: a promised day was proposed with the mail cited, and a reminder drafted, in 17 and 18 s.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
 - **Outcomes and work items** (S-337; Cascode #38, Morphogen #160): each decision keeps the assistant's `version`, and the session
@@ -93,6 +99,9 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   live, so work in a worktree.
 
 ## Next
+
+Agreed with Pete on 2026-12-23, before what is below: trust and invalidation of facts in Graphboard, then a model of the people the assistant works with, then a
+catalog of options.
 
 0. **The look-up step in the assistant** (2026-12-22). Cascode #41 to #44 bring operators, a step that starts a sub-agent (`starts:`) and
    the check on operators in use; `morphogen.system` in `repos.yaml` is there since S-344. Measure it in a
