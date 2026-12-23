@@ -18,7 +18,7 @@ graph_images
 [ -n "$(compose --profile graph ps -q --status running graph)" ] || die "the graph is not running; scripts/up.sh graph"
 
 url=http://graph:8120
-calls= mounts=
+calls= mounts= boards=
 # one -v for each, kept a line apart: a path may hold a space
 mount() { mounts="$mounts$1:$2:ro
 "; }
@@ -34,16 +34,19 @@ for what; do
         fi
         mount "$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)" "/src/$n"
         call git "/src/$n" "$name" "$repo"
-      done ;;
+      done
+      boards="$boards projects" ;;
     decisions)
       mount "$ROOT/DECISIONS.md" /src/DECISIONS.md
-      call decisions /src/DECISIONS.md substrate https://github.com/OpenReplicant/Substrate/blob/main/DECISIONS.md ;;
+      call decisions /src/DECISIONS.md substrate https://github.com/OpenReplicant/Substrate/blob/main/DECISIONS.md
+      boards="$boards projects" ;;
     log)
       cognee=$(realpath -m "$(setting COGNEE_HOME "$HOME/.local/share/substrate/cognee")")   # as scripts/up.sh has them
       ledger=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$cognee")/assistant")")/assistant.jsonl
       if [ -f "$ledger" ]; then
         mount "$ledger" /src/assistant.jsonl
-        call ledger /src/assistant.jsonl assistant
+        call ledger /src/assistant.jsonl assistant Pete   # as assistant.exs names both
+        boards="$boards conversations"
       else echo "no log yet: $ledger" >&2; fi ;;
   esac
 done
@@ -63,3 +66,4 @@ GRAPHBOARD_KEY=$(env_value GRAPH_OWNER_KEY); export GRAPHBOARD_KEY   # by name: 
 [ -n "$GRAPHBOARD_KEY" ] || die "no GRAPH_OWNER_KEY in $ENV_FILE"
 "$ENGINE" run --rm --network "${PROJECT}_default" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -e HOME=/tmp -e GRAPHBOARD_KEY "$@" "$image" /app/bin/graphboard eval "$calls"
+for b in $(printf '%s\n' $boards | sort -u); do graph_embed "$b"; done

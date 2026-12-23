@@ -4,7 +4,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graph
-  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, which is to take over from Cognee when it recalls as well.
+  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, which can be the assistant's memory in place of Cognee (S-345).
 spec:
   type: service
   lifecycle: experimental

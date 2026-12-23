@@ -34,6 +34,7 @@ echo "$*" >> "$STUB/args"; { echo "${url##*/}"; cat; } >> "$STUB/sent"
 case $url in
   */say) printf '{"id":3,"state":"answered","reply":"hello","why":null,"took":{"model":"x/y","ms":2400}}\n200' ;;
   */rate) printf '{"message":"no such answer"}\n404' ;;
+  */principals) printf '{"id":"1","key":"gk-1"}' ;;
   *) printf '{}\n200' ;;
 esac
 STUB
@@ -49,6 +50,13 @@ same "/new forgets" "new {}" "$(tail -2 "$tmp/sent" | tr '\n' ' ' | sed 's/ $//'
 same "nothing to rate before an answer, nor after /new" 2 "$(grep -c '^there is no answer yet$' "$tmp/out")"
 grep -q '^no such answer$' "$tmp/out" && grep -q '^/good, /bad, /new or /quit$' "$tmp/out" || { echo "FAIL the client's words:"; cat "$tmp/out"; exit 1; }
 ! grep -qF "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/args" || { echo "FAIL the password was an argument of curl" >&2; exit 1; }
+
+# the assistant in the graph: a key of its own, for one board; the owner's is never an argument
+: > "$tmp/sent"; lib graph_assistant
+same "the assistant's key is kept" gk-1 "$(lib 'env_value GRAPH_ASSISTANT_KEY')"
+same "it may write what was said, and so may what gives it vectors" 2 "$(grep -c '"board":"conversations".*"level":"write".*/access$' "$tmp/args")"
+grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
+! grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/args" || { echo "FAIL the graph's key was an argument of curl" >&2; exit 1; }
 
 # the coder's changes: shown, and on a branch of their own after a yes only
 root="$tmp/root"; mkdir -p "$root/scripts" "$tmp/home"; cp "$here/lib.sh" "$here/changes.sh" "$root/scripts/"

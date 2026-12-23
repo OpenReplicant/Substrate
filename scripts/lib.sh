@@ -72,6 +72,26 @@ morphogen_system() {
   echo "$_dir"
 }
 
+# The graph's API, asked as its owner: PATH and a body in JSON. The key goes through a pipe, never on a command line.
+graph_api() {
+  printf 'header = "Authorization: Bearer %s"\n' "$(env_value GRAPH_OWNER_KEY)" |
+    curl -sSf -K - --json "$2" "http://127.0.0.1:$(setting GRAPH_PORT 8120)/api/$1"
+}
+
+# Passages of BOARD get the vectors that recall finds likeness by, when there is an embedder: Graphboard's step `embed` works
+# only on the boards it may write to
+graph_embed() {
+  [ -z "$(env_value GRAPHBOARD_EMBEDDER_URL)" ] || graph_api access "{\"board\":\"$1\",\"principal\":\"embed\",\"level\":\"write\"}" >/dev/null
+}
+
+# The assistant in the graph (S-345), made once: an agent of its own that reads and writes the board `conversations` and
+# nothing else. Its key is given only this once, and is kept in .env.
+graph_assistant() {
+  graph_api add '{"board":"conversations"}' >/dev/null || return 1
+  graph_api principals '{"name":"assistant","kind":"agent"}' | jq -er .key | env_put GRAPH_ASSISTANT_KEY || return 1
+  graph_api access '{"board":"conversations","principal":"assistant","level":"write"}' >/dev/null && graph_embed conversations
+}
+
 # Cognee's API key (S-250), made once: log in to Cognee at URL as its default user, ask for a key, keep it in .env.
 # The password, the token and the key go through pipes, never on a command line.
 cognee_key() {
