@@ -1,0 +1,37 @@
+{
+ "system": "system:default/substrate",
+ "claims": [
+  {
+   "name": "think-budget-output-length",
+   "file": "claims/arxiv-2612.12635/think-budget-output-length.yaml",
+   "about": "component:default/think-budget",
+   "role": "component:default/thinking-effort",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2612.12635",
+    "title": "Quantized Models That Think Too Long: A Think-Budget Remedy for Speedup Dilution",
+    "url": "https://arxiv.org/abs/2612.12635v1"
+   },
+   "statement": "On a 4-bit Qwen3.6-27B, a limit on thinking and a line in the prompt cut the output by 23.6 % while right answers rose from 162 to 173 of 198.",
+   "status": "predicted",
+   "p_transfer": 0.1
+  },
+  {
+   "name": "tuned-calls-and-tool-content-tokens",
+   "file": "claims/arxiv-2612.02484/tuned-calls-and-tool-content-tokens.yaml",
+   "about": "component:default/tuned-calls-and-tool-content",
+   "role": "component:default/look-up",
+   "source": {
+    "kind": "preprint",
+    "id": "arXiv:2612.02484",
+    "title": "Search-Based Context Engineering for AI Agents: Optimizing Token Usage and Task Performance",
+    "url": "https://arxiv.org/abs/2612.02484v1"
+   },
+   "statement": "With gpt-oss-20b, tuning the prompt, the tool-call limit and how much tools return cut tokens by 5 to 27 % at the same accuracy on three of four sets.",
+   "status": "predicted",
+   "p_transfer": 0.4
+  }
+ ],
+ "seen": 74,
+ "steering": 0
+}

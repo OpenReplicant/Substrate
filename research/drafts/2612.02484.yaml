@@ -1,0 +1,34 @@
+paper: arXiv:2612.02484v1
+read: abstract, setup, results and conclusions (sections 5 to 7)
+claims:
+  - name: tuned-calls-and-tool-content-tokens
+    option:
+      name: tuned-calls-and-tool-content
+      description: Search over the system prompt, the number of tool calls allowed and how much each tool returns, for right answers against tokens.
+    role: look-up
+    location: Abstract; Table 2
+    quote: "Except for HotpotQA, NSGA-II found a solution that significantly reduces token usage (between  5\\%  and  27\\% ) without sacrificing accuracy."
+    claim:
+      statement: With gpt-oss-20b, tuning the prompt, the tool-call limit and how much tools return cut tokens by 5 to 27 % at the same accuracy on three of four sets.
+      metric: weighted tokens for a question
+      better: lower
+      value: null
+      baseline: {name: "a ReAct agent with standard settings", value: null}
+      finding: better
+      runs: 5
+      cases: null
+      reporting: self
+    conditions:
+      models: [{name: gpt-oss-20b, size: 20B}]
+      dataset: {name: "FEVER, CREAK, HotpotQA, MuSiQue", size: "240 test questions each"}
+      method: NSGA-II over prompt, call limit and tool parameters; Wikipedia tools; paired bootstrap on a test set
+      unstated: [seconds, hardware]
+    prediction:
+      p_transfer: 0.4
+      reason: >-
+        The size of the model and the task (find, then answer) are near ours, and the gain does not depend on training. But ours counts seconds, on a
+        machine where reading is slow, our settings were already changed by hand several times, and on the two sets with several steps the settings that saved most lost accuracy.
+    trial:
+      plan: questions/look-up-in-a-minute.yaml, answers short-results and step-budget; it holds when one is a sixth faster and loses at most 6 of 100 right answers.
+      cost_hours: 8
+      needs: [Kaggle's GPUs, or a night of this machine]

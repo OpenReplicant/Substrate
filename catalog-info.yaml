@@ -160,3 +160,9 @@ apiVersion: backstage.io/v1alpha1
 kind: Location
 metadata: {name: graph}
 spec: {targets: [./catalog/graph.yaml]}
+---
+# What its parts are for, and the conditions here: what the research loop looks for options for (S-349)
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata: {name: roles}
+spec: {targets: [./catalog/roles.yaml, ./catalog/found.yaml]}
