@@ -1,0 +1,44 @@
+# What the assistant's parts are for, as roles that something else could fill (Morphogen's skills `catalog` and `research-loop` look for options for
+# them), and the conditions that a paper's claim is compared with. The parts themselves are in assistant.yaml, what may vary in assistant.sysml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: look-up
+  description: 'The role: find an answer in the files and in memory, and say where it is from. Now the reader, a sub-agent in place. It should take 60 seconds or less.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: context-management
+  description: 'The role: choose what a model reads before each step: how long a tool result may be, what is dropped or shortened, and when. Now fixed lengths, in Cascode.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: thinking-effort
+  description: 'The role: decide how long the model thinks before a step. Now "low", always.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: model-serving
+  description: 'The role: run the chat model on this machine, fast enough and from its first call on. Now llama.cpp, with the experts in RAM.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata: {name: qwen4-35b-a3b-iq3-s, description: 'The chat model: Qwen4 35B-A3B, 3 bits (S-288).'}
+spec: {type: model, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata: {name: llama-cpp-b12973, description: 'The model server, one request at a time; with the GPU to itself about 190 tokens a second read and 17 to 30 written.'}
+spec: {type: engine, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata: {name: gtx-1070, description: 'The GPU: 8 GB, Pascal; beside it 8 cores and 32 GB of RAM.'}
+spec: {type: hardware, owner: group:default/openreplicant, system: substrate}

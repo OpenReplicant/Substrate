@@ -1,0 +1,38 @@
+#!/bin/sh
+# Run a question's trial on Kaggle's two T4 (30 hours a week are free), in a private notebook; see README.md beside this.
+#
+#   trials/kaggle/push.sh data                              # once: the assistant's image and the look-up questions, as a private dataset
+#   trials/kaggle/push.sh try [N]                           # the trial's script on N questions (2), to see that it works there
+#   trials/kaggle/push.sh run QUESTION                      # the registered question's one run
+#   trials/kaggle/push.sh get QUESTION                      # its run into questions/runs/, once it is there
+#
+# The commit has to be on GitHub: the job takes the repository from there. MORPHOGEN: the commit of Morphogen whose `questions` runs it.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd)
+user=${KAGGLE_USER:-$(kaggle config view 2>/dev/null | sed -n 's/^- username: //p')}
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+send() {   # NAME QUESTION ONLY
+  commit=$(git -C "$root" rev-parse HEAD)
+  [ -n "$(git -C "$root" branch -r --contains "$commit")" ] || { echo "push $commit to GitHub first" >&2; exit 1; }
+  sed -e "s/@COMMIT@/$commit/" -e "s/@MORPHOGEN@/${MORPHOGEN:?a commit of Morphogen}/" -e "s/@QUESTION@/$2/" -e "s/@ONLY@/$3/" "$here/job.sh" > "$tmp/job"
+  # Kaggle runs Python or R; this one line of it starts the shell
+  printf 'import subprocess, sys\nsys.exit(subprocess.run(["bash", "-c", %s]).returncode)\n' "$(jq -Rsa . "$tmp/job")" > "$tmp/run.py"; rm "$tmp/job"
+  jq -n --arg id "$user/$1" --arg title "$1" --arg data "$user/substrate-look-up" '{id: $id, title: $title, code_file: "run.py", language: "python",
+    kernel_type: "script", is_private: "true", enable_gpu: "true", enable_internet: "true", dataset_sources: [$data], kernel_sources: []}' > "$tmp/kernel-metadata.json"
+  kaggle kernels push -p "$tmp" --accelerator NvidiaTeslaT4 -t 42000
+}
+
+case ${1:-} in
+  data)
+    . "$root/scripts/lib.sh"
+    image=${LOOKUP_IMAGE:-$("$ENGINE" inspect substrate-morphogen-1 --format '{{.ImageName}}')} c=$("$ENGINE" create "$image")
+    "$ENGINE" export "$c" | gzip > "$tmp/morphogen-image.bin"; "$ENGINE" rm "$c" >/dev/null
+    tar -C "${LOOKUP_HOME:-$HOME/.local/share/substrate-judge/assistant-lookup}" -czf "$tmp/lookup.bin" corpus practice/cases.json
+    jq -n --arg id "$user/substrate-look-up" '{id: $id, title: "substrate look-up", licenses: [{name: "other"}]}' > "$tmp/dataset-metadata.json"
+    if kaggle datasets status "$user/substrate-look-up" >/dev/null 2>&1; then kaggle datasets version -p "$tmp" -m "${image##*:}"; else kaggle datasets create -p "$tmp"; fi ;;
+  try) send substrate-try "" "${2:-2}" ;;
+  run) grep -q '^  registered:' "$root/questions/$2.yaml" || { echo "register $2 first" >&2; exit 1; }; send "substrate-$2" "$2" "" ;;
+  get) mkdir -p "$root/questions/runs"; kaggle kernels output "$user/substrate-$2" -p "$tmp" >/dev/null; cp -r "$tmp/runs/$2" "$root/questions/runs/" ;;
+  *) sed -n '2,10p' "$0" >&2; exit 2 ;;
+esac

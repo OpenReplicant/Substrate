@@ -1,0 +1,24 @@
+# What the research loop looks for in papers: only open questions about the assistant itself (questions/), one topic each.
+system: system:default/substrate
+owner: group:default/openreplicant
+against: [resource:default/qwen4-35b-a3b-iq3-s, resource:default/llama-cpp-b12973, resource:default/gtx-1070]
+conditions: >-
+  One local model, Qwen4 35B-A3B at 3 bits, on llama.cpp with a GTX 1070 (8 GB) and the experts in RAM: about 190 tokens a second read, 17 to 30
+  written, one request at a time. So what is read costs as much time as what is written, unlike with a hosted model. The tasks are look-ups in some
+  hundred files of documentation, decisions and code, 5 to 10 model calls each. Nothing is trained; labels are 32 practice questions with a key.
+topics:
+  - name: what-a-step-reads
+    question: How much of a tool's result, and of earlier ones, must an agent's model read to find an answer, and what does shortening cost in right answers?
+    roles: [context-management, look-up]
+    terms: [observation masking, context compression for agents, tool output truncation, agent context management, context engineering, context pruning, trajectory reduction, trajectory compression]
+    categories: [cs.CL, cs.AI, cs.SE, cs.LG]
+  - name: fewer-steps
+    question: How does an agent find something in files with fewer steps?
+    roles: [look-up]
+    terms: [agentic search, agentic retrieval, code localization, repository search agent, parallel tool calls, early stopping of agents]
+    categories: [cs.CL, cs.AI, cs.IR, cs.SE]
+  - name: thinking
+    question: Does thinking help an agent's single steps, and when can it be left out?
+    roles: [thinking-effort]
+    terms: [reasoning effort, thinking budget, overthinking, adaptive thinking]
+    categories: [cs.CL, cs.AI]
