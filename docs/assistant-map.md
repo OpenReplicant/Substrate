@@ -1,54 +1,82 @@
-# The assistant, mapped (2026-12-21)
+# The assistant, mapped
 
-The map is [catalog/assistant.yaml](../catalog/assistant.yaml), named by [catalog-info.yaml](../catalog-info.yaml). It holds
-only what we can change here, or measure to decide a change (S-336). It was made from the files and the ledger's kinds,
-times and counts, with the stack down; no message was read, and nothing was run to measure it.
+The map is [catalog/assistant.sysml](../catalog/assistant.sysml): a SysML v2 model, with a small part of that language, made on
+2026-12-22 from the configuration, the decisions and the tests (S-342). It holds only what we can change here, or measure to
+decide a change (S-336). It begins with what may vary. [catalog/assistant.yaml](../catalog/assistant.yaml) says the same parts
+to Morphogen's judge, which reads Backstage files; until one is made from the other, change both.
 
-## What it is for, and what we know
+It is checked with OpenSysML 0.14.1 (Apache-2.0), which found nine errors in the first draft. After a change, from the repository's root:
 
-| Measure (`assistant.exs`) | Target | Seen so far |
+```sh
+podman run --rm --network none --read-only --cap-drop ALL -v "$PWD/catalog:/work:ro" -w /work --entrypoint sysml \
+  docker.io/openmbee/opensysml@sha256:e707ee11b4440fdea0630abb63963d1b40933cbe199af7192a37a3e829991d5b -validate assistant.sysml
+```
+
+It was tried first on three questions that the Backstage files could not answer.
+
+## 1. What may vary
+
+A star is what runs on this machine. "Alone" is whether it can be changed without opening another part's settings.
+
+| Choice | Options | Alone |
 | --- | --- | --- |
-| Result: Pete's word on it | none | look-ups 15 of 16 right, in a scratch copy (S-334); nothing from real use |
-| Time to the answer | none | a plain reply 2.5 s, a look-up 57 s (median), in the same trial; the coder 3 to 14 minutes a job |
-| Cost, dollars a message | none | 0, all models are local |
+| The assistant's prompt | long\*, short, long with examples | yes |
+| How long it thinks first | none, low\*, high, xhigh | no |
+| Which tools wait for a yes | none\*, handing over, the web | yes |
+| The reader's prompt | current\*, search wide | yes |
+| The web | off\*, researcher | yes |
+| Memory | Cognee\*, Graphboard (being built) | no |
+| The coder | Qwen Code\*, OpenCode | yes |
+| The chat model | Qwen4 35B-A3B\* | yes |
+| How the model server runs it | beside the decider, experts in RAM, GPU to itself\* | yes |
+| The decision model | off\*, on the GPU, on the CPU | yes |
+| Where Morphogen runs | container\*, host | yes |
 
-## What may vary
+- **The chat model has one option**, so it is a choice in name only. Everything waits on it, so other options are worth finding.
+- **Two of the four levels of thinking were never measured.**
+- **Ten numbers have a value and no range** (steps, tokens, context, time). Nobody has said how far they may go, so none can be
+  tuned; six of the ten sit in `assistant.exs` with other parts' settings.
+- **One pair excludes the other**: the decision model on the GPU, and the chat model with the GPU to itself.
 
-| Part | Where | Can it be changed and judged alone? |
-| --- | --- | --- |
-| Prompt | `deploy/assistant/prompt.md` | yes, once there are cases |
-| Model, caps | `deploy/recipes.json` | yes, once there are cases |
-| Coder's prompt and settings | `deploy/coder/` | yes, once there are cases |
-| Reader's prompt | `deploy/assistant/reader.md` (S-337) | yes, on the look-up cases |
-| Reader's caps, memory, researcher, hand-over to the coder | all in `deploy/assistant/assistant.exs` | no: one file holds them all |
-| Model server's settings (threads, cache, context) | `LOCAL_LLM_ARGS` in `.env` | no: not in git, so no candidate can carry them |
+## 2. What flows through the gateway
 
-## What the map shows, as work
+| From | What | With | To |
+| --- | --- | --- | --- |
+| the assistant | calls for private tasks | the private key | the chat model here |
+| the assistant | calls for tasks marked not private | the open key | the chat model here; NVIDIA's models could be reached |
+| the coder | calls about code | the coder's key | the chat model here |
+| the gateway | a trace of each call, without content | | the collector, then Morphogen |
 
-As drawn on the morning of 2026-12-21. Since then (S-337): look-up cases exist and are kept outside the repository, with their
-runner in `cases/lookup/` (1); slow answers are watched, and become a work item (2); the reader's prompt has a file of its own
-(4). No part has a `run` yet, so nothing is judged.
+The open key's way outside is there and unused: `recipes.json` has only the profile "local only".
 
-1. **No test cases are kept.** S-333 and S-334 were measured on about 30 messages and 8 look-ups, in a scratch copy; the cases
-   are not in this repository or Cascode's. So no change to the prompt, reader or model can be compared with those results.
-   Everything below waits on this.
-2. **No measure has a target, and none is watched.** Morphogen watches one thing, the gateway's share of errors
-   (`kpis.json`). A slow or wrong assistant raises nothing.
-3. **There is no real use to learn from.** The ledger holds five messages, all from 2026-12-20 before 07:08, and the present
-   design (S-331) was committed at 07:51.
-4. **Four parts share one file,** so the reader, the likeliest thing to tune, cannot be changed without opening the rest.
-5. **One model serves everyone, one request at a time** (`-np 1`): the assistant waits while a sub-agent thinks. This looks
-   like the limit on time, but that is inferred, not measured.
-6. **One interface of 15 has a test here** (`coder-changes`, and only the side that takes the patch). Cascode's own tests are
-   not counted.
+## 3. What it must do, and which of it is tested
+
+15 requirements. Eleven have a test, two of those since this map showed they had none (`scripts/tests/check_promises.sh`: the
+private key and the coder's reach local models only; the coder has no way out but the gateway). Four have none:
+
+- an answer marked bad is not kept as memory;
+- each model call of the assistant and the coder goes through the gateway;
+- each decision keeps the version that made it;
+- it works in compose and on the host alike (only the compose files are checked, not a run).
+
+**One has a test and does not pass it:** an answer in 60 seconds or less. In the last baseline 17 of 32 look-ups were in time,
+with a median of 50 s. And "a look-up's answer is right" has a test but no target: 28 of 32, and nobody has said what is enough.
+
+## 4. What stops when something stops
+
+The model states what cannot do its work without what (`dependency`). Loaded into Graphboard (`bin/graphboard-load URL sysml model.json`), it answers by
+following `depends_on` and `part_of` inwards from a part:
+
+| Stops | And with it |
+| --- | --- |
+| the model server | the chat model, the gateway, the assistant with its reader, the coder, the page |
+| the gateway | the assistant with its reader, the coder, the page |
+| the collector | the watching; nobody notices in a conversation |
+
+The assistant answers without memory and without the coder, so those are not among its dependencies.
 
 ## Questions for Pete
 
 - What must the assistant be good at first: look-ups, handing over code, or conversation?
-- How long may a look-up take before it is a failure?
-- May the test cases use your real questions, or only made-up ones?
-
-## What the format could not say
-
-- Whether a goal is intended, observed or still open: `spec.morphogen` has no field for it, so it is in the tables above.
-- A setting that lives in `.env` or in an Elixir file: `change` takes settings in Python, YAML, JSON and TOML only.
+- How many look-ups must be right, and how many in time?
+- How far may the caps go? A range for steps and context is what lets them be tuned.
