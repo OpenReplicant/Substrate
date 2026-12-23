@@ -26,7 +26,15 @@ spec:
     says: With 16 GB of swap instead of 0.5 GB it does not come back in ordinary use.
     p: 0.5
     because: The swap was full, so only the pages of files could be given up when memory was wanted, and the model
-      is the largest file. Pete makes it larger anyway, and it costs nothing.
+      is the largest file. Pete makes it larger anyway, and it costs nothing. (Later that day, with 16 GB: 755 tokens were read at 24 a second at 14:34,
+      while test suites ran, and 232 at 24 a second at 14:38. So it can come back.)
+    by: Claude Opus 5.6
+  - name: smaller-prompt-store
+    says: With llama.cpp's store of earlier prompts limited to 2 GB (--cache-ram 2048) it does not come back in ordinary use.
+    p: 0.45
+    because: 'The server keeps earlier prompts in memory, up to 8 GB when nothing is said, and nobody here chose that. On 2026-12-23 at 15:20 it held
+      6.2 GB of its own, and of the 19.6 GB of the model''s first file 16.3 GB were in memory. An entry took 0.8 to 1.8 GB, so 2 GB still hold
+      the conversation that a sub-agent or the coder puts aside. But other programs want memory too.'
     by: Claude Opus 5.6
   - name: held-in-memory
     says: With the mapped file locked in memory (--load-mode mlock) the first answer after other work reads its
