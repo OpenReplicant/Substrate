@@ -26,7 +26,7 @@ spec:
     says: With 16 GB of swap instead of 0.5 GB it does not come back in ordinary use.
     p: 0.5
     because: The swap was full, so only the pages of files could be given up when memory was wanted, and the model
-      is the largest file. Pete makes it larger anyway, and it costs nothing. (Later that day, with 16 GB: 755 tokens were read at 24 a second at 14:34,
+      is the largest file. Pete makes it larger anyway, and it costs nothing. (Later that day, with 16 GB, 755 tokens were read at 24 a second at 14:34,
       while test suites ran, and 232 at 24 a second at 14:38. So it can come back.)
     by: Claude Opus 5.6
   - name: smaller-prompt-store
