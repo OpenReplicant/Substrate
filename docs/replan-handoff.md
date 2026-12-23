@@ -93,7 +93,7 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 ## Next
 
 0. **The look-up step in the assistant** (2026-12-22). Cascode #41 to #44 bring operators, a step that starts a sub-agent (`starts:`) and
-   the check on operators in use; Morphogen #164 moves its pin there, then `morphogen.system` in `repos.yaml` follows. Measure it in a
+   the check on operators in use; `morphogen.system` in `repos.yaml` is there since S-344. Measure it in a
    scratch copy first, with passages found by small models as the reader's head start. Then the test at the end of `the-whole.md`.
 1. **Morphogen, reshaped before the pilot** (Pete: "morphogen is probably the fast path to income"; "it needs to be built
    out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
