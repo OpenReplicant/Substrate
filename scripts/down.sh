@@ -1,9 +1,10 @@
 #!/bin/sh
-# Stop the stack, wherever Morphogen runs. Data stays; `scripts/down.sh --volumes` deletes the gateway's call log (asks first).
+# Stop the stack, wherever Morphogen runs. Data stays; `scripts/down.sh --volumes` deletes the gateway's call log and the
+# graph (asks first).
 set -eu
 . "$(dirname "$0")/lib.sh"
 if [ "${1:-}" = --volumes ]; then
-  printf '%s' "Delete the gateway's call log? Type yes: "
+  printf '%s' "Delete the gateway's call log and the graph? Type yes: "
   read -r answer
   [ "$answer" = yes ] || { echo "Kept."; exit 1; }
 fi

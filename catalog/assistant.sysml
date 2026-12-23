@@ -181,6 +181,15 @@ package Assistant {
         flow patches of Patch from coder.jobs to assistant.jobs;
         flow searches of WebQuestion from assistant.searches to webTools.ask;
 
+        // ---- what cannot do its work without what. The assistant answers without memory and without the coder, so those are not here
+        dependency from page to assistant;
+        dependency from assistant to gateway, morphogen;
+        dependency from coder to gateway;
+        dependency from gateway to chatModel;
+        dependency from chatModel to modelServer;
+        dependency from assistant::web to webTools;
+        dependency from morphogen::watch to collector;
+
         // at the edge: not ours to change
         ref part page { port chat; }
         ref part nim { doc /* NVIDIA's models, outside; no recipe names one */ port ask; }

@@ -3,7 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-for n in $(grep -oE '^[A-Z][A-Z0-9_]*' "$here/../.env.example") SUBSTRATE_ENV_FILE; do unset "$n"; done
+for n in $(grep -oE '^[A-Z][A-Z0-9_]*' "$here/../.env.example") SUBSTRATE_ENV_FILE COMPOSE_PROJECT_NAME; do unset "$n"; done
 export SUBSTRATE_ENV_FILE="$tmp/.env"
 same() { [ "$2" = "$3" ] || { printf 'FAIL %s\n  want: %s\n  got:  %s\n' "$1" "$2" "$3" >&2; exit 1; }; }
 lib() { sh -c '. "$0"; '"$1" "$here/lib.sh"; }   # a line of shell with lib.sh
@@ -70,10 +70,27 @@ same "and leaves the checkout alone" "mine M a" "$(cat "$root/a") $(git status -
 ! echo yes | changes 8 > /dev/null 2>&1 || { echo "FAIL a repository that is not ours was taken" >&2; exit 1; }
 # the backup: encrypted, read back, put back only where there is nothing, and refused while the stack runs
 b="$tmp/b"; mkdir -p "$b/root/scripts" "$b/out" "$b/home/cognee/system" "$b/home/cognee/data" "$b/home/assistant" "$b/bin"
-cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; echo secret-word > "$b/pass"
+cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; cp "$here/../repos.yaml" "$b/root/"; mkdir -p "$b/root/deploy/graph"; cp "$here/../deploy/graph/restore.sql" "$b/root/deploy/graph/"; echo secret-word > "$b/pass"
 echo graph > "$b/home/cognee/system/db"; echo text > "$b/home/cognee/data/t"; echo row > "$b/home/assistant/assistant.jsonl"; echo no > "$b/home/cognee/.env"
 printf 'COGNEE_HOME=%s\nCOGNEE_PASSWORD=pw-in-env\n' "$b/home/cognee" > "$b/root/.env"
-printf '#!/bin/sh\n[ ! -e "%s/up" ] || echo substrate-cognee-1\n' "$b" > "$b/bin/podman"; printf '#!/bin/sh\nexit 3\n' > "$b/bin/systemctl"; chmod +x "$b/bin/"*
+# a stand-in for podman: $b/volume is the graph's volume and what is in it, $b/db says its database runs
+cat > "$b/bin/podman" <<STUB
+#!/bin/sh
+case "\$*" in
+  ps\ *) [ ! -e "$b/up" ] || echo substrate-cognee-1 ;;
+  volume\ inspect\ substrate_graph-data) [ -e "$b/volume" ] ;;
+  volume\ rm\ substrate_graph-data) mv "$b/volume" "$b/removed" ;;
+  *\ up\ *\ graph-db) touch "$b/volume" "$b/db" ;;
+  *\ rm\ -sf\ graph-db) rm -f "$b/db" ;;
+  *\ pg_dumpall\ *) echo 'CREATE ROLE theirs;' ;;
+  *\ pg_dump\ *) [ -e "$b/db" ] && cat "$b/volume" ;;
+  *\ psql\ *ON_ERROR_STOP*) cat > "$b/reindexed" ;;
+  *\ psql\ *) cat > "$b/roles" ;;
+  *\ pg_restore\ *) [ ! -e "$b/broken" ] && [ -e "$b/db" ] && cat > "$b/volume" ;;
+  *) echo "podman stand-in: \$*" >&2; exit 1 ;;
+esac
+STUB
+printf '#!/bin/sh\nexit 3\n' > "$b/bin/systemctl"; chmod +x "$b/bin/"*
 backup() { ( unset ASSISTANT_HOME; SUBSTRATE_ENV_FILE="$b/root/.env" PATH="$b/bin:$PATH" GNUPGHOME="$b/gnupg" BACKUP_PASSPHRASE_FILE="$b/pass" "$b/root/scripts/backup.sh" "$@" ); }
 mkdir -m 700 "$b/gnupg"; touch "$b/up"
 ! backup "$b/out" 2> /dev/null || { echo "FAIL a running stack was backed up" >&2; exit 1; }
@@ -88,5 +105,18 @@ diff -r "$b/was" "$b/home" && cmp "$b/env" "$b/root/.env" || { echo "FAIL not re
 same "the folder for copies is gone" "" "$(ls -A "$b/root/.state")"
 rm -rf "$b/home"; head -c 300 "$file" > "$b/cut"
 ! backup --restore "$b/cut" 2> /dev/null && [ ! -e "$b/home" ] || { echo "FAIL half a file was restored" >&2; exit 1; }
+# with a graph: its database is dumped through its container and put back into a volume of its own only
+backup --restore "$file" > /dev/null; echo graph-rows > "$b/volume"; backup "$b/out" > /dev/null
+file2=$(find "$b/out" -type f ! -path "$file")
+same "the database is stopped again" no "$([ -e "$b/db" ] && echo yes || echo no)"
+mv "$b/home" "$b/home-before-graph"
+! backup --restore "$file2" 2> /dev/null && [ ! -e "$b/home" ] || { echo "FAIL a graph was written over" >&2; exit 1; }
+mv "$b/volume" "$b/old-volume"; touch "$b/broken"
+! backup --restore "$file2" 2> /dev/null && [ ! -e "$b/home" ] && [ ! -e "$b/volume" ] && [ ! -e "$b/db" ] ||
+  { echo "FAIL a graph that did not restore left something" >&2; exit 1; }
+mv "$b/broken" "$b/mended"; backup --restore "$file2" > /dev/null
+same "the graph is back, its roles first, its database stopped" "graph-rows CREATE ROLE theirs; no" \
+  "$(cat "$b/volume") $(cat "$b/roles") $([ -e "$b/db" ] && echo yes || echo no)"
+cmp "$b/reindexed" "$here/../deploy/graph/restore.sql" || { echo "FAIL pgGraph was not registered again" >&2; exit 1; }
 gpgconf --homedir "$b/gnupg" --kill all 2> /dev/null || true
 echo "scripts tested"

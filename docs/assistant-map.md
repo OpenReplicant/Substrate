@@ -12,7 +12,7 @@ podman run --rm --network none --read-only --cap-drop ALL -v "$PWD/catalog:/work
   docker.io/openmbee/opensysml@sha256:e707ee11b4440fdea0630abb63963d1b40933cbe199af7192a37a3e829991d5b -validate assistant.sysml
 ```
 
-It was tried on three questions that the Backstage files could not answer.
+It was tried first on three questions that the Backstage files could not answer.
 
 ## 1. What may vary
 
@@ -61,6 +61,19 @@ private key and the coder's reach local models only; the coder has no way out bu
 
 **One has a test and does not pass it:** an answer in 60 seconds or less. In the last baseline 17 of 32 look-ups were in time,
 with a median of 50 s. And "a look-up's answer is right" has a test but no target: 28 of 32, and nobody has said what is enough.
+
+## 4. What stops when something stops
+
+The model states what cannot do its work without what (`dependency`). Loaded into Graphboard (`bin/graphboard-load URL sysml model.json`), it answers by
+following `depends_on` and `part_of` inwards from a part:
+
+| Stops | And with it |
+| --- | --- |
+| the model server | the chat model, the gateway, the assistant with its reader, the coder, the page |
+| the gateway | the assistant with its reader, the coder, the page |
+| the collector | the watching; nobody notices in a conversation |
+
+The assistant answers without memory and without the coder, so those are not among its dependencies.
 
 ## Questions for Pete
 

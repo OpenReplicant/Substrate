@@ -3,7 +3,7 @@
 # With MORPHOGEN_ON=host in .env, Morphogen runs on this machine, as a unit of your own systemd, and the rest in containers.
 #
 #   scripts/up.sh                # all the assistant needs; then scripts/assistant.sh
-#   scripts/up.sh SERVICE...     # and these: decider
+#   scripts/up.sh SERVICE...     # and these: decider, graph
 set -eu
 . "$(dirname "$0")/lib.sh"
 sh "$ROOT/scripts/settings.sh"
@@ -19,11 +19,12 @@ COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
 ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
 mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder"
 chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder"
-COGNEE_REF=$(part_field cognee checked) GRAPHBOARD_REF=$(part_field graphboard checked)
+COGNEE_REF=$(part_field cognee checked)
+graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF GRAPHBOARD_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
@@ -41,7 +42,7 @@ for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' prof
 # those made from another configuration (compose labels each with its hash) are made anew, and all others are kept
 compose_up() {
   want=$(compose "$@" config --hash '*')
-  have=$("$ENGINE" ps -a --filter label=com.docker.compose.project=substrate \
+  have=$("$ENGINE" ps -a --filter label=com.docker.compose.project="$PROJECT" \
     --format '{{index .Labels "com.docker.compose.service"}} {{index .Labels "com.docker.compose.config-hash"}}')
   changed=$(printf '%s\n--\n%s\n' "$want" "$have" |
     awk '$1 == "--" { h = 1; next } !h { w[$1] = $2; next } $1 in w && w[$1] != $2 { print $1 }')
@@ -93,4 +94,6 @@ if [ "$MORPHOGEN_ON" = host ]; then
   done
 fi
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
+[ -z "$(compose --profile graph ps -q --status running graph)" ] ||
+  echo "the graph is at http://127.0.0.1:$(setting GRAPH_PORT 8120) (the key is GRAPH_OWNER_KEY in .env); scripts/graph-load.sh reads the projects into it"
 echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is DESKTOP_PASSWORD in .env); scripts/assistant.sh is the terminal's"

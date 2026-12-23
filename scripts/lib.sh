@@ -28,6 +28,7 @@ case "$ENGINE" in docker|podman) ;; *) echo "CONTAINER_ENGINE must be docker or 
 MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
 case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
 UNIT=substrate-morphogen.service   # Morphogen on the host: a unit of your own systemd
+PROJECT=$(setting COMPOSE_PROJECT_NAME substrate)   # as compose names it, and its containers, network and volumes
 
 compose() {
   # one container at a time (S-269): Podman 4.9, creating several keep-id containers at once, gave some a user
@@ -42,6 +43,14 @@ part_field() { awk -v n="$1:" -v f="$2:" '$1==n{m=1;next} m&&/^[a-z]/{exit} m&&$
 
 # a part's clone in repos/, made when missing
 clone() { [ -d "$ROOT/repos/$1/.git" ] || git clone -q "$(part_field "$1" url)" "$ROOT/repos/$1" >&2; }
+
+# The graph's two images, from Graphboard at repos.yaml's pin and named by it, so that a new pin is a new image
+graph_images() {
+  GRAPHBOARD_REF=$(part_field graphboard checked)
+  GRAPH_IMAGE=localhost/substrate-graph:$(echo "$GRAPHBOARD_REF" | cut -c1-12)
+  GRAPH_DB_IMAGE=localhost/substrate-graph-db:$(echo "$GRAPHBOARD_REF" | cut -c1-12)
+  export GRAPHBOARD_REF GRAPH_IMAGE GRAPH_DB_IMAGE
+}
 
 # For MORPHOGEN_ON=host: Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on this machine as a
 # release (compose builds its own, for Alpine: deploy/morphogen/Containerfile). Needs mix (Elixir 1.18.4 on OTP 27.3.4)
