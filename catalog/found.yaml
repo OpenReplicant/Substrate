@@ -1,0 +1,37 @@
+# The options the research loop found (morphogen.research catalog writes this file; edit the claims, not this).
+# Each lists its claim files in spec.morphogen.evaluation.evidence.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: think-budget
+  description: Force the end of thinking at a set number of tokens, and tell the model in the prompt not to check
+    again.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/thinking-effort
+    docs:
+      url: https://arxiv.org/abs/2612.12635v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2612.12635/think-budget-output-length.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: tuned-calls-and-tool-content
+  description: Search over the system prompt, the number of tool calls allowed and how much each tool returns, for
+    right answers against tokens.
+spec:
+  type: method
+  lifecycle: candidate
+  owner: group:default/openreplicant
+  morphogen:
+    fills: component:default/look-up
+    docs:
+      url: https://arxiv.org/abs/2612.02484v1
+    evaluation:
+      evidence:
+      - claims/arxiv-2612.02484/tuned-calls-and-tool-content-tokens.yaml

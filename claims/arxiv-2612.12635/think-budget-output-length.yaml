@@ -1,0 +1,70 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: think-budget-output-length
+  description: On a 4-bit Qwen3.6-27B, a limit on thinking and a line in the prompt cut the output by 23.6 % while
+    right answers rose from 162 to 173 of 198.
+spec:
+  about: component:default/think-budget
+  role: component:default/thinking-effort
+  source:
+    kind: preprint
+    title: 'Quantized Models That Think Too Long: A Think-Budget Remedy for Speedup Dilution'
+    id: arXiv:2612.12635
+    url: https://arxiv.org/abs/2612.12635v1
+    version: v1
+    location: Section 5.2
+    read: abstract, the diagnosis, setup and results (sections 3 to 5)
+    quote: Relative to the W4A4 baseline, Think-Budget + No-Rep reduces mean output length by 23.6%, from 9,924
+      to 7,578 tokens per question
+    quote_location: 'arXiv HTML #S5.SS1.SSS0.Px5.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 703cc6a37a3d) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: On a 4-bit Qwen3.6-27B, a limit on thinking and a line in the prompt cut the output by 23.6 % while
+      right answers rose from 162 to 173 of 198.
+    metric: output tokens for a question
+    better: lower
+    value: 7578
+    baseline:
+      name: the same quantized model without limit
+      value: 9924
+    finding: better
+    effect_size:
+      value: 0.236
+      kind: relative
+    runs: 1
+    cases: 198
+    reporting: self
+  conditions:
+    models:
+    - name: Qwen3.6-27B
+      size: 27B
+    dataset:
+      name: GPQA
+      size: 198 questions
+    method: greedy decoding; weights and activations in 4 bits
+    unstated:
+    - hardware for the length measurements
+  assessments:
+  - system: system:default/substrate
+    against:
+    - resource:default/qwen4-35b-a3b-iq3-s
+    - resource:default/llama-cpp-b12973
+    - resource:default/gtx-1070
+    status: predicted
+    prediction:
+      p_transfer: 0.1
+      reason: Our model thinks at "low", some 40 characters before a step, so there is hardly anything to cut; the
+        paper's gain is on traces of thousands of tokens. It would matter if thinking at "high" were used.
+      by: research-loop draft (Claude Opus 5.6, Claude Code); not yet reviewed by the owner
+      date: '2026-12-23'
+      before_outcome: true
+    trial:
+      plan: Only if a question shows that more thinking gives more right answers; then the same trial with a limit
+        on thinking.
+      cost_hours: 4
+      needs:
+      - a use for high thinking
+    date: '2026-12-23'

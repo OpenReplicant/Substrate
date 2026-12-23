@@ -1,0 +1,70 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: tuned-calls-and-tool-content-tokens
+  description: With gpt-oss-20b, tuning the prompt, the tool-call limit and how much tools return cut tokens by
+    5 to 27 % at the same accuracy on three of four sets.
+spec:
+  about: component:default/tuned-calls-and-tool-content
+  role: component:default/look-up
+  source:
+    kind: preprint
+    title: 'Search-Based Context Engineering for AI Agents: Optimizing Token Usage and Task Performance'
+    id: arXiv:2612.02484
+    url: https://arxiv.org/abs/2612.02484v1
+    version: v1
+    location: Abstract; Table 2
+    read: abstract, setup, results and conclusions (sections 5 to 7)
+    quote: Except for HotpotQA, NSGA-II found a solution that significantly reduces token usage (between  5\%  and  27\%
+      ) without sacrificing accuracy.
+    quote_location: 'arXiv HTML #S6.p6.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 9b1d067e36c7) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: With gpt-oss-20b, tuning the prompt, the tool-call limit and how much tools return cut tokens by
+      5 to 27 % at the same accuracy on three of four sets.
+    metric: weighted tokens for a question
+    better: lower
+    value: null
+    baseline:
+      name: a ReAct agent with standard settings
+      value: null
+    finding: better
+    runs: 5
+    cases: null
+    reporting: self
+  conditions:
+    models:
+    - name: gpt-oss-20b
+      size: 20B
+    dataset:
+      name: FEVER, CREAK, HotpotQA, MuSiQue
+      size: 240 test questions each
+    method: NSGA-II over prompt, call limit and tool parameters; Wikipedia tools; paired bootstrap on a test set
+    unstated:
+    - seconds
+    - hardware
+  assessments:
+  - system: system:default/substrate
+    against:
+    - resource:default/qwen4-35b-a3b-iq3-s
+    - resource:default/llama-cpp-b12973
+    - resource:default/gtx-1070
+    status: predicted
+    prediction:
+      p_transfer: 0.4
+      reason: The size of the model and the task (find, then answer) are near ours, and the gain does not depend
+        on training. But ours counts seconds, on a machine where reading is slow, our settings were already changed
+        by hand several times, and on the two sets with several steps the settings that saved most lost accuracy.
+      by: research-loop draft (Claude Opus 5.6, Claude Code); not yet reviewed by the owner
+      date: '2026-12-23'
+      before_outcome: true
+    trial:
+      plan: questions/look-up-in-a-minute.yaml, answers short-results and step-budget; it holds when one is a sixth
+        faster and loses at most 6 of 100 right answers.
+      cost_hours: 8
+      needs:
+      - Kaggle's GPUs
+      - or a night of this machine
+    date: '2026-12-23'

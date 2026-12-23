@@ -57,6 +57,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   message, the right exchange for 69 of 100 against 53. Pete switched this machine on 2026-12-23; the default is still Cognee.
 - **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
   `morphogen/questions.py` (#168). One is open: the slow first answer; its fix waits for a time when the model may be stopped.
+- **The assistant as the research loop's subject** (S-349): its roles are in `catalog/roles.yaml`, what is looked for in papers in `research/watch.yaml`, what
+  they claim in `claims/`. The first question with a trial is `questions/look-up-in-a-minute.yaml`; a long trial runs on Kaggle (`trials/kaggle/`).
 - **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an
   expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
   `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two
