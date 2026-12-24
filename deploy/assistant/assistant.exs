@@ -62,6 +62,24 @@ table = recipes |> File.read!() |> JSON.decode!()
 recipe = fn class -> Map.update!(table, "classes", &Map.take(&1, [class])) end
 state = env.("ASSISTANT_HOME")
 
+# the values that shape an answer and are worth trying others of: data in a file, so that a change can touch one of them and nothing else. How far each
+# may go, and why, is in catalog/assistant.yaml. A wrong one stops the start
+settings = at.deploy |> Path.join("assistant/settings.json") |> File.read!() |> JSON.decode!()
+
+number = fn path ->
+  case get_in(settings, path) do
+    n when is_integer(n) and n > 0 -> n
+    other -> raise "settings.json: #{Enum.join(path, ".")} is a whole number above 0, not #{inspect(other)}"
+  end
+end
+
+words = fn path ->
+  case get_in(settings, path) do
+    text when is_binary(text) and text != "" -> text
+    other -> raise "settings.json: #{Enum.join(path, ".")} is text, not #{inspect(other)}"
+  end
+end
+
 # the gateway, the only way to a model. A private task goes with the second key, which the gateway holds to local models
 gateway = [
   gateway: at.gateway <> "/v1",
@@ -69,21 +87,21 @@ gateway = [
   private_key: env.("ASSISTANT_PRIVATE_KEY")
 ]
 
-# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions. `found` is how many
-# passages come with a message, and how many `recall` gives; how much of them the model sees is in recipes.json (`remind_chars`)
+# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions. How many passages come with a
+# message, and how many `recall` gives, is in settings.json; how much of them the model sees is in recipes.json (`remind_chars`)
 memory_in = System.get_env("ASSISTANT_MEMORY", "")
 
-{store, memory, found} =
+{store, memory} =
   case memory_in do
     "" ->
-      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")],
-       [remind: 3, recall: 8]}
+      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]}
 
     "graph" ->
       {Cascode.System2.Graphboard,
-       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"],
-       [remind: 4, recall: 10]}
+       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]}
   end
+
+found = fn what -> [top_k: number.(["memory", if(memory_in == "", do: "cognee", else: memory_in), what])] end
 
 # an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
 # reads the ledger with Graphboard's own number, which is the same
@@ -96,7 +114,7 @@ files = [
   denied: ~w(.env .git .ssh .state .venv .claude cases sealed morphogen.local _build deps node_modules __pycache__)
 ]
 
-recall = [recall: store.recall([top_k: found[:recall]] ++ memory)]
+recall = [recall: store.recall(found.("recall") ++ memory)]
 
 local = table["classes"]["assistant"]["models"]["local only"]
 
@@ -183,11 +201,15 @@ delegates = %{
   "reader" =>
     [
       in_place: true,
-      description: "looks things up in memory and in the files of Pete's projects. It sees this conversation, so a line is enough",
+      # what the assistant is told of it, by which it hands over
+      description: words.(["reader", "description"]),
       prompt: reader_prompt,
       tools: ["read", "recall"],
-      # five calls, then it has to report (S-353)
-      steps: 6,
+      # its calls, and one more to report (S-353: five of them, which its words say too)
+      steps: number.(["reader", "steps"]),
+      # the most it sees of a result, and the most places that a search shows
+      result_chars: number.(["reader", "result_chars"]),
+      find: [places: number.(["reader", "places"])],
       # each of its turns counts the conversation again, read or not
       tokens: 1_000_000,
       context: [limit: 100_000]
@@ -235,23 +257,23 @@ system2 = fn own -> fn -> {Cascode.Tier.System2, gateway ++ own} end end
 # own chat_template_kwargs; the model server takes none, low, high and xhigh
 brief_thinking = %{"reasoning_effort" => "low"}
 
-# the assistant talks and delegates after brief thinking, and so does what works in place; the other sub-agents think
+# the assistant talks and delegates after as much as settings.json says, and so does what works in place; the other sub-agents think
 assistant =
   system2.(
     recipes: recipe.("assistant"),
     prompt: assistant_prompt,
-    request: brief_thinking,
+    request: %{"reasoning_effort" => words.(["thinking"])},
     delegates: delegates,
-    remind: store.remind([top_k: found[:remind]] ++ memory)
+    remind: store.remind(found.("remind") ++ memory)
   )
 
 # the tools that wait for Pete's yes on the page
 ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
 
 # what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
-# this file, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
+# this file, its settings, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
 version =
-  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "assistant/notes.md", "recipes.json"],
+  for(name <- ["assistant/assistant.exs", "assistant/settings.json", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "assistant/notes.md", "recipes.json"],
     do: File.read!(Path.join(at.deploy, name))
   )
   |> Kernel.++([memory_in])
@@ -351,8 +373,8 @@ assistant_session =
    [
      input: %{"class" => "assistant"},
      ask: ask,
-     # of the conversation, the last 6 exchanges at the least, and up to 11
-     exchanges: 6,
+     # of the conversation, at the least so many of the last exchanges, and at the most one less than twice as many
+     exchanges: number.(["exchanges"]),
      loop: fn ->
        [
          ledger_path: Path.join(state, "assistant.jsonl"),

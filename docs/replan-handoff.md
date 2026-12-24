@@ -62,7 +62,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   they claim in `claims/`. The first question with a trial, `questions/look-up-in-a-minute.yaml`, is answered (S-353); long trials run on Kaggle (`trials/kaggle/`).
   A trial needs no least gain (Morphogen #170): what is surely better is kept, and the next change is measured on top of it.
 - **Morphogen looks after Substrate** (S-354): `MORPHOGEN_MAINTAIN=on` starts `morphogen maintain` on the host, which carries one question at a time
-  from a missed target to a pull request (README, "Morphogen looks after it"). Trials are no longer run by hand. The reader is the only part with a trial.
+  from a missed target to a pull request (README, "Morphogen looks after it"). Trials are no longer run by hand. Two parts have a trial (S-355): the
+  reader and the hand-over to it; what shapes an answer is in `deploy/assistant/settings.json`, with ranges in the map.
 - **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an
   expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
   `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two

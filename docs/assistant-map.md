@@ -34,8 +34,8 @@ A star is what runs on this machine. "Alone" is whether it can be changed withou
 
 - **The chat model has one option**, so it is a choice in name only. Everything waits on it, so other options are worth finding.
 - **Two of the four levels of thinking were never measured.**
-- **Ten numbers have a value and no range** (steps, tokens, context, time). Nobody has said how far they may go, so none can be
-  tuned; six of the ten sit in `assistant.exs` with other parts' settings.
+- **Ten numbers had a value and no range** (steps, tokens, context, time), and six of them sat in `assistant.exs` with other parts' settings.
+  Since S-355 those that shape an answer are in `deploy/assistant/settings.json`, with a range and its reason in `catalog/assistant.yaml`.
 - **One pair excludes the other**: the decision model on the GPU, and the chat model with the GPU to itself.
 
 ## 2. What flows through the gateway

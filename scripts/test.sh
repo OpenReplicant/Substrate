@@ -11,6 +11,7 @@ find deploy cases .claude -name '*.json' -exec jq -e 'true' {} + > /dev/null
 sh scripts/tests/test_scripts.sh
 sh scripts/tests/check_pins.sh
 sh scripts/tests/check_promises.sh
+sh scripts/tests/check_trials.sh
 engine=docker; docker compose version >/dev/null 2>&1 || engine=podman
 for also in "" "-f deploy/compose.host.yaml"; do
   # shellcheck disable=SC2086
