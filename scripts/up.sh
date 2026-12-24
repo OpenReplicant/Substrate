@@ -143,14 +143,14 @@ fi
 # Morphogen looks after all this: what misses its target becomes a pull request (S-354). It is a program of its own, on this machine,
 # as it needs git, gh and an author, and none of the keys that the assistant has
 if [ "$MAINTAIN" = on ]; then
-  kit=$(part_field morphogen kit)
-  if ! systemctl --user is-active -q "$MAINTAIN_UNIT" || [ "$kit" != "$(cat "$ROOT/.state/maintain-made" 2>/dev/null)" ]; then
+  kit=$(part_field morphogen kit) made="$(part_field morphogen kit) $(sha256sum < "$ROOT/scripts/up.sh" | cut -c1-12)"   # how it is started is in here
+  if ! systemctl --user is-active -q "$MAINTAIN_UNIT" || [ "$made" != "$(cat "$ROOT/.state/maintain-made" 2>/dev/null)" ]; then
     systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
     systemctl --user reset-failed "$MAINTAIN_UNIT" 2>/dev/null || true
-    systemd-run --user -q --collect --unit="$MAINTAIN_UNIT" --description="Substrate: morphogen maintain" --setenv=PATH \
+    systemd-run --user -q --collect --unit="$MAINTAIN_UNIT" --description="Substrate: morphogen maintain" --setenv=PATH --setenv=PYTHONUNBUFFERED=1 \
       --working-directory="$ROOT" -p Restart=always -p RestartSec=60 -p NoNewPrivileges=yes -p Nice=10 \
       uv tool run --python '>=3.11' --from "git+https://github.com/OpenReplicant/Morphogen@$kit" morphogen maintain --every 30
-    (umask 077; echo "$kit" > "$ROOT/.state/maintain-made")
+    (umask 077; echo "$made" > "$ROOT/.state/maintain-made")
   fi
 else
   systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
