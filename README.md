@@ -51,6 +51,12 @@ To make it the assistant's memory, set `ASSISTANT_MEMORY=graph` in `.env`, then
 What is said is in both the ledger and the memory, so to go back, empty the setting and run `scripts/up.sh`: Cognee then lacks only what was said
 in between.
 
+### Notes about you
+
+With `ASSISTANT_NOTES=on` (and the memory in the graph) the assistant may propose to remember something of you, such as "prefers answers: short" (S-351).
+Five minutes after the last message a second loop reads what you wrote, with the local model only. Each note waits on the graph's page for your yes, and you
+may change it first. What you said no to is not proposed again. The notes are on the board `people`. The assistant does not use them in its answers yet.
+
 ### The office
 
 The assistant can look after a folder of papers, saved mails (.eml) and tables (.csv, .xlsx) (S-347). The folder is only read. What is in it is

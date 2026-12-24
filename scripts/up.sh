@@ -89,10 +89,16 @@ if [ -n "$memory$office" ] && [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
   graph_assistant || { echo "$0: the graph gave the assistant no key" >&2; exit 1; }
   echo "made GRAPH_ASSISTANT_KEY"
 fi
+# the board that notes about you are proposed on (S-351)
+if [ "$(env_value ASSISTANT_NOTES)" = on ]; then
+  [ "$memory" = graph ] || { echo "$0: ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph" >&2; exit 1; }
+  compose --profile graph up -d --wait graph
+  graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
+fi
 compose_up "$@"
 if [ "$MORPHOGEN_ON" = host ]; then
   settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
-    ASSISTANT_MEMORY GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
+    ASSISTANT_MEMORY ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
   made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
     sha256sum | cut -c1-64)
   if ! systemctl --user is-active -q "$UNIT" || [ "$made" != "$(cat "$ROOT/.state/morphogen-made" 2>/dev/null)" ]; then
