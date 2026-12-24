@@ -121,6 +121,23 @@ services:
       interval: 5s
       retries: 120
 
+  # The model's file stays in memory (S-350): when other programs have pushed it out, it is read back in one go before
+  # somebody asks. LOCAL_LLM_KEEP: below so many hundredths of the file (80; 0: off)
+  local-llm-keep:
+    <<: *locked
+    image: ${KEEP_IMAGE:-localhost/substrate-local-llm:dev}
+    build:
+      context: ./local-llm
+      dockerfile: Containerfile
+    command: ["sh", "-c", "exec sh /keep.sh \"$${LOCAL_LLM_MODEL:+/models/$$LOCAL_LLM_MODEL}\""]
+    read_only: true
+    environment:
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-}
+      KEEP_SHARE: ${LOCAL_LLM_KEEP:-80}
+      KEEP_WHILE: http://local-llm:8080/health
+    volumes:
+      - ${LOCAL_LLM_MODELS_DIR:-${DECIDER_MODELS_DIR:-/nonexistent}}:/models:ro
+
   # Cognee's memory models (S-247). Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).

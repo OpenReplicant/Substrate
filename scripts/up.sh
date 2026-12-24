@@ -11,7 +11,7 @@ for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
   [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
 done
 
-# what compose is given by name: the folders, and the four images built here, each named by all that goes into it, so that
+# what compose is given by name: the folders, and the five images built here, each named by all that goes into it, so that
 # a new pin is a new image
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
 data="$HOME/.local/share/substrate"
@@ -24,7 +24,8 @@ graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=$(image morphogen "$MORPHOGEN_REF")
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE
+KEEP_IMAGE=$(image local-llm "")
+export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
