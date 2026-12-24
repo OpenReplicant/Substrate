@@ -36,7 +36,7 @@ case ${1:-} in
   try) send substrate-try "" "${2:-2}" ;;
   run) grep -q '^  registered:' "$root/questions/$2.yaml" || { echo "register $2 first" >&2; exit 1; }; send "substrate-$2" "$2" "" ;;
   go-on) send "substrate-$2-2" "$2" "" "substrate-$2" ;;
-  status) said=$(timeout 60 kaggle kernels status "$user/substrate-$2" 2>&1) || true
+  status) said=$(timeout 300 kaggle kernels status "$user/substrate-$2" 2>&1) || true
     case $said in
       *COMPLETE*) echo done ;; *RUNNING*|*QUEUED*|*NEW_SCRIPT*) echo running ;; *ERROR*|*CANCEL*) echo failed ;;
       *404*|*"Not Found"*|*"not found"*|*403*|*ermission*) echo none ;;      # Kaggle says of a notebook that is not there that it is not yours
