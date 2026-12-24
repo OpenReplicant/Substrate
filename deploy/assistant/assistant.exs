@@ -250,13 +250,96 @@ ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: tr
 # what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
 # this file, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
 version =
-  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "recipes.json"],
+  for(name <- ["assistant/assistant.exs", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "assistant/notes.md", "recipes.json"],
     do: File.read!(Path.join(at.deploy, name))
   )
   |> Kernel.++([memory_in])
   |> :erlang.md5()
   |> Base.encode16(case: :lower)
   |> String.slice(0, 12)
+
+# what is told of the graph: its address, and the assistant's key as a function
+graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
+
+# notes about Pete (S-351), when ASSISTANT_NOTES is on: once a conversation has been quiet, a loop of its own reads what Pete wrote in it
+# and may propose to remember something of Pete. Each waits for Pete's yes on the graph's page. The one tool is `note about them` of the graph
+notes? = System.get_env("ASSISTANT_NOTES", "") == "on"
+
+(not notes? or memory_in == "graph") || raise "ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph"
+
+note = %{
+  name: "note",
+  description: "Propose to remember one thing about Pete. Pete is asked before it is kept.",
+  parameters: %{
+    "type" => "object",
+    "properties" => %{
+      "what" => %{
+        "type" => "string",
+        "description" => "what it is of them, in a few plain words, such as: prefers answers, is called, works on"
+      },
+      "value" => %{"type" => "string", "description" => "as short as it can be, such as: short, with the result first"},
+      "heard" => %{
+        "type" => "string",
+        "enum" => ["said", "inferred"],
+        "description" => "whether they said so, or it is taken from what they said or did"
+      }
+    },
+    "required" => ["what", "value", "heard"]
+  },
+  example: %{"what" => "prefers answers", "value" => "short, with the result first", "heard" => "said"},
+  for: [:private],
+  run: fn inputs ->
+    Cascode.System2.Graphboard.act(graph).run.(%{"action" => "note about them", "thing" => "Person/pete", "inputs" => inputs})
+  end
+}
+
+# what is noted already, what waits and what was refused, so that none of it is proposed again in other words
+noted = fn _message ->
+  with {:ok, things} <- Cascode.Now.Graphboard.named(graph, kept[:person]),
+       %{id: id} <- Enum.find(things, &(&1.type == "Person")),
+       {:ok, text} <- Cascode.Now.Graphboard.view([actions: true] ++ graph, id, 12_000) do
+    {:ok, for("- " <> what = line <- String.split(text, "\n"), String.starts_with?(what, ["now ", "proposed "]), into: "", do: line <> "\n")}
+  else
+    nil -> {:ok, ""}
+    error -> error
+  end
+end
+
+notes_session =
+  {"notes",
+   %{
+     intent: "propose what is worth remembering of Pete",
+     kpis: %{"result" => "how many proposals Pete says yes to"}
+   },
+   [
+     loop: fn ->
+       notes =
+         system2.(
+           recipes: recipe.("notes"),
+           prompt: String.trim(File.read!(Path.join(at.deploy, "assistant/notes.md"))),
+           request: brief_thinking,
+           catalog: [note],
+           remind: noted
+         )
+
+       [ledger_path: Path.join(state, "notes.jsonl"), version: version, tiers: [notes.()]]
+     end
+   ]}
+
+# each message of the conversation, with the same quiet as the memory has. What the session does not take is offered again later
+tell_notes = fn turns ->
+  Enum.find_value(turns, :ok, fn turn ->
+    event = %{
+      "class" => "notes",
+      "type" => "conversation.message",
+      "source" => "assistant",
+      "id" => "#{turn.seq}",
+      "data" => %{"text" => "On #{Calendar.strftime(turn.at, "%Y-%m-%d")} Pete wrote: #{String.slice(turn.asked, 0, kept[:said_chars])}"}
+    }
+
+    with {:ok, _} <- Cascode.Session.event(Morphogen.Placement.via("notes"), event), do: nil
+  end)
+end
 
 assistant_session =
   {"assistant",
@@ -275,7 +358,7 @@ assistant_session =
          version: version,
          tiers: [assistant.()],
          # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-         hooks: store.keep(kept ++ memory)
+         hooks: store.keep(kept ++ memory) ++ if(notes?, do: Cascode.System2.Keep.hooks(kept, tell_notes), else: [])
        ]
      end
    ]}
@@ -283,7 +366,6 @@ assistant_session =
 # the office (S-347), when a folder is watched (OFFICE_DIR): what is late or missing in the graph wakes a loop of its own, which
 # proposes one thing to do about it and can do nothing else. Its ledger is its own, so Pete's conversation stays as it is
 office? = System.get_env("OFFICE_DIR", "") != ""
-graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
 
 office_session =
   {"office",
@@ -324,7 +406,7 @@ office_source = fn ->
 end
 
 config :morphogen,
-  sessions: [assistant_session | if(office?, do: [office_session], else: [])],
+  sessions: [assistant_session] ++ if(notes?, do: [notes_session], else: []) ++ if(office?, do: [office_session], else: []),
   # the pages: the conversation, each run step by step, and the decisions
   children: [
     {CascodeWeb,

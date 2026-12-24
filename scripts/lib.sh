@@ -92,6 +92,13 @@ graph_assistant() {
   graph_api access '{"board":"conversations","principal":"assistant","level":"write"}' >/dev/null && graph_embed conversations
 }
 
+# Notes about Pete (S-351): the board `people`, private to its owner; the assistant reads it and may propose one action there, which waits for a yes
+graph_notes() {
+  graph_api add '{"board":"people","nodes":[{"type":"Person","key":"pete","name":"Pete"}]}' >/dev/null &&
+    graph_api access '{"board":"people","principal":"assistant","level":"read"}' >/dev/null &&
+    graph_api allow '{"board":"people","action":"note about them","ask":"agents","propose":"read"}' >/dev/null
+}
+
 # The office (S-347): the board `office`, which only what reads the folder may write; the assistant reads it and proposes.
 # The key is made once. What may be done there and what is expected is said again each time
 graph_office() {

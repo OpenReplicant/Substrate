@@ -15,7 +15,7 @@ morphogen:
 # (graphboard_cognee). One pin for both: they are one repository, and the assistant reads one clone of it
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: ffe543d18c287ac17b43d6c3684556550c1779db   # 2026-12-23, #36: who says so and what is believed; #35: folders watched, tables and mails, what is expected, actions, and the faults a review found in them
+  checked: c81ad3771c3cf9a8fff3a779ef35cd47112f1e81   # 2026-12-23, #38: what is known of a person; #37: dlt as a connector; #36: who says so and what is believed; #35: folders watched, tables and mails, what is expected, actions, and the faults a review found in them
 # Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
 cognee:
   url: https://github.com/topoteretes/cognee

@@ -58,6 +58,11 @@ same "it may write what was said, and so may what gives it vectors" 2 "$(grep -c
 grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
 ! grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/args" || { echo "FAIL the graph's key was an argument of curl" >&2; exit 1; }
 
+# notes about the person: the assistant only reads that board, and what it proposes waits
+: > "$tmp/args"; : > "$tmp/sent"; lib graph_notes
+same "the assistant only reads the board of notes" 1 "$(grep -c '"board":"people","principal":"assistant","level":"read"' "$tmp/args")"
+same "a note waits for a yes" 1 "$(grep -c '"action":"note about them","ask":"agents","propose":"read".*/allow$' "$tmp/args")"
+
 # the office in the graph: only what reads the folder may write there, the assistant proposes, and the key is made once
 : > "$tmp/args"; : > "$tmp/sent"; lib graph_office
 same "the office's key is kept" gk-1 "$(lib 'env_value GRAPH_OFFICE_KEY')"

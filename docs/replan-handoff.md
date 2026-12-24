@@ -63,6 +63,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
   `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two
   cases, once each: a promised day was proposed with the mail cited, and a reminder drafted, in 17 and 18 s.
+- **Notes about the person** (S-351), off until `ASSISTANT_NOTES=on`: a session `notes` with one tool proposes on the board `people` what to remember of Pete, from each
+  message of theirs, once the conversation is quiet. The assistant does not read them yet. Its words are `deploy/assistant/notes.md`, its log `notes.jsonl`.
 - **The backup** (S-330): `scripts/backup.sh FOLDER` writes one encrypted file and reads it back; `--restore`. **Open, for Pete:**
   where copies go, the passphrase, whether it runs by itself. No copy of the real data yet.
 - **Outcomes and work items** (S-337; Cascode #38, Morphogen #160): each decision keeps the assistant's `version`, and the session

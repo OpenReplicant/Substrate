@@ -16,6 +16,15 @@
         "local only": "local-llm/qwen4-35b-a3b"
       }
     },
+    "notes": {
+      "about": "propose what is worth remembering of the person, from one message of theirs",
+      "tools": ["note"],
+      "steps": 6,
+      "time": 300000,
+      "models": {
+        "local only": "local-llm/qwen4-35b-a3b"
+      }
+    },
     "office": {
       "about": "propose what to do about something that is late or missing",
       "tools": ["act"],
