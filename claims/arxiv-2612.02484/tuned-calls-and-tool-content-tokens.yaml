@@ -67,4 +67,7 @@ spec:
       needs:
       - Kaggle's GPUs
       - or a night of this machine
+    reason: 'Tried on 2026-12-23, six rounds of 32 questions: undecided by the plan. Five calls instead of nine were 21 %
+      faster with no right answer lost, but the interval (0.20 to 0.46, in powers of two) begins below the sixth that was asked for (0.25).
+      Results cut at 4,000 characters fail: 9 % faster. See the result in the question.'
     date: '2026-12-23'

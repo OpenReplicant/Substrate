@@ -78,7 +78,7 @@ package Assistant {
                     variant part current { @Evidence { source = "S-337: 28 right, 17 in time, median 50 s"; } }
                     variant part searchWide { @Evidence { source = "handoff: 30 right, 18 in time, median 52 s; no lead where versions are chosen; not adopted"; } }
                 }
-                attribute steps : Integer = 10 { @SetIn { place = "deploy/assistant/assistant.exs:187"; alone = false; } }
+                attribute steps : Integer = 6 { @SetIn { place = "deploy/assistant/assistant.exs:190"; alone = false; } }
                 attribute tokens : Integer = 1000000 { @SetIn { place = "deploy/assistant/assistant.exs:189"; alone = false; } }
                 attribute contextCharacters : Integer = 100000 { @SetIn { place = "deploy/assistant/assistant.exs:190"; alone = false; } }
             }

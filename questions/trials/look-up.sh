@@ -30,8 +30,8 @@ esac
 jq --argjson n "${LOOKUP_ONLY:-1000}" '.[:$n]' "$data/practice/cases.json" > "$tmp/cases.json"
 sh "$here/cases/lookup/run.sh" "$tmp" "$data/corpus" "$tmp/cases.json" "$tmp/answers.jsonl" >&2
 [ -z "${LOOKUP_KEEP:-}" ] || { mkdir -p "$LOOKUP_KEEP"; cp "$tmp/answers.jsonl" "$LOOKUP_KEEP/$(date +%Y%m%dT%H%M%S)-$1.jsonl"; }
-sh "$here/cases/lookup/score.sh" "$tmp/cases.json" "$tmp/answers.jsonl" |
-  jq -c --slurpfile got "$tmp/answers.jsonl" --arg speed "${LOOKUP_SPEED:-0.39 205 29}" '($speed | split(" ") | map(tonumber)) as [$call, $read, $write]
+sh "$here/cases/lookup/score.sh" "$tmp/cases.json" "$tmp/answers.jsonl" > "$tmp/score.json"   # a file, since a pipe would hide that it failed
+jq -c --slurpfile got "$tmp/answers.jsonl" --arg speed "${LOOKUP_SPEED:-0.39 205 29}" '($speed | split(" ") | map(tonumber)) as [$call, $read, $write]
     | ($got | map({(.id): (if .read then ([.steps[] | select(.kind == "model")] | length) * $call + .read / $read + .written / $write else .ms / 1000 end)})
         | add) as $s
-    | {cases: (.per_case | with_entries(.value = ([$s[.key] // 300, 300] | min | log2))), keeps: (.per_case | map_values(.right))}'
+    | {cases: (.per_case | with_entries(.value = ([$s[.key] // 300, 300] | min | log2))), keeps: (.per_case | map_values(.right))}' "$tmp/score.json"
