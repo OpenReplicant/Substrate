@@ -51,7 +51,7 @@ export LOOKUP_ROOT="$work/image" LOOKUP_HOME="$work/home" LOOKUP_METRICS=http://
 cd "$work/Substrate"
 if [ -n "$only" ]; then
   export LOOKUP_ONLY="$only"
-  for v in now short-results step-budget no-thinking; do say "$v"; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader -l 5 >> "$out/gpu.csv" & g=$!; sh questions/trials/look-up.sh "$v" 2>&1 | tail -n 3; kill $g; done
+  for v in now short-report; do say "$v"; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader -l 5 >> "$out/gpu.csv" & g=$!; sh questions/trials/look-up.sh "$v" 2>&1 | tail -n 3; kill $g; done
 else
   command -v uv >/dev/null || pip install -q uv
   earlier=$(find /kaggle/input -path "*/runs/$question/*.json" | head -1)      # a run that was cut off goes on
