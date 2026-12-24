@@ -1,0 +1,14 @@
+# How a change to what the assistant is told of the reader is tried: whole answers to the 32 practice look-ups, on Kaggle or here, as for the reader.
+# Handing over takes 8 of an answer's 52 seconds, and these words decide how long a brief it writes.
+# It does not see: whether the assistant now hands over what it should answer itself, since every question here needs a look-up. scripts/live.sh does,
+# after the merge: it takes all answers for this part. Before it, read the change for that. Nor memory, nor a second question on the first.
+measure: logarithm (base 2) of the seconds from a question to the final answer on Pete's machine, worked out from the tokens read and written on Kaggle (questions/trials/look-up.sh)
+better: lower
+run: sh questions/trials/look-up.sh
+keeps:
+  measure: right answers (share)
+  better: higher
+  at_most_loss: 0.06
+rounds: 6
+timeout_s: 5400
+cost_hours: 7
