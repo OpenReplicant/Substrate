@@ -1,0 +1,46 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: look-up-short-report
+spec:
+  question: Does a look-up get faster, with as many right answers, when the reader reports in one or two sentences?
+  kind: fix
+  of: component:default/look-up
+  asked:
+    at: '2026-12-24T18:20:00Z'
+    because: With five calls (S-353) 19 of 32 look-ups are right within 60 seconds. Of the 51 seconds that one takes
+      here, the reader's report takes 16 and the assistant's answer, which says the same again, 7. The further searching
+      takes 14, handing over 8, the first search 6.
+    evidence:
+      runs: 30 look-ups with one sub-agent, on Pete's machine, 2026-12-24, five calls; the times of their steps
+      ruled_out: the first search done for the reader, with the question's words. It finds the passage for 17 of
+        32, saves some 3 seconds then, and costs 5 to 10 when it does not
+  worth:
+    hours_a_month: 1
+    because: 'ten look-ups a day, each some 10 seconds shorter: a guess, as in the first question'
+  answers:
+  - name: short-report
+    says: Asked for one or two short sentences instead of a few lines, the reader's look-ups are surely faster,
+      and no more than 6 of 100 right answers are lost.
+    p: 0.6
+    because: Writing is the slowest thing here, 29 tokens a second, and the report is the longest thing written.
+      But part of the 16 seconds is reading the last result and thinking, which stay, and a short report may leave
+      out what the assistant needs, or send it to look again.
+    by: Claude Opus 5.6
+  trial:
+    measure: logarithm (base 2) of the seconds a look-up takes on Pete's machine, worked out from the tokens it
+      read and wrote on Kaggle (questions/trials/look-up.sh)
+    better: lower
+    now: sh questions/trials/look-up.sh now
+    tries:
+      short-report: sh questions/trials/look-up.sh short-report
+    keeps:
+      measure: right answers (share)
+      better: higher
+      at_most_loss: 0.06
+    rounds: 8
+    timeout_s: 5400
+    cost_hours: 6
+  registered:
+    at: '2026-12-24T18:16:22Z'
+    sha256: f09721b5c514482d55a086720c5b81b407e02114aeef1d5687f7be024402ee10
