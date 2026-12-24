@@ -18,7 +18,7 @@ same "the environment wins" 9 "$(GATEWAY_PORT=9 lib 'env_value GATEWAY_PORT')"
 same "a key's form" 46 "$(lib 'env_value ASSISTANT_PRIVATE_KEY' | grep -E '^sk-bf-[0-9a-f]{40}$' | tr -d '\n' | wc -c)"
 same "a token's form" 24 "$(lib 'env_value DESKTOP_PASSWORD' | grep -E '^[A-Za-z0-9_-]{24}$' | tr -d '\n' | wc -c)"
 same "what you provide is not made" "" "$(lib 'env_value NVIDIA_API_KEY; env_value COGNEE_API_KEY')"
-! grep -qF "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/said" || { echo "FAIL settings.sh printed a secret" >&2; exit 1; }
+! grep -qF -e "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/said" || { echo "FAIL settings.sh printed a secret" >&2; exit 1; }
 cp "$tmp/.env" "$tmp/before"; sh "$here/settings.sh" > /dev/null
 cmp "$tmp/before" "$tmp/.env" || { echo "FAIL a second run changed .env" >&2; exit 1; }
 printf '%s' 'a\n&"$b' | lib 'env_put MINE'
@@ -49,14 +49,14 @@ same "a result" '{"id":3,"good":true,"note":"well done"}' "$(sed -n '/^rate/{n;p
 same "/new forgets" "new {}" "$(tail -2 "$tmp/sent" | tr '\n' ' ' | sed 's/ $//')"
 same "nothing to rate before an answer, nor after /new" 2 "$(grep -c '^there is no answer yet$' "$tmp/out")"
 grep -q '^no such answer$' "$tmp/out" && grep -q '^/good, /bad, /new or /quit$' "$tmp/out" || { echo "FAIL the client's words:"; cat "$tmp/out"; exit 1; }
-! grep -qF "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/args" || { echo "FAIL the password was an argument of curl" >&2; exit 1; }
+! grep -qF -e "$(lib 'env_value DESKTOP_PASSWORD')" "$tmp/args" || { echo "FAIL the password was an argument of curl" >&2; exit 1; }
 
 # the assistant in the graph: a key of its own, for one board; the owner's is never an argument
 : > "$tmp/sent"; lib graph_assistant
 same "the assistant's key is kept" gk-1 "$(lib 'env_value GRAPH_ASSISTANT_KEY')"
 same "it may write what was said, and so may what gives it vectors" 2 "$(grep -c '"board":"conversations".*"level":"write".*/access$' "$tmp/args")"
-grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
-! grep -qF "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/args" || { echo "FAIL the graph's key was an argument of curl" >&2; exit 1; }
+grep -qF -e "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
+! grep -qF -e "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/args" || { echo "FAIL the graph's key was an argument of curl" >&2; exit 1; }
 
 # notes about the person: the assistant only reads that board, and what it proposes waits
 : > "$tmp/args"; : > "$tmp/sent"; lib graph_notes
@@ -144,4 +144,24 @@ same "the graph is back, its roles first, its database stopped" "graph-rows CREA
   "$(cat "$b/volume") $(cat "$b/roles") $([ -e "$b/db" ] && echo yes || echo no)"
 cmp "$b/reindexed" "$here/../deploy/graph/restore.sql" || { echo "FAIL pgGraph was not registered again" >&2; exit 1; }
 gpgconf --homedir "$b/gnupg" --kill all 2> /dev/null || true
+# up.sh against stand-ins: Podman 4.9 makes compose take every running container for changed, so an `up` that neither says
+# --no-recreate nor names what changed makes the graph anew at every start
+u="$tmp/up"; mkdir -p "$u/root/repos" "$u/bin" "$u/models"
+cp -r "$here" "$here/../deploy" "$here/../repos.yaml" "$here/../.env.example" "$u/root/"
+for n in graphboard cascode morphogen viewspace; do mkdir -p "$u/root/repos/$n/.git"; done
+command git -C "$u/root" init -q; command git -C "$u/root" -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
+cat > "$u/bin/podman" <<STUB
+#!/bin/sh
+echo "\$*" >> "$u/engine"
+STUB
+printf '#!/bin/sh\nexit 0\n' > "$u/bin/systemctl"; chmod +x "$u/bin/"*
+printf '#!/bin/sh\nfor a; do url=$a; done; cat >/dev/null\ncase $url in */principals) echo "{\\"key\\":\\"gk-1\\"}" ;; */login) echo "{\\"access_token\\":\\"t\\"}" ;; */api-keys) echo "{\\"key\\":\\"ck\\"}" ;; *) echo "{}" ;; esac\n' > "$u/bin/curl"
+chmod +x "$u/bin/curl"
+printf '%s\n' LOCAL_LLM_MODEL=m "MEMORY_MODELS_DIR=$u/models" "COGNEE_HOME=$u/data/cognee" COMPOSE_PROJECT_NAME=mgtest-up \
+  ASSISTANT_MEMORY=graph ASSISTANT_NOTES=on > "$u/env"
+# XDG_RUNTIME_DIR: no way to your own systemd, should a stand-in be passed over
+( unset ASSISTANT_HOME; SUBSTRATE_ENV_FILE="$u/env" PATH="$u/bin:$PATH" XDG_RUNTIME_DIR="$u" sh "$u/root/scripts/up.sh" ) > "$u/said" 2>&1 ||
+  { echo "FAIL up.sh against stand-ins:"; cat "$u/said"; exit 1; }
+same "Cognee, the graph for its key, and the stack" 3 "$(grep -c ' up -d ' "$u/engine")"
+same "no up makes what runs anew" "" "$(grep ' up -d ' "$u/engine" | grep -vE -- ' --no-(recreate|deps)' || true)"
 echo "scripts tested"
