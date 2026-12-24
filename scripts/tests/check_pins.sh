@@ -19,6 +19,7 @@ done <<'TABLE'
 morphogen|system|system/lib|MORPHOGEN_CONFIG|deploy/assistant/assistant.exs is given by that name
 morphogen|checked|.claude-plugin/plugin.json|morphogen|the plugin .claude/settings.json installs
 morphogen|system|system/mix.exs|cascode_web|the assistant's page and scripts/assistant.sh
+morphogen|kit|morphogen/maintain.py|live_days|scripts/up.sh starts `morphogen maintain`, and scripts/live.sh answers it
 viewspace|checked|Caddyfile|VIEWSPACE_LOGINS|deploy/desktop signs its windows in with it
 graphboard|checked|graphboard_cognee/server.py|"nuextract"|deploy/cognee's command
 graphboard|checked|Containerfile|GRAPHBOARD_BIND|deploy/compose.yaml builds the graph's server from it

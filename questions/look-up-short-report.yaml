@@ -5,7 +5,7 @@ metadata:
 spec:
   question: Does a look-up get faster, with as many right answers, when the reader reports in one or two sentences?
   kind: fix
-  of: component:default/look-up
+  of: component:default/assistant-reader
   asked:
     at: '2026-12-24T18:20:00Z'
     because: With five calls (S-353) 19 of 32 look-ups are right within 60 seconds. Of the 51 seconds that one takes

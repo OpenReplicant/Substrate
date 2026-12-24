@@ -28,6 +28,7 @@ case "$ENGINE" in docker|podman) ;; *) echo "CONTAINER_ENGINE must be docker or 
 MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
 case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
 UNIT=substrate-morphogen.service   # Morphogen on the host: a unit of your own systemd
+MAINTAIN_UNIT=substrate-maintain.service   # `morphogen maintain`, always on the host: it needs git, gh and the author
 PROJECT=$(setting COMPOSE_PROJECT_NAME substrate)   # as compose names it, and its containers, network and volumes
 
 compose() {
