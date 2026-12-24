@@ -9,5 +9,6 @@ if [ "${1:-}" = --volumes ]; then
   [ "$answer" = yes ] || { echo "Kept."; exit 1; }
 fi
 systemctl --user stop "$UNIT" 2>/dev/null || true
+systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
 MORPHOGEN_ON=host   # its file names every service
 compose --profile '*' down --remove-orphans "$@"

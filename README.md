@@ -1,14 +1,14 @@
 # Substrate
 
-The first demo of the OpenReplicant parts working together: a compose file and their configuration, nothing else
-([the plan](docs/replan-2026-12-18.md), S-312; [where the build stands](docs/replan-handoff.md);
+The OpenReplicant parts working together: a compose file and their configuration, nothing else. It is also a system that Morphogen
+maps, watches and improves ([below](#morphogen-looks-after-it)); you merge what it offers ([the plan](docs/replan-2026-12-18.md), S-312; [where the build stands](docs/replan-handoff.md);
 [what the parts add up to](docs/the-whole.md)). It runs one assistant
 for your software projects, on a model on your own machine.
 
 - **[Cascode](https://github.com/OpenReplicant/Cascode)**, the core: the cascading agent loop, which answers from the
   cheapest thing that is sure (a cache, a rule, a skill) and asks a language model only when none is.
-- **[Morphogen](https://github.com/OpenReplicant/Morphogen)** runs the Cascode loops as supervised cells and watches
-  what the parts report. Later it judges and grows them.
+- **[Morphogen](https://github.com/OpenReplicant/Morphogen)**, at the top: it runs the Cascode loops as supervised cells, watches
+  what the parts report, and turns what misses its target into a pull request with a measured change.
 - **Cognee**, the memory, with **[Graphboard](https://github.com/OpenReplicant/Graphboard)**'s extractor, so that a small
   local model can build its graph.
 - **Bifrost**, the gateway every model call goes through and is counted at, and **llama.cpp**, which runs the models.
@@ -95,6 +95,30 @@ the configuration is the same file, and everything else stays in containers.
 
 On the host it runs as you, with your files, so the container is the safer of the two. After changing `MORPHOGEN_ON`, run
 `scripts/up.sh` again: it stops the one and starts the other.
+
+### Morphogen looks after it
+
+With `MORPHOGEN_MAINTAIN=on` in `.env`, `scripts/up.sh` also starts `morphogen maintain` (S-354), a unit of your own systemd,
+`substrate-maintain`. Every half hour it takes one question a step further: an answer that took too long becomes a question; Claude Code proposes
+changes to one part, within what the map (`catalog/`) lets change; that part's trial measures them (`questions/trials/`, on Kaggle);
+what is better twice comes as a pull request. **It merges nothing**: you merge it, or close it, which is a no. After the merge, pull and run
+`scripts/up.sh`; it then looks at how long look-ups take in use (`scripts/live.sh`), and offers to take the change back if they got slower.
+
+It runs on this machine, not in Morphogen's container, which holds keys that the author has no need of. It needs `uv`, `git`, `gh` and `claude`,
+signed in, for the trials `kaggle` ([trials/kaggle](trials/kaggle/README.md)), and in `morphogen.local.yaml`:
+
+```yaml
+maintain:
+  work: ~/.local/share/substrate/assistant/work   # where Morphogen writes what missed its target
+  author: claude                                  # asked once a day at most, on your subscription
+  hide: [cases]                                   # what the author is not given
+  trials: sh trials/kaggle/push.sh
+  live: sh scripts/live.sh
+  dir: .state/maintain
+```
+
+`scripts/logs.sh maintain` says where it stands. So far one part can be improved this way, the reader's words (`deploy/assistant/reader.md`): it is the
+one with a trial.
 
 ## The assistant
 

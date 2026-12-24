@@ -30,6 +30,13 @@ export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGE
 ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
+MAINTAIN=$(env_value MORPHOGEN_MAINTAIN)
+case "$MAINTAIN" in on | '') ;; *) echo "$0: MORPHOGEN_MAINTAIN must be on or empty" >&2; exit 1 ;; esac
+if [ "$MAINTAIN" = on ]; then
+  for n in uv git gh; do command -v "$n" >/dev/null || { echo "$0: MORPHOGEN_MAINTAIN needs $n" >&2; exit 1; }; done
+  grep -q '^maintain:' "$ROOT/morphogen.local.yaml" 2>/dev/null ||
+    { echo "$0: MORPHOGEN_MAINTAIN needs \`maintain:\` in morphogen.local.yaml (README, \"Morphogen looks after it\")" >&2; exit 1; }
+fi
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
 memory=$(env_value ASSISTANT_MEMORY)
@@ -126,7 +133,30 @@ if [ -n "$office" ]; then
   graph_office || { echo "$0: the graph did not take the office" >&2; exit 1; }
   compose_up "$@" --profile office
 fi
+# since when the assistant runs as it is now, for scripts/live.sh: whether a change that was merged helps in use
+started="$ROOT/.state/started.jsonl"
+if [ "$(tail -n 1 "$started" 2>/dev/null | jq -r .sum)" != "$ASSISTANT_SUM" ]; then
+  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/recipes.json)" ] || as_committed=false
+  jq -cn --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg sum "$ASSISTANT_SUM" --arg commit "$(git -C "$ROOT" rev-parse HEAD)" \
+    --argjson as_committed "$as_committed" '{at: $at, sum: $sum, commit: $commit, as_committed: $as_committed}' >> "$started"
+fi
+# Morphogen looks after all this: what misses its target becomes a pull request (S-354). It is a program of its own, on this machine,
+# as it needs git, gh and an author, and none of the keys that the assistant has
+if [ "$MAINTAIN" = on ]; then
+  kit=$(part_field morphogen kit)
+  if ! systemctl --user is-active -q "$MAINTAIN_UNIT" || [ "$kit" != "$(cat "$ROOT/.state/maintain-made" 2>/dev/null)" ]; then
+    systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
+    systemctl --user reset-failed "$MAINTAIN_UNIT" 2>/dev/null || true
+    systemd-run --user -q --collect --unit="$MAINTAIN_UNIT" --description="Substrate: morphogen maintain" --setenv=PATH \
+      --working-directory="$ROOT" -p Restart=always -p RestartSec=60 -p NoNewPrivileges=yes -p Nice=10 \
+      uv tool run --python '>=3.11' --from "git+https://github.com/OpenReplicant/Morphogen@$kit" morphogen maintain --every 30
+    (umask 077; echo "$kit" > "$ROOT/.state/maintain-made")
+  fi
+else
+  systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
+fi
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
+[ "$MAINTAIN" != on ] || echo "morphogen maintain runs; scripts/logs.sh maintain says what it does"
 [ -z "$(compose --profile graph ps -q --status running graph)" ] ||
   echo "the graph is at http://127.0.0.1:$(setting GRAPH_PORT 8120) (the key is GRAPH_OWNER_KEY in .env); scripts/graph-load.sh reads the projects into it"
 echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is DESKTOP_PASSWORD in .env); scripts/assistant.sh is the terminal's"

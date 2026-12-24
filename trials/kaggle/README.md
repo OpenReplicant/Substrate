@@ -1,6 +1,6 @@
 # Trials on Kaggle
 
-For a trial that would keep this machine's model busy for hours (S-349). Kaggle gives two T4 for 30 hours a week, 12 hours at a time.
+`morphogen maintain` calls this by itself (S-354: `run`, `status`, `get`). For a trial that would keep this machine's model busy for hours (S-349). Kaggle gives two T4 for 30 hours a week, 12 hours at a time.
 
 ```sh
 export MORPHOGEN=<a commit of Morphogen>      # whose `questions run` carries the trial out

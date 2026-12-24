@@ -6,6 +6,7 @@
 #   trials/kaggle/push.sh run QUESTION                      # the registered question's one run
 #   trials/kaggle/push.sh go-on QUESTION                    # when Kaggle's 12 hours were not enough: the same run, from where it was
 #   trials/kaggle/push.sh get QUESTION [2]                  # its run into questions/runs/, once it is there; 2: after go-on
+#   trials/kaggle/push.sh status QUESTION                   # none, running, done or failed: for `morphogen maintain`
 #
 # The commit has to be on GitHub: the job takes the repository from there. MORPHOGEN: the commit of Morphogen whose `questions` runs it.
 set -eu
@@ -35,6 +36,12 @@ case ${1:-} in
   try) send substrate-try "" "${2:-2}" ;;
   run) grep -q '^  registered:' "$root/questions/$2.yaml" || { echo "register $2 first" >&2; exit 1; }; send "substrate-$2" "$2" "" ;;
   go-on) send "substrate-$2-2" "$2" "" "substrate-$2" ;;
+  status) said=$(timeout 60 kaggle kernels status "$user/substrate-$2" 2>&1) || true
+    case $said in
+      *COMPLETE*) echo done ;; *RUNNING*|*QUEUED*|*NEW_SCRIPT*) echo running ;; *ERROR*|*CANCEL*) echo failed ;;
+      *404*|*"Not Found"*|*"not found"*|*403*|*ermission*) echo none ;;      # Kaggle says of a notebook that is not there that it is not yours
+      *) echo "$said" >&2; exit 1 ;;                       # no answer is not "none": it would be started twice
+    esac ;;
   get) mkdir -p "$root/questions/runs"; kaggle kernels output "$user/substrate-$2${3:+-$3}" -p "$tmp" >/dev/null; cp -r "$tmp/runs/$2" "$root/questions/runs/" ;;
-  *) sed -n '2,11p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,12p' "$0" >&2; exit 2 ;;
 esac

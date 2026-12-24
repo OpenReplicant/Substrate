@@ -59,8 +59,10 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
   `morphogen/questions.py` (#168). The slow first answer came from memory that other programs took; the service `local-llm-keep` reads the model back (S-350).
 - **The assistant as the research loop's subject** (S-349): its roles are in `catalog/roles.yaml`, what is looked for in papers in `research/watch.yaml`, what
-  they claim in `claims/`. The first question with a trial, `questions/look-up-in-a-minute.yaml`, is answered (S-353); a long trial runs on Kaggle (`trials/kaggle/`).
+  they claim in `claims/`. The first question with a trial, `questions/look-up-in-a-minute.yaml`, is answered (S-353); long trials run on Kaggle (`trials/kaggle/`).
   A trial needs no least gain (Morphogen #170): what is surely better is kept, and the next change is measured on top of it.
+- **Morphogen looks after Substrate** (S-354): `MORPHOGEN_MAINTAIN=on` starts `morphogen maintain` on the host, which carries one question at a time
+  from a missed target to a pull request (README, "Morphogen looks after it"). Trials are no longer run by hand. The reader is the only part with a trial.
 - **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an
   expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
   `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two
@@ -139,7 +141,7 @@ catalog of options.
    with what the decision model said in the shadow, and labels them (as `system2`, below Pete's word, never a score of its own
    answer); a new message interrupts it. This replaces sorting first, which was removed in S-332.
 6. **Step 9, the judge**: its hidden cases (`morphogen-judge`) are reworked with it, so the expired `MORPHOGEN_CASES_TOKEN` is
-   not worth renewing first.
+   not worth renewing first. Since Morphogen #172 and #173 only a change to a judged cell needs it.
 
 Later, as Pete wants them: privacy as a setting (S-324); voice in the same page; the page as an environment an agent acts
 in; the prompt tuned by Morphogen; the Erlang against Elixir benchmark (same problems, same hidden tests, after step 9); a
