@@ -63,7 +63,8 @@ esac
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
 # Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. So only
-# those made from another configuration (compose labels each with its hash) are made anew, and all others are kept
+# those made from another configuration (compose labels each with its hash) are made anew, and all others are kept.
+# So every `up` here says --no-recreate, or names what changed: one without either makes anew all that it names
 compose_up() {
   want=$(compose "$@" config --hash '*')
   have=$("$ENGINE" ps -a --filter label=com.docker.compose.project="$PROJECT" \
@@ -86,23 +87,23 @@ fi
 
 # the assistant needs Cognee's key, and only a running Cognee gives one
 if [ -z "$(env_value COGNEE_API_KEY)" ]; then
-  compose up -d --wait cognee
+  compose up -d --wait --no-recreate cognee
   cognee_key "http://127.0.0.1:$(setting COGNEE_PORT 8096)" || { echo "$0: Cognee gave no key" >&2; exit 1; }
   echo "made COGNEE_API_KEY"
 fi
 # and the graph's, when that is its memory or holds the office
 if [ -n "$memory$office" ] && [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
-  [ -n "$(compose --profile graph ps -q --status running graph)" ] || compose --profile graph up -d --wait graph
+  [ -n "$(compose --profile graph ps -q --status running graph)" ] || compose --profile graph up -d --wait --no-recreate graph
   graph_assistant || { echo "$0: the graph gave the assistant no key" >&2; exit 1; }
   echo "made GRAPH_ASSISTANT_KEY"
 fi
-# the board that notes about you are proposed on (S-351)
-if [ "$(env_value ASSISTANT_NOTES)" = on ]; then
-  [ "$memory" = graph ] || { echo "$0: ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph" >&2; exit 1; }
-  compose --profile graph up -d --wait graph
+notes=$(env_value ASSISTANT_NOTES)
+[ "$notes" != on ] || [ "$memory" = graph ] || { echo "$0: ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph" >&2; exit 1; }
+compose_up "$@"
+# the board that notes about you are proposed on (S-351), asked of the graph as it runs now
+if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
 fi
-compose_up "$@"
 if [ "$MORPHOGEN_ON" = host ]; then
   settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
     ASSISTANT_MEMORY ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT OTLP_PORT"
