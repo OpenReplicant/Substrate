@@ -117,8 +117,9 @@ maintain:
   dir: .state/maintain
 ```
 
-`scripts/logs.sh maintain` says where it stands. So far one part can be improved this way, the reader's words (`deploy/assistant/reader.md`): it is the
-one with a trial.
+`scripts/logs.sh maintain` says where it stands. So far two parts can be improved this way: the reader (its words in
+`deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
+each setting may go is in `catalog/assistant.yaml`.
 
 ## The assistant
 
