@@ -38,7 +38,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   share the assistant's model, thinking setting and tool list, and calls its tools through `use_tool`), `coder` outside, over
   ACP, and `researcher` with a prompt of its own, only with `ASSISTANT_WEB=on`.
 - **Look-ups** (S-334): `read` with `find` takes a few words and gives the best places in every file at once. Measured in a
-  scratch copy: 15 of 16 right in a median of 57 s and 3 steps, against 14 of 16, 107 s and 7 steps before.
+  scratch copy: 15 of 16 right in a median of 57 s and 3 steps, against 14 of 16, 107 s and 7 steps before. Since S-353 the reader has five calls, then it
+  reports: 29 of 32 right, 19 of them within 60 s, 50 s in the mean where it was 65.
 - **The conversation and its pages** (S-332): `Cascode.Session`, read back from the ledger after a restart; `cascode_web` shows
   it (Chat, a run as a tree, Decisions) at `ASSISTANT_PORT`, signed in with `DESKTOP_PASSWORD`; `scripts/assistant.sh` is the
   terminal.
@@ -58,7 +59,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
   `morphogen/questions.py` (#168). The slow first answer came from memory that other programs took; the service `local-llm-keep` reads the model back (S-350).
 - **The assistant as the research loop's subject** (S-349): its roles are in `catalog/roles.yaml`, what is looked for in papers in `research/watch.yaml`, what
-  they claim in `claims/`. The first question with a trial is `questions/look-up-in-a-minute.yaml`; a long trial runs on Kaggle (`trials/kaggle/`).
+  they claim in `claims/`. The first question with a trial, `questions/look-up-in-a-minute.yaml`, is answered (S-353); a long trial runs on Kaggle (`trials/kaggle/`).
+  A trial needs no least gain (Morphogen #170): what is surely better is kept, and the next change is measured on top of it.
 - **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an
   expectation makes what is late a `Discrepancy`, `Cascode.Source.Graph` wakes a second session (`office`, with a recipe and a prompt of its own and one tool,
   `act`), and its proposal waits on the graph's page. The assistant's key only reads that board. Tried with made-up papers and the local model, two
@@ -109,7 +111,8 @@ catalog of options.
 
 0. **The look-up step in the assistant** (2026-12-22). Cascode #41 to #44 bring operators, a step that starts a sub-agent (`starts:`) and
    the check on operators in use; `morphogen.system` in `repos.yaml` is there since S-344. Measure it in a
-   scratch copy first, with passages found by small models as the reader's head start. Then the test at the end of `the-whole.md`.
+   scratch copy first. The next question: the reader's first search done for it, with the brief, so that it starts with what was found and saves a call
+   (Cascode refuses `:remind` to a sub-agent in place today); then passages found by small models as its head start. Then the test at the end of `the-whole.md`.
 1. **Morphogen, reshaped before the pilot** (Pete: "morphogen is probably the fast path to income"; "it needs to be built
    out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
    first, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.

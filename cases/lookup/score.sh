@@ -4,11 +4,16 @@
 #
 #   cases/lookup/score.sh KEY ANSWERS
 set -eu
+# A pattern of the form "X, and nowhere N", written \A(?:(?!N)[\s\S])*?X(?:(?!N)[\s\S])*\z, is asked as those two: as one it goes back and forth
+# so often on a long reply that jq gives up ("retry-limit-in-match"), and with it the whole score (S-353).
 jq -n --slurpfile key "$1" --slurpfile got "$2" --argjson slow "${LOOKUP_SLOW:-60}" '
+  def has($r): . as $reply
+    | ($r | capture("^\\\\A\\(\\?:\\(\\?!(?<n>.*)\\)\\[\\\\s\\\\S\\]\\)\\*\\?(?<x>.*)\\(\\?:\\(\\?!(?<m>.*)\\)\\[\\\\s\\\\S\\]\\)\\*\\\\z$") // null) as $p
+    | if $p and $p.n == $p.m then ($reply | test($p.x; "i")) and ($reply | test($p.n; "i") | not) else test($r; "i") end;
   ($got | map({(.id): .}) | add // {}) as $got
   | [ $key[0][] | . as $k | ($got[$k.id] // {state: "missing", reply: "", ms: null}) as $a
-      | (($a.state == "answered") and all($k.must[]; . as $r | $a.reply | test($r; "i"))
-          and all($k.must_not[]; . as $r | $a.reply | test($r; "i") | not)) as $right
+      | (($a.state == "answered") and all($k.must[]; . as $r | $a.reply | has($r))
+          and all($k.must_not[]; . as $r | $a.reply | has($r) | not)) as $right
       | {id: $k.id, group: $k.group, kind: $k.kind, ms: $a.ms, right: $right,
          in_time: (($a.ms // 1e12) <= $slow * 1000)} ] as $all
   | def median: sort | if length == 0 then null else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 end;

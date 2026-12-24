@@ -63,3 +63,47 @@ spec:
   registered:
     at: '2026-12-23T23:12:38Z'
     sha256: 3bfb96d7ad02646c4da363255034e3e8f333d028e98f89cf854b09ab78c9f399
+  result:
+    at: '2026-12-24T17:06:42Z'
+    run: 2026-12-23T232153Z-rescored.json
+    rounds: 6
+    answers:
+      short-results:
+        result: fails
+        gain: 0.134743
+        from: 0.045759
+        to: 0.222367
+        pairs: 32
+        loses:
+          mean: 0.026042
+          from: -0.026042
+          to: 0.078125
+      step-budget:
+        result: undecided
+        gain: 0.332737
+        from: 0.200748
+        to: 0.462616
+        pairs: 32
+        loses:
+          mean: -0.03125
+          from: -0.078125
+          to: 0.010417
+      no-thinking:
+        result: fails
+        gain: -0.42408
+        from: -0.631151
+        to: -0.243649
+        pairs: 32
+        loses:
+          mean: -0.052083
+          from: -0.114583
+          to: -0.005208
+    same:
+      gain: 0.1059
+      from: -0.004054
+      to: 0.234782
+      pairs: 32
+      loses:
+        mean: 0.005208
+        from: -0.026042
+        to: 0.036458

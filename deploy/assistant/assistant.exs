@@ -186,7 +186,8 @@ delegates = %{
       description: "looks things up in memory and in the files of Pete's projects. It sees this conversation, so a line is enough",
       prompt: reader_prompt,
       tools: ["read", "recall"],
-      steps: 10,
+      # five calls, then it has to report (S-353)
+      steps: 6,
       # each of its turns counts the conversation again, read or not
       tokens: 1_000_000,
       context: [limit: 100_000]
