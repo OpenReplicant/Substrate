@@ -26,15 +26,18 @@ spec:
     says: With 16 GB of swap instead of 0.5 GB it does not come back in ordinary use.
     p: 0.5
     because: The swap was full, so only the pages of files could be given up when memory was wanted, and the model
-      is the largest file. Pete makes it larger anyway, and it costs nothing. (Later that day, with 16 GB, 755 tokens were read at 24 a second at 14:34,
-      while test suites ran, and 232 at 24 a second at 14:38. So it can come back.)
+      is the largest file. Pete makes it larger anyway, and it costs nothing. (Later that day, with 16 GB, 755 tokens
+      were read at 24 a second at 14:34, while test suites ran, and 232 at 24 a second at 14:38. So it can come
+      back.)
     by: Claude Opus 5.6
   - name: smaller-prompt-store
-    says: With llama.cpp's store of earlier prompts limited to 2 GB (--cache-ram 2048) it does not come back in ordinary use.
-    p: 0.45
-    because: 'The server keeps earlier prompts in memory, up to 8 GB when nothing is said, and nobody here chose that. On 2026-12-23 at 15:20 it held
-      6.2 GB of its own, and of the 19.6 GB of the model''s first file 16.3 GB were in memory. An entry took 0.8 to 1.8 GB, so 2 GB still hold
-      the conversation that a sub-agent or the coder puts aside. But other programs want memory too.'
+    says: With llama.cpp's store of earlier prompts limited to 2 GB (--cache-ram 2048), the first answer after other
+      programs wanted 8 GB is read half as fast again or better.
+    p: 0.7
+    because: 'The server keeps earlier prompts in memory, up to 8 GB when nothing is said, and nobody here chose
+      that; on 2026-12-23 it held 6.5 GB. That leaves some 4 GB before pages of the model have to go, and with 2
+      GB some 9. A pause alone does nothing: after an hour without use, with 16.2 GB of the file in memory (the
+      rest is what the GPU holds), 889 tokens were read at 157 a second.'
     by: Claude Opus 5.6
   - name: held-in-memory
     says: With the mapped file locked in memory (--load-mode mlock) the first answer after other work reads its
@@ -56,3 +59,34 @@ spec:
     p: 0.1
     because: It had been read at the start, an hour before, and was gone.
     by: Claude Opus 5.6
+  trial:
+    measure: tokens a second at which a new prompt of some 800 tokens is read, right after another program took
+      8 GB and gave it back
+    better: higher
+    tries:
+      smaller-prompt-store: questions/trials/first-answer.sh, five times, after the server was started with --cache-ram
+        2048 and its store was filled again
+    holds_if:
+      at_least_share: 0.5
+    rounds: 1
+    cost_hours: 0.5
+  registered:
+    at: '2026-12-23T23:52:29Z'
+    sha256: b50d876643d95404ebc076baf1bf67285217bebd963db581615edd256a2fa5a9
+  result:
+    at: '2026-12-24T00:01:55Z'
+    run: 2026-12-23T235200Z.json
+    rounds: 1
+    answers:
+      smaller-prompt-store:
+        result: undecided
+        gain: -0.328565
+        from: -0.45
+        to: -0.147296
+        pairs: 5
+    same:
+      gain: 0.28798
+      from: 0.007045
+      to: 1.07189
+      pairs: 5
+    unsound: two runs of the same thing differ by as much as an answer had to gain

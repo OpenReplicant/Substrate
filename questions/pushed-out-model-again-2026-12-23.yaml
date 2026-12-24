@@ -1,0 +1,61 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: pushed-out-model-again-2026-12-23
+spec:
+  question: Does the helper that reads the model back still make the next answer as fast as usual when it runs as
+    a service and waits until the whole file fits?
+  kind: fix
+  of: component:default/model-serving
+  asked:
+    at: '2026-12-24T01:05:00Z'
+    because: 'pushed-out-model-2026-12-23 came out undecided, by a mistake in its trial: four cases, where the rule
+      takes five. All four with the helper (164 to 194 tokens a second) were faster than all eight without (33 to
+      113). But as a container, one case gave 68: the helper had begun to read while the other program still took
+      memory, the two fought, and that program needed some three minutes instead of seconds. So it now reads only
+      when all of the file fits into memory that is to be had.'
+    evidence:
+      runs: questions/runs/pushed-out-model-2026-12-23/
+  worth:
+    hours_a_month: 5
+    because: as in slow-answers-2026-12-23, a guess
+  answers:
+  - name: service
+    says: With the helper as a container beside the server, waiting until the file fits, a prompt a minute after
+      other programs gave the memory back is read half as fast again or better.
+    p: 0.85
+    because: The first four cases say so, and what went wrong as a container has a cause that this removes. A minute
+      may be too short when the disk is busy.
+    by: Claude Opus 5.6
+  trial:
+    measure: tokens a second at which a new prompt of some 800 tokens is read, a minute after another program took
+      memory until 12 GB were left, and gave it back
+    better: higher
+    now: sh questions/trials/first-answer.sh now
+    tries:
+      service: sh questions/trials/first-answer.sh service
+    holds_if:
+      at_least_share: 0.5
+    rounds: 1
+    timeout_s: 1800
+    cost_hours: 0.6
+  registered:
+    at: '2026-12-24T00:58:40Z'
+    sha256: 8076a311aa158654922e713ad0fa3c266a82ea5b934b94667190251f9abc28b1
+  result:
+    at: '2026-12-24T01:29:43Z'
+    run: 2026-12-24T005841Z.json
+    rounds: 1
+    answers:
+      service:
+        result: undecided
+        gain: 0.863914
+        from: 0.471279
+        to: 1.341697
+        pairs: 5
+    same:
+      gain: -0.128512
+      from: -0.592108
+      to: 0.461977
+      pairs: 5
+    unsound: two runs of the same thing differ by as much as an answer had to gain

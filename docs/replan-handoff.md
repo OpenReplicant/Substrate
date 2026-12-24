@@ -56,7 +56,7 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
   `scripts/graph-load.sh`. It can be the assistant's memory (`ASSISTANT_MEMORY=graph`, S-345), and found more than Cognee on the same questions: with a
   message, the right exchange for 69 of 100 against 53. Pete switched this machine on 2026-12-23; the default is still Cognee.
 - **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
-  `morphogen/questions.py` (#168). One is open: the slow first answer; its fix waits for a time when the model may be stopped.
+  `morphogen/questions.py` (#168). The slow first answer came from memory that other programs took; the service `local-llm-keep` reads the model back (S-350).
 - **The assistant as the research loop's subject** (S-349): its roles are in `catalog/roles.yaml`, what is looked for in papers in `research/watch.yaml`, what
   they claim in `claims/`. The first question with a trial is `questions/look-up-in-a-minute.yaml`; a long trial runs on Kaggle (`trials/kaggle/`).
 - **The office** (S-347), off until `OFFICE_DIR` names a folder: the service `office` (Graphboard's `watch folder`) keeps the board `office` in step with it, an

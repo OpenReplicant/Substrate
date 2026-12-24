@@ -1,0 +1,65 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: pushed-out-model-2026-12-23
+spec:
+  question: When other programs have pushed part of the chat model out of memory, how is the next answer as fast
+    as usual, without root and without locking 16 GB for good?
+  kind: fix
+  of: component:default/model-serving
+  asked:
+    at: '2026-12-24T00:05:00Z'
+    because: slow-answers-2026-12-23 was tried on this machine. After an hour without use a new prompt was read
+      at 157 tokens a second, so a pause does nothing. Right after another program had taken 8 GB it was read at
+      33, with llama.cpp's store of earlier prompts at 8 GB and at 2 GB alike. The second and third time were faster
+      each, since the system had put other programs into swap by then.
+    evidence:
+      runs: questions/runs/slow-answers-2026-12-23/
+      earlier trial: registered at first with another trial, which had the kernel take memory from the model server
+        alone. Its script failed before it measured anything, and when that was put right it showed 64 (now) and
+        71 (kept), one case each, because it had put the server's own memory into swap and left the model where
+        it was. So the trial was changed and registered again. One case of the new one was seen before that, 17
+        as it is now, none with the helper.
+  worth:
+    hours_a_month: 5
+    because: as in slow-answers-2026-12-23, a guess
+  answers:
+  - name: kept
+    says: With a helper that looks every 15 seconds and reads the file back when less than 80 % of it is in memory
+      (deploy/local-llm/keep.sh), a prompt a minute later is read half as fast again or better.
+    p: 0.85
+    because: The file is read in one go in some 40 seconds from this disk, and in small pieces while somebody waits
+      otherwise. It does not help who asks within that time.
+    by: Claude Opus 5.6
+  trial:
+    measure: tokens a second at which a new prompt of some 800 tokens is read, a minute after another program took
+      memory until 12 GB were left, and gave it back
+    better: higher
+    now: sh questions/trials/first-answer.sh now
+    tries:
+      kept: sh questions/trials/first-answer.sh kept
+    holds_if:
+      at_least_share: 0.5
+    rounds: 1
+    timeout_s: 1500
+    cost_hours: 0.5
+  registered:
+    at: '2026-12-24T00:17:19Z'
+    sha256: d4f3d4fb845e5407ed32086dd0415717900046de267d55c45128f2c2e5436641
+  result:
+    at: '2026-12-24T00:42:50Z'
+    run: 2026-12-24T001730Z.json
+    rounds: 1
+    answers:
+      kept:
+        result: undecided
+        gain: 1.41457
+        from: 0.838141
+        to: 2.970652
+        pairs: 4
+        why: 4 pairs; 5 at least
+    same:
+      gain: -0.212349
+      from: -0.463104
+      to: 0.163711
+      pairs: 4

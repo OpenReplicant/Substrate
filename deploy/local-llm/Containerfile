@@ -1,0 +1,5 @@
+# keep.sh beside the chat model's server (S-350): Alpine with fincore, which tells how much of a file is in memory
+FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+RUN apk add --no-cache util-linux-misc
+COPY keep.sh /keep.sh
+CMD ["sh", "/keep.sh"]
