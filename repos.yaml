@@ -8,7 +8,7 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 4a2c44eec8987fc6a3a363fb158576c426bb33db   # 2026-12-23, #167, Cascode 9709de9: graph changes as events, actions as a tool
+  system: d056a331a1316d35cbe7f1dfdc92121c09796ac4   # 2026-12-24, #173: `maintain` on a timer, off unless configured (not here); Cascode 9709de9 as before
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
   kit: 64b59391fdc8119bc9344017da66ce0d672f294a   # 2026-12-24, #171: maintain, the second trial, in use
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
