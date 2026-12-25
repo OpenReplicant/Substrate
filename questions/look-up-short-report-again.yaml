@@ -33,3 +33,14 @@ spec:
   registered:
     at: '2026-12-24T23:54:00Z'
     sha256: 191da93334052cb061f884c6c53316eb07f13a2b9f76dfb605d45759e5f700ea
+  result:
+    at: '2026-12-25T05:15:46Z'
+    run: 2026-12-25T000524Z.json
+    rounds: 8
+    answers:
+      short-report:
+        result: undecided
+        failed: exit 5
+    same:
+      failed: exit 5
+    unsound: 'what is there now could not be measured twice: exit 5'
