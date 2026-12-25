@@ -29,6 +29,7 @@ MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
 case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
 PROJECT=$(setting COMPOSE_PROJECT_NAME substrate)   # as compose names it, and its containers, network and volumes
 UNIT=$PROJECT-morphogen.service   # Morphogen on the host: a unit of your own systemd
+RESTART_UNIT=$PROJECT-restart   # what crashed is started again, by a timer (scripts/restart.sh)
 MAINTAIN_UNIT=$PROJECT-maintain.service   # `morphogen maintain`, always on the host: it needs git, gh and the author
 
 compose() {

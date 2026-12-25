@@ -1,5 +1,5 @@
 #!/bin/sh
-# What scripts/lib.sh (graph_stack) tells the graph of the map, with a graph that only writes down what it is told. Offline.
+# What scripts/lib.sh (graph_stack) tells the graph of the map, with a graph that only writes down what it is told; and what scripts/restart.sh starts. Offline.
 set -eu
 cd "$(dirname "$0")/../.."
 fail() { echo "FAIL $*" >&2; exit 1; }
@@ -38,4 +38,18 @@ sed -n 's/^add //p' "$tmp/told" | tail -n 1 | jq -e '(.nodes | length) == 2 and
   fail "the parts or their links are wrong"
 answer='{"missing":[["Component","x"]]}'
 ! graph_stack || fail "a link that the graph could not place went unsaid"
+
+# scripts/restart.sh starts what crashed and nothing that was stopped
+mkdir "$tmp/bin"; cat >"$tmp/bin/podman" <<'STUB'
+#!/bin/sh
+case $1 in
+  ps) printf '%s\n' crashed ended stopped killed memory once ;;
+  inspect) case $2 in crashed) echo 139 false unless-stopped ;; ended) echo 0 false unless-stopped ;; stopped) echo 143 false unless-stopped ;;
+    killed) echo 137 false unless-stopped ;; memory) echo 137 true unless-stopped ;; once) echo 1 false no ;; esac ;;
+  start) echo "$2" >>"$STARTED" ;;
+esac
+STUB
+chmod +x "$tmp/bin/podman"; echo CONTAINER_ENGINE=podman >>"$tmp/env"
+STARTED="$tmp/started" PATH="$tmp/bin:$PATH" sh scripts/restart.sh >/dev/null
+[ "$(paste -sd, "$tmp/started")" = crashed,memory ] || fail "restart.sh started: $(paste -sd, "$tmp/started")"
 echo "stack checked"
