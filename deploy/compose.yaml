@@ -307,6 +307,7 @@ services:
     volumes:
       - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
       - .:/substrate/deploy:ro
+      - ./environments:/substrate/deploy/environments   # the page `Design` writes here (S-379)
       - ../agents:/substrate/agents:ro   # agents of your own (agents/README.md)
       - ../docs:/workspace/docs:ro
       - ../scripts:/workspace/scripts:ro

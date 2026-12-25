@@ -460,8 +460,8 @@ system2 = fn own -> fn -> {Cascode.Tier.System2, gateway ++ own} end end
 brief_thinking = %{"reasoning_effort" => "low"}
 
 # the assistant talks and delegates after as much as settings.json says, and so does what works in place; the other sub-agents think
-assistant =
-  system2.(
+assistant = fn ->
+  gateway ++
     [
       recipes: recipe.("assistant"),
       prompt: assistant_prompt,
@@ -469,7 +469,7 @@ assistant =
       delegates: delegates,
       remind: store.remind(found.("remind") ++ memory)
     ] ++ open_options
-  )
+end
 
 # the tools that wait for the person's yes on the page
 ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: true)
@@ -578,21 +578,21 @@ assistant_session =
      # Morphogen marks every input of a cell private unless told otherwise; with labels the conversation's label says it
      if(outside == [], do: %{}, else: %{privacy: :any_provider})
    ),
-   [
-     input: %{"class" => "assistant"},
-     ask: ask,
-     # of the conversation, at the least so many of the last exchanges, and at the most one less than twice as many
-     exchanges: number.(["exchanges"]),
-     loop: fn ->
-       [
-         ledger_path: Path.join(state, "assistant.jsonl"),
-         version: version,
-         tiers: [assistant.()],
-         # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-         hooks: store.keep(kept ++ memory) ++ if(notes?, do: Cascode.System2.Keep.hooks(kept, tell_notes), else: [])
-       ]
-     end
-   ]}
+   # what it senses, its rules and skills, and what it may do are a file, which its page `Design` changes (S-379). It is read each time the conversation
+   # starts. The model, its words, tools and helpers are given from here under the name `assistant`
+   fn ->
+     Cascode.Environment.conversation(
+       from: Path.join(at.deploy, "environments/assistant.json"),
+       design: true,
+       ledger: Path.join(state, "assistant.jsonl"),
+       version: version,
+       models: %{"assistant" => assistant},
+       # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
+       hooks: store.keep(kept ++ memory) ++ if(notes?, do: Cascode.System2.Keep.hooks(kept, tell_notes), else: []),
+       # of the conversation, at the least so many of the last exchanges, and at the most one less than twice as many
+       session: [ask: ask, exchanges: number.(["exchanges"])]
+     )
+   end}
 
 # the office (S-347), when a folder is watched (OFFICE_DIR): what is late or missing in the graph wakes a loop of its own, which
 # proposes one thing to do about it and can do nothing else. Its ledger is its own, so the person's conversation stays as it is
@@ -673,7 +673,12 @@ config :morphogen,
   children: [
     {CascodeWeb,
      at.pages ++
-       [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]},
+       [
+         session: Morphogen.Placement.via("assistant"),
+         environments: [{"assistant", Morphogen.Placement.via("assistant")}],
+         title: "Assistant",
+         password: fn -> env.("DESKTOP_PASSWORD") end
+       ]},
     %{id: :stack_to_graph, start: {:erlang, :apply, [stack_to_graph, []]}}
     | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: [])
   ],
