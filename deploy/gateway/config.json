@@ -12,7 +12,7 @@
     "allowed_origins": []
   },
   "providers": {
-    "openai": {
+    "decider": {
       "keys": [
         {
           "name": "decider",
@@ -27,6 +27,9 @@
         "base_url": "http://decider:8080",
         "default_request_timeout_in_seconds": 120,
         "allow_private_network": true
+      },
+      "custom_provider_config": {
+        "base_provider_type": "openai"
       }
     },
     "nim": {
@@ -121,7 +124,7 @@
         "description": "cascode:decide's calls, counted by the gateway",
         "provider_configs": [
           {
-            "provider": "openai",
+            "provider": "decider",
             "allowed_models": [
               "regex:.*"
             ],
