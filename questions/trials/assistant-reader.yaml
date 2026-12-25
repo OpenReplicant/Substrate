@@ -2,7 +2,7 @@
 # question's `trial`, but `run` takes `now` or a patch. The seconds are those of the whole answer, not only the reader's.
 # It does not see: memory, which is empty, so `recall` finds nothing; a second question on the first, as each begins a new conversation; whether the
 # reader is asked when it should not be. Two or three of the 32 answers were wrong before any change, so a loss of one or two is not to be told from chance.
-measure: logarithm (base 2) of the seconds a look-up takes on Pete's machine, worked out from the tokens it read and wrote on Kaggle (questions/trials/look-up.sh)
+measure: logarithm (base 2) of the seconds a look-up takes on this machine, worked out from the tokens it read and wrote on Kaggle (questions/trials/look-up.sh)
 better: lower
 run: sh questions/trials/look-up.sh
 keeps:

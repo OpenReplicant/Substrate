@@ -8,21 +8,16 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 0818e7ecbf2de1562bda29aa2d15851b2cf80f01   # 2026-12-24, #174: a page of maintain's questions, the image target `system`; Cascode 9709de9 as before
+  system: e9b3bc8579bda0d73d8daf824bd79c60390fc7a0   # 2026-12-25, #175 (0.11.0): the lab, with what runs; Cascode caf2a45 (#54: labels, for open look-ups; #55)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: 0818e7ecbf2de1562bda29aa2d15851b2cf80f01   # 2026-12-24, #174: a sandbox for trials that run here (Substrate's run on Kaggle), status.json for the page
+  kit: e9b3bc8579bda0d73d8daf824bd79c60390fc7a0   # 2026-12-25, #175 (0.11.0): map.json for the lab, the ways an author works, the research hopper
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
-# graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the extractor Cognee runs with
-# (graphboard_cognee). One pin for both: they are one repository, and the assistant reads one clone of it
+# graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 0ba2622fb3d6195ba07010b9c3e724f61382b937   # 2026-12-23, #39: who may propose sees what waits and what was refused; #38: what is known of a person; #37: dlt as a connector; #36: who says so and what is believed; #35: folders watched, tables and mails, what is expected, actions, and the faults a review found in them
-# Cognee, the memory engine (S-246, S-247; Apache-2.0); deploy/cognee/requirements.txt is this commit's uv.lock
-cognee:
-  url: https://github.com/topoteretes/cognee
-  checked: 21d8e0fc61713c499afe37b37310a8527a9de000   # 2026-12-12, the commit the S-246 trial ran (1.6.12)
+  checked: 82ba003b93ef1b6cfaf13d9db333b1421b82b502   # 2026-12-25, #40 (0.1.0): boards say for whom they are, the desktop's sign-in opens the page
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
-  checked: b68af5b663cc277e697e7e129e9ea4ba0edc1c54   # 2026-12-23, the windows of a first visit (#11)
+  checked: 70b666a3de0d0083610a6cce3e64eae753e385e2   # 2026-12-25, #12 (0.1.0): colours, and holes closed in the Caddyfile

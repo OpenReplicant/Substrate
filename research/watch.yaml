@@ -22,3 +22,19 @@ topics:
     roles: [thinking-effort]
     terms: [reasoning effort, thinking budget, overthinking, adaptive thinking]
     categories: [cs.CL, cs.AI]
+  # wider than the open questions, for the hopper (S-364): each still has to bear on a role of the map
+  - name: what-to-remember
+    question: Which way of keeping and recalling what was said and found brings back the right thing, without a model for each entry?
+    roles: [memory]
+    terms: [agent memory, long-term memory for language model agents, graph retrieval, memory consolidation]
+    categories: [cs.CL, cs.AI, cs.IR]
+  - name: faster-serving
+    question: What makes one large model on a small GPU, with its experts in RAM, read or write faster without worse answers?
+    roles: [model-serving]
+    terms: [KV cache reuse, prefix caching, speculative decoding, mixture-of-experts offloading, CPU GPU inference]
+    categories: [cs.CL, cs.LG, cs.DC, cs.PF]
+  - name: cheap-answers
+    question: When may a small model, a rule or an earlier case answer in place of the large model, and how is it known that it may?
+    roles: [cheap-answers]
+    terms: [model cascade, selective prediction, learning to defer, semantic cache, skill distillation from agents]
+    categories: [cs.CL, cs.AI, cs.LG]

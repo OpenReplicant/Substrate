@@ -18,10 +18,13 @@ for r in $(repos); do
   git -C "/work/$r" rev-parse HEAD > "/tmp/base.$(echo "$r" | tr / _)"
 done
 
+who=${PERSON:-the user}
+prompt=$(cat /coder/prompt.md)
+
 cd /work
 # through pipes: with the connection itself as its input and output, Node closes both ways when its input ends.
 # tee, not cat: BusyBox's cat passes nothing on from a socket until that ends
-qwen --acp --approval-mode yolo --append-system-prompt "$(cat /coder/prompt.md)" < <(tee) | tee || true
+qwen --acp --approval-mode yolo --append-system-prompt "${prompt//\{person\}/"$who"}" < <(tee) | tee || true
 
 for r in $(repos); do
   base=$(cat "/tmp/base.$(echo "$r" | tr / _)")

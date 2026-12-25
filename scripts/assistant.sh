@@ -17,8 +17,7 @@ case "${1:-}" in -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0"; 
 url="http://127.0.0.1:$(setting ASSISTANT_PORT 8092)/api"
 login=$(printf 'owner:%s' "$(env_value DESKTOP_PASSWORD)" | base64 -w0)
 [ "$login" != "$(printf owner: | base64)" ] || { echo "DESKTOP_PASSWORD is empty; run scripts/settings.sh" >&2; exit 1; }
-cognee=$(setting COGNEE_HOME "$HOME/.local/share/substrate/cognee")
-ledger=$(setting ASSISTANT_HOME "$(dirname "$cognee")/assistant")/assistant.jsonl
+ledger=$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")/assistant.jsonl
 
 # PATH, the JSON on stdin; the answer is left in $answer. Messages and the sign-in go through pipes, never as arguments.
 # No time limit: the recipe's own caps end a message.

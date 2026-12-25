@@ -1,17 +1,17 @@
 # The assistant (S-336): what it is made of, limited to what can be changed here or measured to decide a change. What was
 # found, and the work it points to, is in docs/assistant-map.md. Nothing here has a `run` yet, so nothing is judged.
-# `change` is all that `morphogen maintain` may touch of a part, and only if the part has a trial (questions/trials/PART.yaml): now the reader and the
+# `change` is all that `morphogen maintain` may touch of a part, and only if the part has a trial (questions/trials/PART.yaml): now the prompt, the reader and the
 # hand-over. A number has a range, with its reason beside it; what makes an answer is in deploy/assistant/settings.json and recipes.json (S-355).
 # Evidence: trust | source | quote.
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant
-  description: One conversation with Pete. It answers what it can and hands the rest to sub-agents. A Cascode loop that Morphogen runs as a cell.
+  description: One conversation with the person. It answers what it can and hands the rest to sub-agents. A Cascode loop that Morphogen runs as a cell.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "intent: "answer Pete's messages about his projects""
-      stated | deploy/assistant/assistant.exs | "kpis: %{"result" => "Pete's word on it", "cost" => "dollars a message", "ms" => "time to the answer"}"
+      stated | deploy/assistant/assistant.exs | "intent: "answer #{who}'s messages about their projects""
+      stated | deploy/assistant/assistant.exs | "kpis: %{"result" => "#{who}'s word on it", "cost" => "dollars a message", "ms" => "time to the answer"}"
 spec:
   type: agent
   lifecycle: experimental
@@ -28,7 +28,7 @@ metadata:
   description: What the assistant is told; it decides what it answers itself and what it hands over.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "what the assistant is told is a file of words, for Pete to edit"
+      stated | deploy/assistant/assistant.exs | "what the assistant is told is a file of words, for the person to edit"
 spec:
   type: prompt
   lifecycle: experimental
@@ -77,7 +77,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
-  consumesApis: [openai-chat, cognee-memory]
+  consumesApis: [openai-chat, graph-api]
   morphogen:
     change:
     - deploy/assistant/reader.md
@@ -110,7 +110,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What Cognee, or the graph with ASSISTANT_MEMORY=graph, holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
+  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"
@@ -121,14 +121,12 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
-  consumesApis: [cognee-memory, graph-api]
+  consumesApis: [graph-api]
   morphogen:
     change:
     # passages that come with each message, asked for or not. Four fill 4,000 characters, ten 8,000 (S-345), the most that remind_chars may be
-    - "deploy/assistant/settings.json:memory.cognee.remind in 1..10"
     - "deploy/assistant/settings.json:memory.graph.remind in 1..10"
     # passages that the reader's `recall` gives. Ten fill 8,000 characters (S-345), and more than twenty would not fit into the most of reader.result_chars
-    - "deploy/assistant/settings.json:memory.cognee.recall in 1..20"
     - "deploy/assistant/settings.json:memory.graph.recall in 1..20"
     # of what comes with a message, what the model sees: 205 tokens, some 700 characters, are a second of each answer. 8,000 is as much as a tool's result
     - "deploy/recipes.json:classes.assistant.remind_chars in 500..8000"
@@ -157,6 +155,7 @@ metadata:
     morphogen.dev/evidence: |
       stated | deploy/assistant/kpis.json | ""name": "gateway-errors""
       stated | deploy/assistant/kpis.json | ""name": "slow-answers""
+      stated | deploy/assistant/kpis.json | ""name": "wrong-answers""
 spec:
   type: configuration
   lifecycle: experimental
@@ -216,18 +215,6 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: API
 metadata:
-  name: cognee-memory
-  description: Cognee's /api/v1/recall and /api/v1/remember.
-spec:
-  type: http
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  definition: Cascode, lib/cascode/system2/cognee.ex
----
-apiVersion: backstage.io/v1alpha1
-kind: API
-metadata:
   name: coder-acp
   description: The Agent Client Protocol on the Unix socket .state/coder/acp.sock.
 spec:
@@ -241,7 +228,7 @@ apiVersion: backstage.io/v1alpha1
 kind: API
 metadata:
   name: coder-changes
-  description: The coder's patch in the assistant's ledger, which scripts/changes.sh puts on a branch after Pete's yes. The tests cover the side that takes the patch, not the coder.
+  description: The coder's patch in the assistant's ledger, which scripts/changes.sh puts on a branch after the person's yes. The tests cover the side that takes the patch, not the coder.
 spec:
   type: json
   lifecycle: experimental
@@ -273,4 +260,3 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   definition: deploy/compose.yaml
-  morphogen: {external: provides}

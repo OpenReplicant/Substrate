@@ -2,13 +2,12 @@
   "thinking": "low",
   "exchanges": 6,
   "reader": {
-    "description": "looks things up in memory and in the files of Pete's projects. It sees this conversation, so a line is enough",
+    "description": "looks things up in memory and in the files of {person}'s projects. It sees this conversation, so a line is enough",
     "steps": 6,
     "result_chars": 8000,
     "places": 14
   },
   "memory": {
-    "cognee": {"remind": 3, "recall": 8},
     "graph": {"remind": 4, "recall": 10}
   }
 }

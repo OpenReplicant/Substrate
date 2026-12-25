@@ -1,5 +1,6 @@
 #!/bin/sh
 # Start the stack (deploy/compose.yaml) and wait until it answers. Safe to run again: what runs is left alone.
+# The first time, it makes .env and says all that is missing in one message (docs/start.md).
 # With MORPHOGEN_ON=host in .env, Morphogen runs on this machine, as a unit of your own systemd, and the rest in containers.
 #
 #   scripts/up.sh                # all the assistant needs; then scripts/assistant.sh
@@ -7,59 +8,207 @@
 set -eu
 . "$(dirname "$0")/lib.sh"
 sh "$ROOT/scripts/settings.sh"
-for n in LOCAL_LLM_MODEL MEMORY_MODELS_DIR; do
-  [ -n "$(env_value $n)" ] || { echo "$0: set $n in $ENV_FILE" >&2; exit 1; }
+
+# First everything that can be checked, so that one message says all that is missing or wrong, before anything is changed
+problems=
+no() { problems="$problems
+- $*"; }
+engine_ok=
+if command -v "$ENGINE" >/dev/null; then
+  if ! "$ENGINE" info >/dev/null 2>&1; then no "$ENGINE does not answer: start it, or see \`$ENGINE info\`"
+  elif ! "$ENGINE" compose version >/dev/null 2>&1; then no "$ENGINE has no compose: install Docker's compose plugin (docs/start.md)"
+  else engine_ok=1; fi
+else no "install $ENGINE (or set CONTAINER_ENGINE in $ENV_FILE to the one you have)"; fi
+for n in git curl jq; do command -v "$n" >/dev/null || no "install $n"; done
+
+llm=$(env_value LOCAL_LLM_URL)
+office=$(env_value OFFICE_DIR)
+decider=; llama=
+for s in "$@"; do
+  case $s in decider) decider=on ;; esac
 done
+embedder=; [ "$(embedder_url)" != http://embedder:8080/v1 ] || embedder=on
+
+# the chat model: a server elsewhere, or llama.cpp here
+here=
+if [ -n "$llm" ]; then
+  llm=${llm%/}; llm=${llm%/v1}
+  if at=$(llm_address "$llm" "$(env_value LOCAL_LLM_URL_TRUST)"); then
+    model=$(env_value LOCAL_LLM_URL_MODEL)
+    [ -n "$model" ] || no "set LOCAL_LLM_URL_MODEL: the model's name as the server at LOCAL_LLM_URL has it"
+    ask=$llm
+    case $at in
+      'here '*)
+        here=${at#here }
+        case $llm in *://\[::1\]*) relay_to="TCP6:[::1]:$here" ;; *) relay_to="TCP:127.0.0.1:$here" ;; esac
+        ask=$(printf %s "$llm" | sed -E 's#://(host\.containers\.internal|host\.docker\.internal|0\.0\.0\.0)#://127.0.0.1#') ;;
+    esac
+    # does it answer, and have that model? The key goes through a pipe
+    if command -v curl >/dev/null && command -v jq >/dev/null; then
+      key=$(env_value LOCAL_LLM_URL_KEY)
+      got=$({ [ -z "$key" ] || printf 'header = "Authorization: Bearer %s"\n' "$key"; } |
+        curl -s -m 10 -K - -w '\n%{http_code}' "$ask/v1/models" 2>/dev/null) || got=000
+      case ${got##*
+} in
+        000) no "nothing answers at LOCAL_LLM_URL ($llm): start the server, or correct the address" ;;
+        401|403) no "the server at LOCAL_LLM_URL refuses the key: set LOCAL_LLM_URL_KEY" ;;
+        200)
+          ids=$(printf '%s' "${got%
+*}" | jq -r '.data[]?.id' 2>/dev/null || true)
+          [ -z "$model" ] || [ -z "$ids" ] || printf '%s\n' "$ids" | grep -qxF -e "$model" -e "$model:latest" ||
+            no "the server at LOCAL_LLM_URL has no model '$model' in LOCAL_LLM_URL_MODEL. It has: $(printf '%s' "$ids" | head -8 | tr '\n' ' ')" ;;
+      esac
+    fi
+  else no "LOCAL_LLM_URL $at"; fi
+else
+  llama=on
+  models=$(setting LOCAL_LLM_MODELS_DIR "$(env_value DECIDER_MODELS_DIR)")
+  file=$(env_value LOCAL_LLM_MODEL)
+  if [ -z "$file" ] || [ -z "$models" ]; then
+    no "name a model: LOCAL_LLM_MODELS_DIR and LOCAL_LLM_MODEL (a GGUF file), or LOCAL_LLM_URL (a server you have)"
+  elif [ ! -f "$models/$file" ]; then no "no model at $models/$file (LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL)"; fi
+fi
+
+# the embedder's model
+if [ -n "$embedder" ]; then
+  models=$(env_value MEMORY_MODELS_DIR)
+  file=$(setting EMBEDDER_MODEL qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf)
+  [ -f "$models/$file" ] || no "no embedder at $models/$file (EMBEDDER_MODEL); or empty MEMORY_MODELS_DIR and the graph finds by words"
+fi
+# the GPU, only when a service that starts uses it
+if [ -n "$llama$decider$embedder" ]; then
+  if [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia0" ] || [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia-uvm" ]; then
+    no "no NVIDIA GPU here (/dev/nvidia0, /dev/nvidia-uvm; \`nvidia-smi\` makes them). Without one: set LOCAL_LLM_URL, and leave MEMORY_MODELS_DIR empty"
+  fi
+  lib=$(setting NVIDIA_LIB_DIR /usr/lib/x86_64-linux-gnu)
+  for n in libcuda.so.1 libnvidia-ml.so.1 libnvidia-ptxjitcompiler.so.1; do
+    [ -e "$lib/$n" ] || no "no $lib/$n: set NVIDIA_LIB_DIR to the folder of the GPU driver's libraries"
+  done
+fi
+
+MAINTAIN=$(env_value MORPHOGEN_MAINTAIN)
+case "$MAINTAIN" in on | '') ;; *) no "MORPHOGEN_MAINTAIN must be on or empty" ;; esac
+if [ "$MAINTAIN" = on ]; then
+  for n in uv git gh; do command -v "$n" >/dev/null || no "MORPHOGEN_MAINTAIN needs $n"; done
+  grep -q '^maintain:' "$ROOT/morphogen.local.yaml" 2>/dev/null ||
+    no "MORPHOGEN_MAINTAIN needs \`maintain:\` in morphogen.local.yaml (docs/using.md, \"Morphogen looks after it\")"
+fi
+[ "$MORPHOGEN_ON" != host ] || command -v systemctl >/dev/null || no "MORPHOGEN_ON=host needs systemd; set MORPHOGEN_ON=container"
+[ -z "$office" ] || [ -d "$office" ] || no "OFFICE_DIR is not a folder: $office"
+case "$(env_value ASSISTANT_WEB)" in on|'') ;; *) no "ASSISTANT_WEB must be on or empty" ;; esac
+
+ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")")
+
+# open look-ups: off unless ASSISTANT_OUTSIDE names a model. Its folder is mounted, or handed on, only then
+public=
+claude=
+outside=$(env_value ASSISTANT_OUTSIDE | tr ',' ' ')
+for w in $outside; do
+  case $w in
+    claude)
+      [ "$MORPHOGEN_ON" = host ] || no "claude in ASSISTANT_OUTSIDE needs MORPHOGEN_ON=host (docs/using.md, \"Open look-ups\")"
+      claude=on ;;
+    nvidia) [ -n "$(env_value NVIDIA_API_KEY)" ] || no "nvidia in ASSISTANT_OUTSIDE needs NVIDIA_API_KEY" ;;
+    *) no "ASSISTANT_OUTSIDE takes claude and nvidia, not '$w'" ;;
+  esac
+done
+if [ -n "$outside" ]; then
+  public=$(public_folder "$(env_value ASSISTANT_PUBLIC_DIR)" "$ASSISTANT_HOME" "$office" 2>&1) || { no "${public#*: }"; public=; }
+fi
+export ASSISTANT_PUBLIC_DIR="$public"
+if [ "$claude" = on ]; then
+  CLAUDE_ACP=$(setting CLAUDE_ACP "$(command -v claude-agent-acp || true)")
+  CLAUDE_CODE=$(setting CLAUDE_CODE "$(command -v claude || true)")
+  [ -x "$CLAUDE_ACP" ] && [ -x "$CLAUDE_CODE" ] || no "claude in ASSISTANT_OUTSIDE needs claude and claude-agent-acp (.env.example)"
+  export CLAUDE_ACP CLAUDE_CODE
+fi
+
+# the ports on 127.0.0.1 that what starts will take, less those of the services that run already
+if [ -n "$engine_ok" ] && command -v ss >/dev/null; then
+  # (compose only reads here)
+  running=$(compose --profile '*' ps --services --status running 2>/dev/null) ||
+    no "compose cannot ask $ENGINE (with Podman: systemctl --user enable --now podman.socket)"
+  running=" $(echo $running) "
+  [ "$MORPHOGEN_ON" != host ] || ! systemctl --user is-active -q "$UNIT" 2>/dev/null || running="$running morphogen "
+  listening=$(ss -ltnH 2>/dev/null | awk '{print $4}')
+  taken() {   # SERVICE SETTING DEFAULT
+    case $running in *" $1 "*) return 0 ;; esac
+    _port=$(setting "$2" "$3")
+    ! printf '%s\n' "$listening" | grep -q ":$_port\$" || no "port $_port is in use: stop what holds it, or set $2 to another"
+  }
+  taken gateway GATEWAY_PORT 8090
+  taken morphogen ASSISTANT_PORT 8092
+  taken morphogen PAGE_PORT 4322
+  taken desktop DESKTOP_PORT 8100
+  taken desktop DESKTOP_SANDBOX_PORT 8101
+  taken desktop DESKTOP_CHAT_PORT 8111
+  taken desktop DESKTOP_LAB_PORT 8112
+  taken desktop DESKTOP_GRAPH_PORT 8121
+  taken graph GRAPH_PORT 8120
+  [ "$(env_value ASSISTANT_WEB)" != on ] || taken web WEB_PORT 8098
+  if [ "$MORPHOGEN_ON" = host ]; then
+    taken collector COLLECTOR_PORT 13133
+    taken morphogen OTLP_PORT 4318
+  fi
+fi
+[ -z "$problems" ] || { printf '%s: before it can start (settings are in %s):%s\n' "$0" "$ENV_FILE" "$problems" >&2; exit 1; }
 
 # what compose is given by name: the folders, and the images built here, each named by all that goes into it (a pin and the
 # files in deploy/, or for Morphogen's and the graph's, which are built from their own repositories, the pin)
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
-data="$HOME/.local/share/substrate"
-COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
-ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
-mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
-chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
-COGNEE_REF=$(part_field cognee checked)
+mkdir -p "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public"
+chmod 700 "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
 graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
-COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
+MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
-KEEP_IMAGE=$(image local-llm "")
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE
+KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "")
+export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE RELAY_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
-ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
+ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; agent_files; } | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
-MAINTAIN=$(env_value MORPHOGEN_MAINTAIN)
-case "$MAINTAIN" in on | '') ;; *) echo "$0: MORPHOGEN_MAINTAIN must be on or empty" >&2; exit 1 ;; esac
-if [ "$MAINTAIN" = on ]; then
-  for n in uv git gh; do command -v "$n" >/dev/null || { echo "$0: MORPHOGEN_MAINTAIN needs $n" >&2; exit 1; }; done
-  grep -q '^maintain:' "$ROOT/morphogen.local.yaml" 2>/dev/null ||
-    { echo "$0: MORPHOGEN_MAINTAIN needs \`maintain:\` in morphogen.local.yaml (README, \"Morphogen looks after it\")" >&2; exit 1; }
+# compose is given an empty one when no embedder runs
+if [ "$(embedder_url)" != "$(env_value GRAPHBOARD_EMBEDDER_URL)" ]; then export GRAPHBOARD_EMBEDDER_URL=; fi
+
+# the chat model elsewhere: a gateway configuration of its own, named by what is in it, so that a change makes the gateway anew
+export LOCAL_LLM_URL="$llm"
+if [ -n "$llm" ]; then
+  base=$llm
+  if [ -n "$here" ]; then
+    export LOCAL_LLM_RELAY_TO="$relay_to"
+    base="http://llm.internal:8080$(printf %s "$llm" | sed -E 's#^[a-z]+://[^/]*##')"
+  fi
+  keyed=false; [ -z "$(env_value LOCAL_LLM_URL_KEY)" ] || keyed=true
+  made=$(gateway_config "$base" "$model" "$keyed" "$(setting CODER_MODEL local-llm/qwen4-35b-a3b)")
+  GATEWAY_CONFIG=$ROOT/.state/gateway-$(printf %s "$made" | sha256sum | cut -c1-12).json
+  ( umask 022; rm -f "$ROOT"/.state/gateway-*.json; printf '%s\n' "$made" > "$GATEWAY_CONFIG" )
+  export GATEWAY_CONFIG
+  if [ "$at" = trusted ]; then where="outside your network, as you said with LOCAL_LLM_URL_TRUST"
+  elif [ -n "$here" ]; then where="on this machine"; else where="on your private network"; fi
+  echo "the model is $model at $llm, $where: what you write to the assistant, and what it remembers and reads, is sent there"
+else
+  unset GATEWAY_CONFIG
 fi
+
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
-memory=$(env_value ASSISTANT_MEMORY)
-case "$memory" in
-  graph) case " $* " in *" graph "*) ;; *) set -- "$@" graph ;; esac ;;
-  '') ;;
-  *) echo "$0: ASSISTANT_MEMORY must be graph or empty" >&2; exit 1 ;;
-esac
-
-office=$(env_value OFFICE_DIR)
 if [ -n "$office" ]; then
-  [ -d "$office" ] || { echo "$0: OFFICE_DIR is not a folder: $office" >&2; exit 1; }
   OFFICE_DIR=$(realpath "$office"); export OFFICE_DIR
-  case " $* " in *" graph "*) ;; *) set -- "$@" graph ;; esac
 else
   compose --profile office rm -sf office >/dev/null 2>&1 || true   # off is off
 fi
-
 case "$(env_value ASSISTANT_WEB)" in
   on) set -- "$@" web ;;
-  '') compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;   # off is off
-  *) echo "$0: ASSISTANT_WEB must be on or empty" >&2; exit 1 ;;
+  *) compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;
 esac
+# what .env chose: the model here or the way to yours, and the memory's parts. What it no longer chooses is stopped
+[ -z "$llama" ] || set -- "$@" llama
+[ -n "$llama" ] || compose --profile llama rm -sf local-llm local-llm-keep >/dev/null 2>&1 || true
+[ -z "$here" ] || set -- "$@" llm-here
+[ -n "$here" ] || compose --profile llm-here rm -sf llm-relay llm-relay-host >/dev/null 2>&1 || true
+[ -z "$embedder" ] || set -- "$@" embedder
+[ -n "$embedder" ] || compose --profile embedder rm -sf embedder >/dev/null 2>&1 || true
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
 # Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. So only
@@ -85,28 +234,26 @@ else
   systemctl --user stop "$UNIT" 2>/dev/null || true
 fi
 
-# the assistant needs Cognee's key, and only a running Cognee gives one
-if [ -z "$(env_value COGNEE_API_KEY)" ]; then
-  compose up -d --wait --no-recreate cognee
-  cognee_key "http://127.0.0.1:$(setting COGNEE_PORT 8096)" || { echo "$0: Cognee gave no key" >&2; exit 1; }
-  echo "made COGNEE_API_KEY"
-fi
-# and the graph's, when that is its memory or holds the office
-if [ -n "$memory$office" ] && [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
-  [ -n "$(compose --profile graph ps -q --status running graph)" ] || compose --profile graph up -d --wait --no-recreate graph
+# the assistant needs a key of its own for the graph, and only a running graph gives one
+if [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
+  [ -n "$(compose ps -q --status running graph)" ] || compose up -d --wait --no-recreate graph
   graph_assistant || { echo "$0: the graph gave the assistant no key" >&2; exit 1; }
   echo "made GRAPH_ASSISTANT_KEY"
 fi
 notes=$(env_value ASSISTANT_NOTES)
-[ "$notes" != on ] || [ "$memory" = graph ] || { echo "$0: ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph" >&2; exit 1; }
 compose_up "$@"
+# the map in the graph, and what follows when a part stops. The stack does without it
+graph_stack || echo "$0: the graph did not take the map; the next start tries again" >&2
 # the board that notes about you are proposed on (S-351), asked of the graph as it runs now
 if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
 fi
 if [ "$MORPHOGEN_ON" = host ]; then
-  settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
-    ASSISTANT_MEMORY ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
+  settings="PERSON PERSON_ABOUT CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
+    ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
+  [ -z "$outside" ] || settings="$settings ASSISTANT_OUTSIDE ASSISTANT_PUBLIC_DIR ASSISTANT_NIM_MODEL"
+  # both are node programs, which a unit of systemd does not find without PATH
+  [ "$claude" != on ] || settings="$settings CLAUDE_ACP CLAUDE_CODE PATH"
   made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
     sha256sum | cut -c1-64)
   if ! systemctl --user is-active -q "$UNIT" || [ "$made" != "$(cat "$ROOT/.state/morphogen-made" 2>/dev/null)" ]; then
@@ -137,7 +284,7 @@ fi
 # since when the assistant runs as it is now, for scripts/live.sh: whether a change that was merged helps in use
 started="$ROOT/.state/started.jsonl"
 if [ "$(tail -n 1 "$started" 2>/dev/null | jq -r .sum)" != "$ASSISTANT_SUM" ]; then
-  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/recipes.json)" ] || as_committed=false
+  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/recipes.json agents)" ] || as_committed=false
   jq -cn --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg sum "$ASSISTANT_SUM" --arg commit "$(git -C "$ROOT" rev-parse HEAD)" \
     --argjson as_committed "$as_committed" '{at: $at, sum: $sum, commit: $commit, as_committed: $as_committed}' >> "$started"
 fi
@@ -158,6 +305,6 @@ else
 fi
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
 [ "$MAINTAIN" != on ] || echo "morphogen maintain runs; its questions are at http://127.0.0.1:$(setting PAGE_PORT 4322) (any name, and DESKTOP_PASSWORD), its log is scripts/logs.sh maintain"
-[ -z "$(compose --profile graph ps -q --status running graph)" ] ||
+[ -z "$(compose ps -q --status running graph)" ] ||
   echo "the graph is at http://127.0.0.1:$(setting GRAPH_PORT 8120) (the key is GRAPH_OWNER_KEY in .env); scripts/graph-load.sh reads the projects into it"
 echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is DESKTOP_PASSWORD in .env); scripts/assistant.sh is the terminal's"

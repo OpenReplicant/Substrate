@@ -48,65 +48,30 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: local-llm
-  description: The chat model on llama.cpp (S-288, S-289), compose service local-llm; reached only through the gateway, as local-llm/LOCAL_LLM_ALIAS (S-298).
+  description: The chat model on llama.cpp (S-288, S-289), compose service local-llm; reached only through the gateway, as local-llm/LOCAL_LLM_ALIAS (S-298). Not with LOCAL_LLM_URL, where the gateway asks another server.
 spec:
   type: service
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
-  name: extractor
-  description: NuExtract on llama.cpp, compose service extractor; Cognee's graph extraction.
-spec:
-  type: service
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
+  dependsOn: [resource:qwen4-35b-a3b-iq3-s, resource:llama-cpp-b12973, resource:gtx-1070]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: embedder
-  description: Qwen3 embedding on llama.cpp, compose service embedder; Cognee's vectors.
+  description: Qwen3 embedding on llama.cpp, compose service embedder; the vectors of the graph, when MEMORY_MODELS_DIR is set.
 spec:
   type: service
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
-  name: cognee
-  description: The memory engine with graphboard's extractor, compose service cognee; built from the commits in repos.yaml.
-spec:
-  type: service
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  providesApis: [cognee-memory]
-  dependsOn: [component:extractor, component:embedder]
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
-  name: cognee-ui
-  description: Cognee's own web page, compose service cognee-ui.
-spec:
-  type: website
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  dependsOn: [component:cognee]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graphboard
-  description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml), and its extractor (graphboard_cognee) runs inside cognee.
+  description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml).
 spec:
   type: library
   lifecycle: experimental
@@ -123,7 +88,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
-  dependsOn: [component:gateway, component:cognee]
+  dependsOn: [component:gateway, component:graph]
   consumesApis: [openai-chat]
 ---
 apiVersion: backstage.io/v1alpha1
@@ -149,6 +114,101 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   providesApis: [gateway-traces]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: local-llm-keep
+  description: Keeps the chat model's file in memory (S-350), compose service local-llm-keep.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:local-llm]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: llm-relay
+  description: The end on compose's network of the way to a model server on this machine (LOCAL_LLM_URL), compose service llm-relay.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:llm-relay-host]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: llm-relay-host
+  description: The end on this machine's network, compose service llm-relay-host; asks the server on 127.0.0.1.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: office
+  description: Keeps the folder OFFICE_DIR in step with the graph (S-347), compose service office.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:graph]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: web
+  description: Search and page reading over MCP (S-328), compose service web; only with ASSISTANT_WEB=on.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  providesApis: [web-tools]
+  dependsOn: [component:searxng]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: searxng
+  description: SearXNG, compose service searxng; asks the public search engines, only with ASSISTANT_WEB=on.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: desktop
+  description: Viewspace's page behind Caddy (S-329), compose service desktop; the other parts' pages as windows.
+spec:
+  type: website
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:morphogen, component:graph]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: trace-relay
+  description: With MORPHOGEN_ON=host, hands the collector's traces to Morphogen on this machine, compose service trace-relay (compose.host.yaml).
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+  dependsOn: [component:collector]
 ---
 # The assistant in detail: only what can be changed here, or measured to decide a change (S-336)
 apiVersion: backstage.io/v1alpha1

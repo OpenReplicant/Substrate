@@ -1,6 +1,6 @@
 ---
 name: upstream
-description: Contribute a fix or improvement found while running the substrate back to Morphogen (or another project in repos.yaml), by branch and pull request in that repository; Use when a problem's cause is in one of the clones in repos/ (cascode, graphboard, morphogen, cognee, viewspace), or when the owner asks to open, update or land an upstream PR.
+description: Contribute a fix or improvement found while running the substrate back to Morphogen (or another project in repos.yaml), by branch and pull request in that repository; Use when a problem's cause is in one of the clones in repos/ (cascode, graphboard, morphogen, viewspace), or when the owner asks to open, update or land an upstream PR.
 ---
 
 # Contribute upstream

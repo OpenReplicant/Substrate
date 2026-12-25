@@ -25,7 +25,7 @@ A star is what runs on this machine. "Alone" is whether it can be changed withou
 | Which tools wait for a yes | none\*, handing over, the web | yes |
 | The reader's prompt | current\*, search wide | yes |
 | The web | off\*, researcher | yes |
-| Memory | Cognee\*, Graphboard (being built) | no |
+| Memory | Graphboard\* | no |
 | The coder | Qwen Code\*, OpenCode | yes |
 | The chat model | Qwen4 35B-A3B\* | yes |
 | How the model server runs it | beside the decider, experts in RAM, GPU to itself\* | yes |
@@ -47,7 +47,8 @@ A star is what runs on this machine. "Alone" is whether it can be changed withou
 | the coder | calls about code | the coder's key | the chat model here |
 | the gateway | a trace of each call, without content | | the collector, then Morphogen |
 
-The open key's way outside is there and unused: `recipes.json` has only the profile "local only".
+The open key's way outside is unused unless `ASSISTANT_OUTSIDE` has `nvidia` (README, "Open look-ups"): the profile `recipes.json` names is
+"local only".
 
 ## 3. What it must do, and which of it is tested
 
