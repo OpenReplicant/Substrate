@@ -8,15 +8,15 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 85d0a575b85a43f25d0fc09b7fd71f0dc1d6b518   # 2026-12-25, #176: options for each part; Cascode e43a595 (#57: environments; #56)
+  system: 7baf4caf858032f130bb619ead5ee34f9136dcf6   # 2026-12-25, #176: options for each part; Cascode e43a595 (#57: environments; #56)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: 85d0a575b85a43f25d0fc09b7fd71f0dc1d6b518   # 2026-12-25, #176: `morphogen options`, and one way to call Claude Code
+  kit: 7baf4caf858032f130bb619ead5ee34f9136dcf6   # 2026-12-25, #176: `morphogen options`, and one way to call Claude Code
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 360024c54dfdf39051f3e88fbc1741c19ed5a2b1   # 2026-12-25, #41 (0.1.0): ontologies, more sources, the page of sources, retired links
+  checked: 64d672758fc2750075dd94a804f427cb80526151   # 2026-12-25, #41 (0.1.0): ontologies, more sources, the page of sources, retired links
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
