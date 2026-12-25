@@ -37,6 +37,7 @@ at =
         # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
         local_llm: ["http://local-llm:8080"],
         pages: [port: 8097, bind: {0, 0, 0, 0}],
+        questions: [port: 4322, bind: {0, 0, 0, 0}, dir: "/state/maintain"],
         otlp: [port: 4318, bind: {0, 0, 0, 0}]
       }
 
@@ -52,6 +53,7 @@ at =
         collector: here.("COLLECTOR_PORT", 13133),
         local_llm: [],
         pages: [port: port.("ASSISTANT_PORT", 8092), bind: {127, 0, 0, 1}],
+        questions: [port: port.("PAGE_PORT", 4322), bind: {127, 0, 0, 1}, dir: Path.join(root, ".state/maintain")],
         otlp: [port: port.("OTLP_PORT", 4318), bind: {127, 0, 0, 1}]
       }
   end
@@ -452,6 +454,8 @@ config :morphogen,
          %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: url}}}
       end
   ],
+  # where the questions of `morphogen maintain` stand: it only shows them (S-356)
+  page: at.questions ++ [password: fn -> env.("DESKTOP_PASSWORD") end],
   # traces from the Collector, on compose's network or the loopback only, and what to watch in them
   otlp: at.otlp,
   kpi_file: Path.join(at.deploy, "assistant/kpis.json"),

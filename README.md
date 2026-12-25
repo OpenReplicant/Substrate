@@ -117,7 +117,8 @@ maintain:
   dir: .state/maintain
 ```
 
-`scripts/logs.sh maintain` says where it stands. So far two parts can be improved this way: the reader (its words in
+Where its questions stand is a page at `http://127.0.0.1:4322` (`PAGE_PORT`; any name, and `DESKTOP_PASSWORD`): what waits for your yes, what was
+tried and what came of it. It only shows. `scripts/logs.sh maintain` has the log. So far two parts can be improved this way: the reader (its words in
 `deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
 each setting may go is in `catalog/assistant.yaml`.
 
@@ -165,8 +166,8 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 ## What is here
 
 - `deploy/compose.yaml`: the services. `deploy/gateway/config.json`: the gateway's providers and its three callers.
-  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/` and `deploy/morphogen/`: the four images with a file here; the graph's two are
-  built from Graphboard's own.
+  `deploy/coder/`, `deploy/cognee/`, `deploy/desktop/` and `deploy/local-llm/`: the images with a file here; Morphogen's and the graph's two are
+  built from their own repositories' files.
 - `repos.yaml`: every part pinned to a commit; moving a pin makes a new image at the next start.
 - `scripts/`: shell only. `test.sh` runs the offline tests (no stack, no keys).
 - `cases/triage/`: made-up messages with the right decision for each, for judging a classifier later (step 10). The

@@ -393,8 +393,10 @@ services:
       - ../repos/morphogen:/workspace/repos/morphogen:ro
       - ../repos/viewspace:/workspace/repos/viewspace:ro
       - ../.state/coder:/run/coder
+      - ../.state/maintain:/state/maintain:ro
     ports:
       - "127.0.0.1:${ASSISTANT_PORT:-8092}:8097"
+      - "127.0.0.1:${PAGE_PORT:-4322}:4322"
     depends_on:
       gateway: {condition: service_healthy}
     healthcheck:
