@@ -249,7 +249,9 @@ services:
     profiles: [office]
     image: ${GRAPH_IMAGE:-localhost/substrate-graph:dev}
     command: ["/app/bin/graphboard", "eval", "Graphboard.Load.main(~w(http://graph:8120 watch folder /office office))"]
-    userns_mode: keep-id:uid=1000,gid=1000   # as you, so that it may read your files
+    # as you, so that it may read your files. Under Docker, which has no keep-id, scripts/lib.sh names your user instead
+    userns_mode: ${SUBSTRATE_OFFICE_USERNS-keep-id:uid=1000,gid=1000}
+    user: ${SUBSTRATE_USER-}
     read_only: true
     tmpfs: [/tmp]
     environment:
@@ -278,7 +280,8 @@ services:
     <<: *locked
     image: ${MORPHOGEN_IMAGE:-localhost/substrate-morphogen:dev}
     build: {context: "https://github.com/OpenReplicant/Morphogen.git#${MORPHOGEN_REF:-}", dockerfile: Containerfile, target: system}
-    userns_mode: keep-id
+    userns_mode: ${SUBSTRATE_USERNS-keep-id}   # you, in Podman
+    user: ${SUBSTRATE_USER-}   # you, in Docker
     read_only: true
     tmpfs: [/tmp]
     labels: {substrate.assistant: "${ASSISTANT_SUM:-}"}   # a change to its configuration makes it anew
@@ -335,7 +338,8 @@ services:
     <<: *locked
     image: ${CODER_IMAGE:-localhost/substrate-coder:dev}
     build: {context: ./coder, dockerfile: Containerfile}
-    userns_mode: keep-id
+    userns_mode: ${SUBSTRATE_USERNS-keep-id}   # you, in Podman
+    user: ${SUBSTRATE_USER-}   # you, in Docker
     networks: [coder]
     read_only: true
     tmpfs: ["/tmp", "/work:mode=1777"]

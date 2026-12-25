@@ -49,7 +49,8 @@ there. Everything that sends more is off by default, and [docs/using.md](docs/us
 
 ## What is young
 
-- It has been run on one Linux machine, with Podman. Docker is not tested, macOS and Windows are not either.
+- It has been run on one Linux machine, with Podman and with Docker. With Docker it was run without a GPU, against a stand-in model;
+  rootless Docker, macOS and Windows are not tested.
 - One owner, one machine.
 - The assistant answers with a language model every time. Its cheap levels are built and not switched on yet.
 - On a small machine it is slow: with the model here, a look-up takes most of a minute.

@@ -25,6 +25,12 @@ env_put() {
 
 ENGINE=$(setting CONTAINER_ENGINE podman)
 case "$ENGINE" in docker|podman) ;; *) echo "CONTAINER_ENGINE must be docker or podman, not '$ENGINE'" >&2; exit 1 ;; esac
+# What works on your files (Morphogen, the coder, the office) runs as you. Podman does that with keep-id (compose.yaml's
+# default); Docker has none, so there the containers are given your user
+if [ "$ENGINE" = docker ]; then
+  SUBSTRATE_USER="$(id -u):$(id -g)" SUBSTRATE_USERNS='' SUBSTRATE_OFFICE_USERNS=''
+  export SUBSTRATE_USER SUBSTRATE_USERNS SUBSTRATE_OFFICE_USERNS
+fi
 MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
 case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
 PROJECT=$(setting COMPOSE_PROJECT_NAME substrate)   # as compose names it, and its containers, network and volumes
@@ -52,6 +58,17 @@ graph_images() {
   GRAPH_IMAGE=localhost/substrate-graph:$(echo "$GRAPHBOARD_REF" | cut -c1-12)
   GRAPH_DB_IMAGE=localhost/substrate-graph-db:$(echo "$GRAPHBOARD_REF" | cut -c1-12)
   export GRAPHBOARD_REF GRAPH_IMAGE GRAPH_DB_IMAGE
+}
+
+# The gateway runs as a user of its own and keeps its call log in a volume. Podman gives a new volume to that user; Docker
+# leaves it root's, and the gateway cannot start. Docker gives an empty volume the owner of the image's folder that it is first
+# mounted on, so it is first mounted on one of the user's: /app/data. A volume with a log in it is left as it is (S-373)
+docker_gateway_logs() {
+  [ "$ENGINE" = docker ] || return 0
+  _v=${PROJECT}_gateway-logs
+  "$ENGINE" volume inspect "$_v" >/dev/null 2>&1 ||
+    "$ENGINE" volume create --label com.docker.compose.project="$PROJECT" --label com.docker.compose.volume=gateway-logs "$_v" >/dev/null || return 1
+  "$ENGINE" run --rm --network none --cap-drop ALL -v "$_v:/app/data" --entrypoint true "$(compose config --images gateway)"
 }
 
 # For MORPHOGEN_ON=host: Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on this machine as a

@@ -6,8 +6,9 @@
 #   scripts/up.sh                # all the assistant needs; then scripts/assistant.sh
 #   scripts/up.sh SERVICE...     # and these: decider, graph
 set -eu
+# first, since it makes .env, which lib.sh reads
+sh "$(dirname "$0")/settings.sh"
 . "$(dirname "$0")/lib.sh"
-sh "$ROOT/scripts/settings.sh"
 
 # First everything that can be checked, so that one message says all that is missing or wrong, before anything is changed
 problems=
@@ -216,8 +217,10 @@ for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' prof
 # So every `up` here says --no-recreate, or names what changed: one without either makes anew all that it names
 compose_up() {
   want=$(compose "$@" config --hash '*')
+  # a label of a container: Docker's `ps` has .Label NAME, Podman's has .Labels, a map
+  label='index .Labels'; [ "$ENGINE" != docker ] || label=.Label
   have=$("$ENGINE" ps -a --filter label=com.docker.compose.project="$PROJECT" \
-    --format '{{index .Labels "com.docker.compose.service"}} {{index .Labels "com.docker.compose.config-hash"}}')
+    --format "{{$label \"com.docker.compose.service\"}} {{$label \"com.docker.compose.config-hash\"}}")
   changed=$(printf '%s\n--\n%s\n' "$want" "$have" |
     awk '$1 == "--" { h = 1; next } !h { w[$1] = $2; next } $1 in w && w[$1] != $2 { print $1 }')
   # shellcheck disable=SC2086  # names of services
@@ -241,6 +244,7 @@ if [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
   echo "made GRAPH_ASSISTANT_KEY"
 fi
 notes=$(env_value ASSISTANT_NOTES)
+docker_gateway_logs
 compose_up "$@"
 # the board that notes about you are proposed on (S-351), asked of the graph as it runs now
 if [ "$notes" = on ]; then
