@@ -1,0 +1,46 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: look-up-short-report-again
+spec:
+  question: Does short-report hold once more, tried by itself?
+  kind: fix
+  of: component:default/assistant-reader
+  asked:
+    at: '2026-12-24T23:54:00Z'
+    because: It held in look-up-short-report, and was chosen for the gain it had there.
+  answers:
+  - name: short-report
+    says: Asked for one or two short sentences instead of a few lines, the reader's look-ups are surely faster,
+      and no more than 6 of 100 right answers are lost.
+    p: 0.7
+    because: It held once. How often that comes back is not known yet, so this is a guess.
+    by: morphogen
+  trial:
+    measure: logarithm (base 2) of the seconds a look-up takes on Pete's machine, worked out from the tokens it
+      read and wrote on Kaggle (questions/trials/look-up.sh)
+    better: lower
+    now: sh questions/trials/look-up.sh now
+    tries:
+      short-report: sh questions/trials/look-up.sh short-report
+    keeps:
+      measure: right answers (share)
+      better: higher
+      at_most_loss: 0.06
+    rounds: 8
+    timeout_s: 5400
+    cost_hours: 6
+  registered:
+    at: '2026-12-24T23:54:00Z'
+    sha256: 191da93334052cb061f884c6c53316eb07f13a2b9f76dfb605d45759e5f700ea
+  result:
+    at: '2026-12-25T05:15:46Z'
+    run: 2026-12-25T000524Z.json
+    rounds: 8
+    answers:
+      short-report:
+        result: undecided
+        failed: exit 5
+    same:
+      failed: exit 5
+    unsound: 'what is there now could not be measured twice: exit 5'
