@@ -7,6 +7,7 @@
 #   cases/lookup/run.sh TREE CORPUS CASES OUT     # CASES: a JSON array with id and question; OUT: JSON lines, added to
 #
 # A question already in OUT is not asked again, so a run that was stopped goes on. LOOKUP_LIMIT: seconds for one (300).
+# LOOKUP_AGAIN: seconds to wait before one that failed is asked once more (60).
 #
 # LOOKUP_ROOT: where there are no containers (trials/kaggle), a folder with the unpacked image, whose /etc/hosts says where the model server is;
 # it runs in there, as root. LOOKUP_METRICS: the model server's /metrics; then each answer also says how many tokens were read and written for it.
@@ -68,15 +69,25 @@ post() { printf 'header = "authorization: Basic %s"\n' "$login" > "$home/.login"
 tokens() { [ -z "${LOOKUP_METRICS:-}" ] || curl -sf "$LOOKUP_METRICS" |
   awk '$1 == "llamacpp:prompt_tokens_total" { r = $2 } $1 == "llamacpp:tokens_predicted_total" { w = $2 } END { printf "%d %d", r, w }'; }
 
+ask() {
+  echo '{}' | post /new >/dev/null
+  before=$(tokens) began=$(date +%s%3N)
+  turn=$(printf %s "$case" | jq -c '{text: .question, wait: true}' | post /say) || turn=
+  ms=$(($(date +%s%3N) - began))
+}
+failed() { printf %s "$turn" | jq -e '.state == "failed"' >/dev/null 2>&1; }
+
 touch "$out"
 jq -c '.[] | {id, question}' "$cases" > "$home/.cases"
 while IFS= read -r case; do
   id=$(printf %s "$case" | jq -r .id)
   jq -e --arg id "$id" 'select(.id == $id)' "$out" >/dev/null && continue
-  echo '{}' | post /new >/dev/null
-  before=$(tokens) began=$(date +%s%3N)
-  turn=$(printf %s "$case" | jq -c '{text: .question, wait: true}' | post /say) || turn=
-  ms=$(($(date +%s%3N) - began))
+  ask
+  # no answer for want of a model is not a wrong answer: it is asked once more, when the server had time to come back, and then the run ends
+  if failed; then
+    sleep "${LOOKUP_AGAIN:-60}"; ask
+    ! failed || { echo "$0: $id failed twice: does the model server answer?" >&2; exit 1; }
+  fi
   [ -n "$turn" ] || { echo '{}' | post /interrupt >/dev/null; turn='{"state":"timeout"}'; }
   printf %s "$turn" | jq -c --arg id "$id" --argjson ms "$ms" --arg tokens "$before $(tokens)" \
     '{id: $id, ms: $ms, state, reply: (.reply // ""), steps: ((.steps // []) | map({kind, name, ms, state}))}

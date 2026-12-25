@@ -242,8 +242,6 @@ if [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
 fi
 notes=$(env_value ASSISTANT_NOTES)
 compose_up "$@"
-# the map in the graph, and what follows when a part stops. The stack does without it
-graph_stack || echo "$0: the graph did not take the map; the next start tries again" >&2
 # the board that notes about you are proposed on (S-351), asked of the graph as it runs now
 if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
@@ -295,14 +293,26 @@ if [ "$MAINTAIN" = on ]; then
   if ! systemctl --user is-active -q "$MAINTAIN_UNIT" || [ "$made" != "$(cat "$ROOT/.state/maintain-made" 2>/dev/null)" ]; then
     systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
     systemctl --user reset-failed "$MAINTAIN_UNIT" 2>/dev/null || true
+    touch "$ROOT/.state/maintain/before"
     systemd-run --user -q --collect --unit="$MAINTAIN_UNIT" --description="Substrate: morphogen maintain" --setenv=PATH --setenv=PYTHONUNBUFFERED=1 \
       --working-directory="$ROOT" -p Restart=always -p RestartSec=60 -p NoNewPrivileges=yes -p Nice=10 \
       uv tool run --python '>=3.11' --from "git+https://github.com/OpenReplicant/Morphogen@$kit" morphogen maintain --every 30
     (umask 077; echo "$made" > "$ROOT/.state/maintain-made")
+    # it writes the map as it begins, once it is there: a new version is built first
+    i=0; until [ -n "$(find "$ROOT/.state/maintain/map.json" -newer "$ROOT/.state/maintain/before" 2>/dev/null)" ] || [ "$i" -ge 60 ]; do i=$((i + 1)); sleep 1; done
+    rm -f "$ROOT/.state/maintain/before"
   fi
 else
   systemctl --user stop "$MAINTAIN_UNIT" 2>/dev/null || true
 fi
+# Podman gives up on a container that crashed when its first new start fails
+if [ "$ENGINE" = podman ] && ! systemctl --user is-active -q "$RESTART_UNIT.timer" 2>/dev/null; then
+  systemd-run --user -q --collect --unit="$RESTART_UNIT" --description="Substrate: start what crashed" --on-active=60 --on-unit-active=60 --setenv=PATH \
+    --working-directory="$ROOT" sh "$ROOT/scripts/restart.sh" 2>/dev/null ||
+    echo "$0: no timer to start what crashed (systemd is not there); scripts/up.sh does it by hand" >&2
+fi
+# the map in the graph, and what follows when a part stops. The stack does without it
+graph_stack || echo "$0: the graph did not take the map; the next start tries again" >&2
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
 [ "$MAINTAIN" != on ] || echo "morphogen maintain runs; its questions are at http://127.0.0.1:$(setting PAGE_PORT 4322) (any name, and DESKTOP_PASSWORD), its log is scripts/logs.sh maintain"
 [ -z "$(compose ps -q --status running graph)" ] ||

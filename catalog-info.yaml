@@ -19,7 +19,7 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   providesApis: [openai-chat]
-  dependsOn: [component:local-llm, component:decider]
+  dependsOn: [component:local-llm]   # it can reach the decider too, but nothing asks it
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
