@@ -43,10 +43,10 @@ printf '%s\n' A="x y 'z' \"q\" #h \\n &" 'B="newer b"' C= API_KEY=k3 E=on F=f > 
 said=$(filled)
 same "what is told" "$(printf '%s\n' "A follows the new default (default: x y 'z' \"q\" #h \\n &)" \
   'B: the default changed, yours is kept (default: "newer b")' 'C follows the new default (default: empty)' \
-  'API_KEY: the default changed, yours is kept' 'E follows the new default (default: on)' \
+  'API_KEY: the default changed, yours is kept' 'E: the default changed, yours is kept (default: on)' \
   "GONE is no longer a setting, left in $d/.env")" "$said"
-same "untouched values follow; chosen ones, secrets, comments and order stay" \
-  "$(printf '%s\n' '# mine' "A=x y 'z' \"q\" #h \\n &" 'B="my # b"' C= GONE=g API_KEY=k2 E=on MINE=kept F=f)" "$(cat "$d/.env")"
+same "untouched values follow; chosen and empty ones, secrets, comments and order stay" \
+  "$(printf '%s\n' '# mine' "A=x y 'z' \"q\" #h \\n &" 'B="my # b"' C= GONE=g API_KEY=k2 E= MINE=kept F=f)" "$(cat "$d/.env")"
 same "still for you only" 600 "$(stat -c %a "$d/.env")"
 cp "$d/.env" "$d/before"
 same "told once" "" "$(filled)"

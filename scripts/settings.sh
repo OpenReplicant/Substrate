@@ -32,7 +32,8 @@ for n in $(names "$example"); do
   has "$n" "$last" || continue
   old=$(value "$n" "$last")
   [ "$old" != "$new" ] || continue
-  if [ "$mine" = "$old" ] && ! secret "$n"; then
+  # one that is empty stays so: that is how most things here are off, and none is turned on by itself
+  if [ "$mine" = "$old" ] && [ -n "$mine" ] && ! secret "$n"; then
     printf %s "$new" | env_put "$n" empty
     tell "$n follows the new default$(default "$n" "$new")"
   else

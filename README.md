@@ -28,7 +28,7 @@ Needs Podman (or Docker: `CONTAINER_ENGINE`) with compose, git, curl, jq and an 
     scripts/down.sh                          # stops it; data stays
 
 When a default in `.env.example` changes, the next `scripts/up.sh` moves `.env` to it only where the value was still the old
-default, and says so in one line per name; a value you chose and every secret are left as they are.
+default, and says so in one line per name. A value you chose, one that is empty and every secret are left as they are.
 
 `scripts/up.sh decider` also starts the decision model, which nothing here asks yet. `scripts/logs.sh SERVICE`
 shows a service's log. A second `scripts/up.sh` recreates only the services whose configuration changed. It does not
