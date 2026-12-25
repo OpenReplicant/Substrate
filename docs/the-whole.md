@@ -23,14 +23,16 @@ event -> what it brings to mind -> decide or do -> what came of it -> learn --+
 | Deliberation: a language model, or a harness over ACP | Cascode, System 2 | built |
 | Acting: tools and sub-agents | Cascode; the coder in its container | built |
 | Long-term memory: a graph of what was said and found | Cognee, with Graphboard's extractor | built |
-| **The picture of now** (working memory) | nowhere: each run has only its own context | **not built** |
-| **What comes to mind** (activation) | fixed triggers and priorities on skills; memory near a message | **mostly not built** |
+| **The picture of now** (working memory) | Cascode, `Cascode.Now` | built, and off in the assistant |
+| **What comes to mind** (activation) | `Cascode.Now`: what an event names lights up, and some of it spreads; else fixed triggers, and memory near a message | built, and off in the assistant |
 | What came of it, and how good that was (fitness) | outcomes in Cascode's ledger; nothing reads them | half built |
 | Learning from deliberation | operators made from examples; the teaching is by hand | partly |
-| Judgement: what may replace what | Morphogen's judge, out of the learner's reach | built for code; not for operators |
+| Judgement: what may replace what | Morphogen: trials on cases the author did not see, and a person's yes | built for files and settings; not for operators |
+| Prediction and surprise: what should follow, and what did not | Graphboard (`observe`, `expect`) | built; nothing here asks it |
+| **A body**: what it senses and does, how fast, and what of that may be kept | nowhere as one thing; Cascode has sources, tools and lanes | **not built** ([below](#a-body)) |
 | Keeping it alive and watching it | Morphogen's cells and KPIs | built |
-| The body: machines, models, network, settings | Substrate | built |
-| The face | Viewspace | built |
+| What it runs on: machines, models, network, settings | Substrate | built |
+| The desktop | Viewspace | built |
 
 ## The picture of now
 
@@ -49,6 +51,21 @@ What is active, and how strongly, belongs in the memory of a running process and
 decision model); relations (a graph query, from the nodes already lit). What none of them settles goes to deliberation.
 
 **No score can switch on what is forbidden.** Privacy, permissions and what needs a person's yes are checked outside activation.
+
+## A body
+
+A body is what the loop senses and acts through: the running system itself, a voice, a screen, a robot. Described in one place it has:
+
+- **what it senses**, as events, and how often. Sound and pictures stay out of the events and the ledger; what was made of them goes in.
+- **what it can do**, each action with a start, progress, an end and a way to stop it.
+- **how old an event may be** before it is dropped. An answer to a sound from ten minutes ago is wrong.
+- **what may be written down**, decided before anything is recorded, since the ledger keeps all it gets.
+
+Any body needs a fast level first. The assistant has only its language model, so every event waits for it.
+
+**The first one is proposed to be the running system** (its services, their health, and what depends on what): it needs no graphics memory, most of it is built, and
+it can be checked, since stopping a service shows whether the prediction was right. It fails if, for services that it never saw stop, it predicts no better than
+following "depends on" does. Voice comes next, then the desktop.
 
 ## Steps, and what fills them
 
