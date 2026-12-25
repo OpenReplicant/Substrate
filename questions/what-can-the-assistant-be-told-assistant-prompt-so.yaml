@@ -1,0 +1,11 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: what-can-the-assistant-be-told-assistant-prompt-so
+spec:
+  question: What can the assistant be told (assistant-prompt) so that more of the look-ups are answered right?
+  kind: improve
+  asked:
+    at: '2026-12-25T08:26:30Z'
+    because: 'Pete, 2026-12-25: "i''ll let you work toward getting everything ready". Some 4 of the 32 practice
+      look-ups are wrong, and the trial of this part, which counts right answers, has never been used'
