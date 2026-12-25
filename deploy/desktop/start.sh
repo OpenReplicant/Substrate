@@ -11,11 +11,11 @@ cp /srv/apps.caddy "$VIEWSPACE_GEN/"
 echo '[]' > "$VIEWSPACE_GEN/servers.json"
 # the windows in order, and the two that a first visit opens with: the assistant beside what holds its memory
 if [ "${ASSISTANT_MEMORY:-}" = graph ]; then
-  order='"chat", "graph", "memory"' beside=graph
+  order='"chat", "lab", "graph", "memory"' beside=graph
   graph_about="What the assistant remembers, and the projects, as a graph that changes while you look."
   memory_title=Cognee memory_about="What Cognee holds from before the assistant's memory moved to the graph."
 else
-  order='"chat", "memory", "graph"' beside=memory
+  order='"chat", "lab", "memory", "graph"' beside=memory
   graph_about="The graph of the projects, as it changes. It runs once scripts/up.sh graph has started it."
   memory_title=Memory memory_about="What Cognee remembers, as a graph, with its search and its datasets."
 fi
@@ -27,20 +27,24 @@ JSON
 cat > "$VIEWSPACE_GEN/apps.json" <<JSON
 [{"name": "chat", "title": "Assistant", "window": "Assistant", "url": "$at:$DESKTOP_CHAT_PORT/",
   "about": "Write to the assistant, watch each step it takes, and say how it did."},
+ {"name": "lab", "title": "Lab", "window": "Lab", "url": "$at:$DESKTOP_LAB_PORT/",
+  "about": "What Morphogen is trying, what waits for your yes, and the system's map and settings."},
  {"name": "memory", "title": "$memory_title", "window": "Memory graph", "url": "$at:$COGNEE_UI_PORT/knowledge-graph",
   "about": "$memory_about"},
  {"name": "graph", "title": "Graph", "window": "Graph", "url": "$at:$DESKTOP_GRAPH_PORT/",
   "about": "$graph_about"}]
 JSON
-export VIEWSPACE_FRAME_SRC="$at:$DESKTOP_CHAT_PORT $at:$COGNEE_UI_PORT $at:$DESKTOP_GRAPH_PORT"
+export VIEWSPACE_FRAME_SRC="$at:$DESKTOP_CHAT_PORT $at:$DESKTOP_LAB_PORT $at:$COGNEE_UI_PORT $at:$DESKTOP_GRAPH_PORT"
 
 key=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')   # new at each start: the browser gets it with the page
 VIEWSPACE_ACCOUNTS="owner $(printf %s "$DESKTOP_PASSWORD" | caddy hash-password --algorithm bcrypt --bcrypt-cost 12)"
 VIEWSPACE_KEYS="owner $key"
-VIEWSPACE_LOGINS="$key/chat \"Basic $(printf %s "owner:$DESKTOP_PASSWORD" | base64 | tr -d '\n')\""
+basic="Basic $(printf %s "owner:$DESKTOP_PASSWORD" | base64 | tr -d '\n')"
+VIEWSPACE_LOGINS="$key/chat \"$basic\"
+$key/lab \"$basic\""
 [ -z "${COGNEE_API_KEY:-}" ] || VIEWSPACE_LOGINS="$VIEWSPACE_LOGINS
 $key/memory \"Bearer $COGNEE_API_KEY\""
 export VIEWSPACE_ACCOUNTS VIEWSPACE_KEYS VIEWSPACE_LOGINS
-unset DESKTOP_PASSWORD COGNEE_API_KEY key
+unset DESKTOP_PASSWORD COGNEE_API_KEY key basic
 rm -f /tmp/memory.sock
 exec caddy run --config /etc/caddy/Caddyfile

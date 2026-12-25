@@ -1,6 +1,8 @@
 # The desktop's windows (Viewspace's README, "What a composition gives it"): each on its own port, let in by the
 # desktop's sign-in, which gives each request the credential start.sh put in VIEWSPACE_LOGINS.
 import app chat {$DESKTOP_CHAT_PORT} 127.0.0.1:{$ASSISTANT_PORT}
+# Morphogen's lab, with the same sign-in
+import app lab {$DESKTOP_LAB_PORT} 127.0.0.1:{$PAGE_PORT}
 import app memory {$COGNEE_UI_PORT} unix//tmp/memory.sock
 # Graphboard as it is: Caddy keeps the Host header and passes the websocket at /live, which its page needs. It has a sign-in of
 # its own, for people, and is given no credential here (S-344)
