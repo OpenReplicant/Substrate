@@ -6,7 +6,7 @@
 #   questions/trials/look-up.sh now|PATCH        # PATCH: a change to deploy/, such as questions/changes/QUESTION/ANSWER.patch
 #   questions/trials/look-up.sh short-report     # one that was registered before a change was a patch
 #
-# On another machine (LOOKUP_METRICS) the seconds are those it would take on Pete's, from the tokens: what 881 calls took there from 2026-12-21 to
+# On another machine (LOOKUP_METRICS) the seconds are those it would take on this one, from the tokens: what 881 calls took there from 2026-12-21 to
 # 2026-12-23. A call 0.39 s, and a second for each 205 tokens read and each 29 written (LOOKUP_SPEED="0.39 205 29").
 #
 # LOOKUP_FOR=right: the other way round, whether each was right first, and its seconds as what is kept.
@@ -23,7 +23,7 @@ case ${1:-} in
   now) ;;
   short-report) old='in a few lines: the answer, and the file or memory it is from, without copying the file out.'
     [ "$(grep -cF "$old" "$reader")" = 1 ] || { echo "$0: reader.md has changed" >&2; exit 1; }
-    sed -i "s/$old/in one or two short sentences: the answer, and the file or memory it is from, and nothing else. The assistant words it for Pete./" "$reader" ;;
+    sed -i "s/$old/in one or two short sentences: the answer, and the file or memory it is from, and nothing else. The assistant words it for {person}./" "$reader" ;;
   *.patch) patch=$(realpath "$1"); ( cd "$tmp" && GIT_CEILING_DIRECTORIES=$(dirname "$tmp") git apply "$patch" ) ;;
   *) echo "usage: $0 now|PATCH|short-report" >&2; exit 2 ;;
 esac
