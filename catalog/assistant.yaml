@@ -1,5 +1,7 @@
 # The assistant (S-336): what it is made of, limited to what can be changed here or measured to decide a change. What was
 # found, and the work it points to, is in docs/assistant-map.md. Nothing here has a `run` yet, so nothing is judged.
+# `change` is all that `morphogen maintain` may touch of a part, and only if the part has a trial (questions/trials/PART.yaml): now the reader and the
+# hand-over. A number has a range, with its reason beside it; what makes an answer is in deploy/assistant/settings.json and recipes.json (S-355).
 # Evidence: trust | source | quote.
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -39,7 +41,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-recipe
-  description: The assistant's model, tools, and caps on steps and time.
+  description: The assistant's model, tools and caps, how long it thinks, and how much of the conversation goes with a message. No trial, since each look-up of one begins a new conversation.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/recipes.json | ""local only": "local-llm/qwen4-35b-a3b""
@@ -50,13 +52,22 @@ spec:
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
   morphogen:
-    change: deploy/recipes.json
+    # not the whole of recipes.json: which models count as local, and which tools there are, is for a person
+    change:
+    # of the model server's levels these it takes; "none" took the reader 34 % longer (S-353), high and xhigh were never measured
+    - "deploy/assistant/settings.json:thinking in [none, low, high, xhigh]"
+    # at the least so many, at the most one less than twice as many. 21 of some 4,000 characters are some 24,000 of the 65,536 tokens the model holds
+    - "deploy/assistant/settings.json:exchanges in 1..11"
+    # of what was looked up, what stays for the messages after. With nothing of it the model stopped looking (S-331), and 500 is a guess at the least; 8,000 is all
+    - "deploy/recipes.json:classes.assistant.exchange_chars in 500..8000"
+    # hand over, read the report and answer take 3; 20 is Cascode's own
+    - "deploy/recipes.json:classes.assistant.steps in 3..20"
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-reader
-  description: The sub-agent that looks things up in memory and the projects' files, in place in the conversation. Its prompt is a file of its own; its caps and tools are in assistant.exs, with other parts.
+  description: The sub-agent that looks things up in memory and the projects' files, in place in the conversation. Its words are a file of their own, its settings are in settings.json, its tools in assistant.exs. Of an answer that needs it, 37 of 52 seconds are its (S-355).
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "tools: ["read", "recall"]"
@@ -68,16 +79,41 @@ spec:
   subcomponentOf: component:assistant
   consumesApis: [openai-chat, cognee-memory]
   morphogen:
-    change: deploy/assistant/reader.md
+    change:
+    - deploy/assistant/reader.md
+    # its calls and the one it reports in; reader.md says how many too ("five calls"), so both change together. 3: search, read, report. 10 was slower (S-353)
+    - "deploy/assistant/settings.json:reader.steps in 3..10"
+    # the most it sees of one result. 2,000 is some six places of a search; above 12,000 ten results pass what its context holds before it shortens them
+    - "deploy/assistant/settings.json:reader.result_chars in 2000..12000"
+    # the most places a search shows, which decides how long its result is: with 14 some 4,800 characters, with 7 some 2,500, with 20 some 6,600, so
+    # result_chars does not cut those at 8,000 (the 32 practice questions as searches, 2026-12-24)
+    - "deploy/assistant/settings.json:reader.places in 4..20"
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: assistant-handover
+  description: What the assistant is told of the reader, by which it chooses it and writes its brief. Handing over takes 8 of the 52 seconds of an answer that needs the reader, though the reader sees the conversation and a line would do.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/settings.json | "It sees this conversation, so a line is enough"
+      stated | deploy/assistant/assistant.exs | "what the assistant is told of it, by which it hands over"
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+  morphogen:
+    change: "deploy/assistant/settings.json:reader.description"
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What Cognee, or the graph with ASSISTANT_MEMORY=graph, holds near a message comes with it, and each answer is kept after five idle minutes. Set in assistant.exs, with other parts.
+  description: Memory without asking. What Cognee, or the graph with ASSISTANT_MEMORY=graph, holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "remind: store.remind(memory)"
+      stated | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"
       stated | deploy/assistant/assistant.exs | "each answer is remembered once nothing was said for five minutes, unless it was marked bad by then"
       stated | docs/replan-handoff.md | "Recall gives no score, so something always comes back"
 spec:
@@ -86,6 +122,16 @@ spec:
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
   consumesApis: [cognee-memory, graph-api]
+  morphogen:
+    change:
+    # passages that come with each message, asked for or not. Four fill 4,000 characters, ten 8,000 (S-345), the most that remind_chars may be
+    - "deploy/assistant/settings.json:memory.cognee.remind in 1..10"
+    - "deploy/assistant/settings.json:memory.graph.remind in 1..10"
+    # passages that the reader's `recall` gives. Ten fill 8,000 characters (S-345), and more than twenty would not fit into the most of reader.result_chars
+    - "deploy/assistant/settings.json:memory.cognee.recall in 1..20"
+    - "deploy/assistant/settings.json:memory.graph.recall in 1..20"
+    # of what comes with a message, what the model sees: 205 tokens, some 700 characters, are a second of each answer. 8,000 is as much as a tool's result
+    - "deploy/recipes.json:classes.assistant.remind_chars in 500..8000"
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component

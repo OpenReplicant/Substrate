@@ -10,6 +10,8 @@
 #
 # LOOKUP_ROOT: where there are no containers (trials/kaggle), a folder with the unpacked image, whose /etc/hosts says where the model server is;
 # it runs in there, as root. LOOKUP_METRICS: the model server's /metrics; then each answer also says how many tokens were read and written for it.
+#
+# LOOKUP_NETWORK: the containers' network that the gateway is on (substrate_default); another one to try this with a stand-in for the gateway.
 set -eu
 tree=$(realpath "$1") corpus=$(realpath "$2") cases=$(realpath "$3") out=$(realpath -m "$4")
 here=$(realpath "$(dirname "$0")")
@@ -26,7 +28,7 @@ image=${LOOKUP_IMAGE:-$("$ENGINE" inspect substrate-morphogen-1 --format '{{.Ima
 # the keys go by name, so no value is on a command line; the password is this run's own
 CASCODE_GATEWAY_KEY=$(env_value CASCODE_GATEWAY_KEY) ASSISTANT_PRIVATE_KEY=$(env_value ASSISTANT_PRIVATE_KEY)
 export CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD
-"$ENGINE" run -d --name "$name" --userns=keep-id --read-only --tmpfs /tmp --cap-drop ALL --network substrate_default \
+"$ENGINE" run -d --name "$name" --userns=keep-id --read-only --tmpfs /tmp --cap-drop ALL --network "${LOOKUP_NETWORK:-substrate_default}" \
   --add-host cognee:127.0.0.1 -p 127.0.0.1::8097 -v "$home:/home/assistant" \
   -v "$tree/deploy:/substrate/deploy:ro" -v "$corpus:/workspace:ro" -v "$here/empty-memory.sh:/empty-memory.sh:ro" \
   -e HOME=/tmp -e MORPHOGEN_CONFIG=/substrate/deploy/assistant/assistant.exs -e ASSISTANT_HOME=/home/assistant \

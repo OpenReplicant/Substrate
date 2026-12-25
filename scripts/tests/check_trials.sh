@@ -1,0 +1,68 @@
+#!/bin/sh
+# What `morphogen maintain` relies on: the settings are where the map says and within its ranges, a trial tries the change it is given, and
+# scripts/live.sh counts the answers it should. Offline; stand-ins for the assistant and its ledger.
+set -eu
+cd "$(dirname "$0")/../.."
+fail() { echo "FAIL $*" >&2; exit 1; }
+same() { [ "$2" = "$3" ] || { printf 'FAIL %s\n  want: %s\n  got:  %s\n' "$1" "$2" "$3" >&2; exit 1; }; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+settings=deploy/assistant/settings.json
+
+# the map: each setting it lets change is there, within its range or choices; and settings.json holds none that the map does not know
+sed -n 's/^ *\(- \|change: \)"\(deploy[^"]*\.json\):\([^" ]*\)\( in \([^"]*\)\)\{0,1\}"$/\2 \3 \5/p' catalog/assistant.yaml > "$tmp/map"
+[ -s "$tmp/map" ] || fail "no setting was read from catalog/assistant.yaml"
+while read -r file key bounds; do
+  jq -e --arg key "$key" --arg bounds "$bounds" 'getpath($key | split(".")) as $v
+    | if $bounds == "" then $v | type == "string"
+      elif $bounds | startswith("[") then ($bounds | ltrimstr("[") | rtrimstr("]") | split(", ") | index($v)) != null
+      else ($bounds | split("..") | map(tonumber)) as [$from, $to] | ($v | type) == "number" and $v == ($v | floor) and $v >= $from and $v <= $to end' \
+    "$file" >/dev/null || fail "$file: $key is not there, or not in $bounds (catalog/assistant.yaml)"
+done < "$tmp/map"
+same "every setting is on the map" "$(jq -r '[paths(scalars) | join(".")] | sort[]' "$settings")" "$(sed -n "s|^$settings \([^ ]*\) .*|\1|p" "$tmp/map" | jq -Rrn '[inputs] | sort[]')"
+
+# a trial: the change reaches the copy that is asked, and nothing else does. The stand-in takes as many seconds as the reader has steps
+t="$tmp/tree"; mkdir -p "$t/questions/trials" "$t/cases/lookup" "$tmp/home/practice" "$tmp/home/corpus"
+cp -r deploy "$t/"; cp questions/trials/look-up.sh "$t/questions/trials/"; cp cases/lookup/score.sh "$t/cases/lookup/"
+cat > "$t/cases/lookup/run.sh" <<'STUB'
+jq -c --slurpfile s "$1/deploy/assistant/settings.json" '.[] | {id, ms: ($s[0].reader.steps * 1000), state: "answered", reply: "it is 8", steps: [{kind: "model"}, {kind: "model"}]}
+  + (if env.TOKENS then {read: 2050, written: 290} else {} end)' "$3" >> "$4"
+STUB
+jq -nc '[["a", "8"], ["b", "9"] | {id: .[0], group: .[0], kind: "fact", must: [.[1]], must_not: []}]' > "$tmp/home/practice/cases.json"
+steps=$(jq .reader.steps "$settings")
+sed "s/\"steps\": $steps/\"steps\": 8/" "$settings" > "$tmp/changed"
+diff -u --label "a/$settings" --label "b/$settings" "$settings" "$tmp/changed" > "$tmp/eight.patch" || true
+trial() { LOOKUP_HOME="$tmp/home" sh "$t/questions/trials/look-up.sh" "$@"; }
+same "as it is now" "$(jq -nc --argjson n "$steps" '{cases: {a: ($n | log2), b: ($n | log2)}, keeps: {a: 1, b: 0}}')" "$(trial now)"
+same "with a change to a setting" '{"cases":{"a":3,"b":3},"keeps":{"a":1,"b":0}}' "$(trial "$tmp/eight.patch")"
+same "the setting itself stays" "$steps" "$(jq .reader.steps "$t/$settings")"
+same "from tokens: two calls of 0.39 s, 10 s read and 10 s written" 20.78 "$(TOKENS=1 trial now | jq '.cases.a | exp2 * 100 | round / 100')"
+
+# in use: whole answers, before and since the merge ran here
+u="$tmp/use"; mkdir -p "$u/scripts" "$u/questions" "$u/.state" "$u/data"; cp scripts/lib.sh scripts/live.sh "$u/scripts/"
+git() { command git -C "$u" -c user.name=t -c user.email=t@t "$@"; }
+git init -q; git commit -q --allow-empty -m one; one=$(git rev-parse HEAD); git commit -q --allow-empty -m two; two=$(git rev-parse HEAD)
+jq -nc --arg a "$one" --arg b "$two" '{at: "2026-01-02T00:00:00Z", commit: $a, as_committed: true}, {at: "2026-01-09T00:00:00Z", commit: $b, as_committed: true}' > "$u/.state/started.jsonl"
+for p in assistant-reader assistant-handover assistant-watch; do printf 'spec:\n  of: component:default/%s\n' "$p" > "$u/questions/$p.yaml"; done
+# N DAY MS REASON AGENT...: an answer, with the runs of who worked on it
+answer() { n=$1 at="2026-01-$2T10:00:00.5Z" ms=$3 why=$4; shift 4
+  { jq -nc '{kind: "run", class: "assistant"} | {seq: $n, at: $at, entry: .}' --argjson n "$n" --arg at "$at"
+    i=$n; for who; do i=$((i + 1))
+      jq -nc '{seq: $i, at: $at, entry: {kind: "run", agent: $who, parent: $n}}, {seq: ($i + 50), at: $at, entry: {kind: "run_end", run: $i, reason: "done", ms: 1000}}' \
+        --argjson i "$i" --argjson n "$n" --arg who "$who" --arg at "$at"; done
+    jq -nc '{seq: ($n + 90), at: $at, entry: {kind: "run_end", run: $n, reason: $why, ms: $ms}}' --argjson n "$n" --argjson ms "$ms" --arg why "$why" --arg at "$at"
+  } >> "$u/data/assistant.jsonl"; }
+answer 100 01 64000 done reader          # too long ago
+answer 200 08 64000 done reader
+answer 300 08 2000 done                  # answered by itself
+answer 400 08 600000 done reader coder
+answer 500 10 32000 done reader reader
+answer 600 10 4000 done
+answer 700 10 8000 interrupted reader
+jq -nc '{seq: 800, at: "2026-01-08T10:00:00Z", entry: {kind: "run", class: "quick answer"}}, {seq: 890, at: "2026-01-08T10:00:00Z", entry: {kind: "run_end", run: 800, reason: "done", ms: 2000}}' \
+  >> "$u/data/assistant.jsonl"           # of an assistant from before this one
+live() { ( unset COGNEE_HOME; SUBSTRATE_ENV_FILE="$u/none" ASSISTANT_HOME="$u/data" sh "$u/scripts/live.sh" "$1" "$two" 7 ); }
+same "the reader's: the whole answer, not the reader's second of it" '[{"200":6},{"500":5}]' "$(live assistant-reader | jq -c '[.before.cases, .after.cases]')"
+same "the hand-over's: those too that nobody else worked on" '[{"200":6,"300":1},{"500":5,"600":2}]' "$(live assistant-handover | jq -c '[.before.cases, .after.cases]')"
+same "it says what it measured, and which way is better" "lower true" "$(live assistant-reader | jq -r '"\(.better) \(.measure | length > 0)"')"
+! live assistant-watch >/dev/null 2>&1 || fail "a part that is not measured in use was"
+echo "trials checked"

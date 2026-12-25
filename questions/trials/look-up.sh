@@ -1,9 +1,10 @@
 #!/bin/sh
-# A trial of the assistant's look-ups (cases/lookup/run.sh): asks a copy of it the practice questions once, and prints for each the logarithm (base 2)
-# of its seconds, and whether the answer was right. For Morphogen's `questions run`. The model server is the stack's, so the assistant is slow meanwhile.
+# A trial of the assistant's answers that need a look-up (cases/lookup/run.sh): asks a copy of it the practice questions once, and prints for each the
+# logarithm (base 2) of its seconds, and whether it was right. The whole answer counts, from the question to the final word: handing over, the reader's
+# calls, its report, and the assistant's own words. For Morphogen's `questions run`. The model server is the stack's, so the assistant is slow meanwhile.
 #
-#   questions/trials/look-up.sh now|PATCH                 # PATCH: a change to deploy/, such as questions/changes/QUESTION/ANSWER.patch
-#   questions/trials/look-up.sh short-report|no-thinking  # two that were tried before a change was a patch
+#   questions/trials/look-up.sh now|PATCH        # PATCH: a change to deploy/, such as questions/changes/QUESTION/ANSWER.patch
+#   questions/trials/look-up.sh short-report     # one that was registered before a change was a patch
 #
 # On another machine (LOOKUP_METRICS) the seconds are those it would take on Pete's, from the tokens: what 881 calls took there from 2026-12-21 to
 # 2026-12-23. A call 0.39 s, and a second for each 205 tokens read and each 29 written (LOOKUP_SPEED="0.39 205 29").
@@ -14,17 +15,15 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 data=${LOOKUP_HOME:-$HOME/.local/share/substrate-judge/assistant-lookup}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; trap 'exit 130' INT TERM
 cp -r "$here/deploy" "$tmp/deploy"
-exs=$tmp/deploy/assistant/assistant.exs reader=$tmp/deploy/assistant/reader.md
+reader=$tmp/deploy/assistant/reader.md
 
 case ${1:-} in
   now) ;;
   short-report) old='in a few lines: the answer, and the file or memory it is from, without copying the file out.'
     [ "$(grep -cF "$old" "$reader")" = 1 ] || { echo "$0: reader.md has changed" >&2; exit 1; }
     sed -i "s/$old/in one or two short sentences: the answer, and the file or memory it is from, and nothing else. The assistant words it for Pete./" "$reader" ;;
-  no-thinking) [ "$(grep -c '^brief_thinking = %{"reasoning_effort" => "low"}$' "$exs")" = 1 ] || { echo "$0: assistant.exs has changed" >&2; exit 1; }
-    sed -i 's/^\(brief_thinking = .*\)"low"}$/\1"none"}/' "$exs" ;;
   *.patch) patch=$(realpath "$1"); ( cd "$tmp" && GIT_CEILING_DIRECTORIES=$(dirname "$tmp") git apply "$patch" ) ;;
-  *) echo "usage: $0 now|PATCH|short-report|no-thinking" >&2; exit 2 ;;
+  *) echo "usage: $0 now|PATCH|short-report" >&2; exit 2 ;;
 esac
 
 jq --argjson n "${LOOKUP_ONLY:-1000}" '.[:$n]' "$data/practice/cases.json" > "$tmp/cases.json"
