@@ -1,5 +1,5 @@
 #!/bin/sh
-# Made-up papers of a small workshop, to try the office with (README, "The office"): one paid invoice, one that is late and
+# Made-up papers of a small workshop, to try the office with (docs/using.md, "The office"): one paid invoice, one that is late and
 # promised in a mail, one that is late without a word, and one that is not due yet. Their days count from today.
 #
 #   scripts/example-office.sh DIR     # a folder that is not there yet

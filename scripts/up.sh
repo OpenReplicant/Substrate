@@ -102,7 +102,7 @@ case "$MAINTAIN" in on | '') ;; *) no "MORPHOGEN_MAINTAIN must be on or empty" ;
 if [ "$MAINTAIN" = on ]; then
   for n in uv git gh; do command -v "$n" >/dev/null || no "MORPHOGEN_MAINTAIN needs $n"; done
   grep -q '^maintain:' "$ROOT/morphogen.local.yaml" 2>/dev/null ||
-    no "MORPHOGEN_MAINTAIN needs \`maintain:\` in morphogen.local.yaml (README, \"Morphogen looks after it\")"
+    no "MORPHOGEN_MAINTAIN needs \`maintain:\` in morphogen.local.yaml (docs/using.md, \"Morphogen looks after it\")"
 fi
 [ "$MORPHOGEN_ON" != host ] || command -v systemctl >/dev/null || no "MORPHOGEN_ON=host needs systemd; set MORPHOGEN_ON=container"
 [ -z "$office" ] || [ -d "$office" ] || no "OFFICE_DIR is not a folder: $office"
@@ -120,7 +120,7 @@ outside=$(env_value ASSISTANT_OUTSIDE | tr ',' ' ')
 for w in $outside; do
   case $w in
     claude)
-      [ "$MORPHOGEN_ON" = host ] || no "claude in ASSISTANT_OUTSIDE needs MORPHOGEN_ON=host (README, \"Open look-ups\")"
+      [ "$MORPHOGEN_ON" = host ] || no "claude in ASSISTANT_OUTSIDE needs MORPHOGEN_ON=host (docs/using.md, \"Open look-ups\")"
       claude=on ;;
     nvidia) [ -n "$(env_value NVIDIA_API_KEY)" ] || no "nvidia in ASSISTANT_OUTSIDE needs NVIDIA_API_KEY" ;;
     *) no "ASSISTANT_OUTSIDE takes claude and nvidia, not '$w'" ;;
