@@ -37,12 +37,14 @@ same "with a change to a setting" '{"cases":{"a":3,"b":3},"keeps":{"a":1,"b":0}}
 same "the setting itself stays" "$steps" "$(jq .reader.steps "$t/$settings")"
 same "from tokens: two calls of 0.39 s, 10 s read and 10 s written" 20.78 "$(TOKENS=1 trial now | jq '.cases.a | exp2 * 100 | round / 100')"
 
+same "for right answers, the time is what is kept" '{"cases":{"a":1,"b":0},"keeps":{"a":3,"b":3}}' "$(LOOKUP_FOR=right trial "$tmp/eight.patch")"
+
 # in use: whole answers, before and since the merge ran here
 u="$tmp/use"; mkdir -p "$u/scripts" "$u/questions" "$u/.state" "$u/data"; cp scripts/lib.sh scripts/live.sh "$u/scripts/"
 git() { command git -C "$u" -c user.name=t -c user.email=t@t "$@"; }
 git init -q; git commit -q --allow-empty -m one; one=$(git rev-parse HEAD); git commit -q --allow-empty -m two; two=$(git rev-parse HEAD)
 jq -nc --arg a "$one" --arg b "$two" '{at: "2026-01-02T00:00:00Z", commit: $a, as_committed: true}, {at: "2026-01-09T00:00:00Z", commit: $b, as_committed: true}' > "$u/.state/started.jsonl"
-for p in assistant-reader assistant-handover assistant-watch; do printf 'spec:\n  of: component:default/%s\n' "$p" > "$u/questions/$p.yaml"; done
+for p in assistant-reader assistant-handover assistant-prompt assistant-watch; do printf 'spec:\n  of: component:default/%s\n' "$p" > "$u/questions/$p.yaml"; done
 # N DAY MS REASON AGENT...: an answer, with the runs of who worked on it
 answer() { n=$1 at="2026-01-$2T10:00:00.5Z" ms=$3 why=$4; shift 4
   { jq -nc '{kind: "run", class: "assistant"} | {seq: $n, at: $at, entry: .}' --argjson n "$n" --arg at "$at"
@@ -63,6 +65,10 @@ jq -nc '{seq: 800, at: "2026-01-08T10:00:00Z", entry: {kind: "run", class: "quic
 live() { ( SUBSTRATE_ENV_FILE="$u/none" ASSISTANT_HOME="$u/data" sh "$u/scripts/live.sh" "$1" "$two" 7 ); }
 same "the reader's: the whole answer, not the reader's second of it" '[{"200":6},{"500":5}]' "$(live assistant-reader | jq -c '[.before.cases, .after.cases]')"
 same "the hand-over's: those too that nobody else worked on" '[{"200":6,"300":1},{"500":5,"600":2}]' "$(live assistant-handover | jq -c '[.before.cases, .after.cases]')"
+jq -nc '{seq: 901, at: "2026-01-08T10:00:00.1Z", entry: {kind: "decision"}}, {seq: 902, at: "2026-01-10T10:00:00.1Z", entry: {kind: "decision"}},
+  {seq: 903, at: "2026-01-10T10:01:00Z", entry: {kind: "outcome", decision: 901, outcome: {result: "bad"}}}, {seq: 904, at: "2026-01-10T10:01:00Z", entry: {kind: "outcome", decision: 902, outcome: {result: "bad"}}},
+  {seq: 905, at: "2026-01-10T10:02:00Z", entry: {kind: "outcome", decision: 902, outcome: {result: "good"}}}, {seq: 906, at: "2026-01-10T10:02:00Z", entry: {kind: "outcome", decision: 902, outcome: {ended: "answered"}}}' >> "$u/data/assistant.jsonl"
+same "the prompt's: what the person said last of each answer" '[{"901":0},{"902":1},"higher"]' "$(live assistant-prompt | jq -c '[.before.cases, .after.cases, .better]')"
 same "it says what it measured, and which way is better" "lower true" "$(live assistant-reader | jq -r '"\(.better) \(.measure | length > 0)"')"
 ! live assistant-watch >/dev/null 2>&1 || fail "a part that is not measured in use was"
 echo "trials checked"

@@ -8,5 +8,10 @@
    "about": "assistant",
    "select": {"all": [{"field": "kind", "eq": "cell.request"}, {"field": "cell", "eq": "assistant"}, {"field": "answered", "eq": true}]},
    "aggregate": {"op": "p50", "field": "duration_us"},
-   "window_s": 86400, "threshold": {"gt": 60000000}, "hold_s": 0}
+   "window_s": 86400, "threshold": {"gt": 60000000}, "hold_s": 0},
+  {"name": "wrong-answers",
+   "about": "assistant-prompt",
+   "select": {"all": [{"field": "kind", "eq": "cell.outcome"}, {"field": "cell", "eq": "assistant"}, {"field": "result", "eq": "bad"}]},
+   "aggregate": {"op": "count"},
+   "window_s": 604800, "threshold": {"gt": 2}, "hold_s": 0}
 ]}

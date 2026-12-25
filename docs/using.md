@@ -72,6 +72,16 @@ desktop's window "Graph", or http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_
 
     scripts/graph-load.sh        # reads pull requests, DECISIONS.md and the assistant's log into it; again for what is new
 
+The board `stack` is this stack itself (S-368): its parts and what needs what, from the map that `morphogen maintain` writes. The assistant's
+program tells it every 15 seconds which of them work, and the graph counts how often a stop really took the others with it.
+
+    scripts/what-stops.sh graph-db    # what would stop too, and how likely; nothing is stopped
+
+## Good and Bad
+
+Both are counted. More than two answers in a week that you called Bad are a missed target, `wrong-answers`, and `morphogen maintain` then
+looks for a change to what the assistant is told that gets more of the practice look-ups right. It never sees the answers themselves: they are private.
+
 ## Notes about you
 
 With `ASSISTANT_NOTES=on` the assistant may propose to remember something of you, such as "prefers answers: short" (S-351).

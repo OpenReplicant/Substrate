@@ -187,6 +187,30 @@ graph_notes() {
     graph_api allow '{"board":"people","action":"note about them","ask":"agents","propose":"read"}' >/dev/null
 }
 
+# The stack in the graph (S-368): the board `stack` has the parts of the map (the file that `morphogen maintain` writes for the lab) and what
+# needs what, less what has gone from it. The assistant's program tells it every 15 seconds which of them work (deploy/assistant/assistant.exs), and one
+# rule says what follows: what needs a part that stops does not work within a minute. How often that comes true the graph counts itself
+graph_stack() {
+  graph_api add '{"board":"stack"}' >/dev/null &&
+    graph_api access '{"board":"stack","principal":"assistant","level":"write"}' >/dev/null &&
+    graph_api rules '{"board":"stack","rule":{"name":"what needs it stops too","when":{"works":"no"},"links":["depends_on"],"way":"in","then":{"works":"no"},"within":60}}' >/dev/null || return 1
+  _map=$ROOT/.state/maintain/map.json
+  [ -s "$_map" ] || return 0
+  _new=$(jq -c '(.parts | map(select(.kind == "Component"))) as $parts | ($parts | map({(.id): ["Component", .name]}) | add // {}) as $of
+    | {board: "stack", origin: "map",
+       nodes: ($parts | map({type: "Component", key: .name, name: .title, props: ({about, type, lifecycle} | map_values(select(. != null)))})),
+       edges: ([(.links[] | [$of[.from], "depends_on", $of[.to]]), ($parts[] | [$of[.id], "part_of", $of[.parent // ""]])]
+         | map(select(.[0] and .[2] and .[0] != .[2]) | {source: .[0], relation: .[1], target: .[2]}) | unique)}' "$_map") || return 1
+  _gone=$(printf 'header = "Authorization: Bearer %s"\n' "$(env_value GRAPH_OWNER_KEY)" |
+    curl -sSf -K - "http://127.0.0.1:$(setting GRAPH_PORT 8120)/api/graph?boards=stack" |
+    jq -c --argjson new "$_new" '(.nodes | map({(.id): [.type, .key]}) | add // {}) as $is
+      | {board: "stack", nodes: ([.nodes[] | select(.type == "Component") | [.type, .key]] - [$new.nodes[] | [.type, .key]]),
+         edges: [.edges[] | select(.origin == "map" and ({source: $is[.source], relation, target: $is[.target]} as $e | $new.edges | index([$e]) | not)) | .id]}') || return 1
+  printf %s "$_gone" | jq -e '.nodes == [] and .edges == []' >/dev/null || graph_api forget "$_gone" >/dev/null || return 1
+  # an end of a link that the graph does not know is said, not refused
+  graph_api add "$_new" | jq -e '.missing == []' >/dev/null && graph_embed stack
+}
+
 # The office (S-347): the board `office`, which only what reads the folder may write; the assistant reads it and proposes.
 # The key is made once. What may be done there and what is expected is said again each time
 graph_office() {

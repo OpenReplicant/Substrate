@@ -8,9 +8,9 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 76730e08ce1f1c8ad9d5b008fffdff7e04866bce   # 2026-12-25, #175 (0.11.0): the lab, with what runs; Cascode caf2a45 (#54: labels, for open look-ups; #55)
+  system: e9b3bc8579bda0d73d8daf824bd79c60390fc7a0   # 2026-12-25, #175 (0.11.0): the lab, with what runs; Cascode caf2a45 (#54: labels, for open look-ups; #55)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: 76730e08ce1f1c8ad9d5b008fffdff7e04866bce   # 2026-12-25, #175 (0.11.0): map.json for the lab, the ways an author works, the research hopper
+  kit: e9b3bc8579bda0d73d8daf824bd79c60390fc7a0   # 2026-12-25, #175 (0.11.0): map.json for the lab, the ways an author works, the research hopper
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory

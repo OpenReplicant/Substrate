@@ -31,6 +31,8 @@ at =
         coder: "/run/coder/acp.sock",
         gateway: "http://gateway:8080",
         graph: "http://graph:8120",
+        # as the chat model below, on compose's network only
+        graph_db: ["graph-db"],
         web: "http://web:8080/mcp",
         collector: "http://collector:13133",
         # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
@@ -49,6 +51,7 @@ at =
         coder: Path.join(root, ".state/coder/acp.sock"),
         gateway: here.("GATEWAY_PORT", 8090),
         graph: here.("GRAPH_PORT", 8120),
+        graph_db: [],
         web: here.("WEB_PORT", 8098) <> "/mcp",
         collector: here.("COLLECTOR_PORT", 13133),
         local_llm: [],
@@ -633,13 +636,45 @@ office_source = fn ->
   )
 end
 
+# which parts work, told to the graph's board `stack` at each look, also when all is as before: by that the graph knows whether what it expected of a
+# stop came (S-368; scripts/lib.sh, graph_stack). What changed while the graph itself did not answer is told when it does
+graph_url = at.graph
+
+stack_to_graph = fn ->
+  look = fn look, last, late ->
+    at = DateTime.to_iso8601(DateTime.utc_now())
+
+    seen =
+      for %{"kind" => "proxy", "name" => name, "status" => status} <- Morphogen.LiveMap.read(),
+          status in ["up", "down"],
+          part = Regex.replace(~r/\A\{:proxy, "(.+)"\}\z/, name, "\\1"),
+          do: %{"thing" => ["Component", part], "property" => "works", "value" => if(status == "up", do: "yes", else: "no"), "at" => at}
+
+    body = JSON.encode!(%{"board" => "stack", "seen" => late ++ seen})
+    headers = [{"content-type", "application/json"}, {"authorization", "Bearer " <> env.("GRAPH_ASSISTANT_KEY")}]
+    now = Map.new(seen, &{&1["thing"], &1["value"]})
+
+    late =
+      case Cascode.HTTP.fetch("POST", graph_url <> "/api/observe", headers, body, 10_000) do
+        {:ok, 200, _} -> []
+        _ -> Enum.take(late ++ Enum.filter(seen, &(last[&1["thing"]] != &1["value"])), -100)
+      end
+
+    Process.sleep(15_000)
+    look.(look, now, late)
+  end
+
+  Task.start_link(fn -> look.(look, %{}, []) end)
+end
+
 config :morphogen,
   sessions: [assistant_session] ++ if(notes?, do: [notes_session], else: []) ++ if(office?, do: [office_session], else: []),
   # the pages: the conversation, each run step by step, and the decisions
   children: [
     {CascodeWeb,
      at.pages ++
-       [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]}
+       [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]},
+    %{id: :stack_to_graph, start: {:erlang, :apply, [stack_to_graph, []]}}
     | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: [])
   ],
   # what runs beside it: each is asked every five seconds how it is, which the lab shows, and is never restarted from here
@@ -650,7 +685,11 @@ config :morphogen,
      %{intent: "traces of the parts, to Morphogen", kpis: %{}, role: :health_check, endpoint: %{url: at.collector}}},
     {"graph", Morphogen.Proxy.Templates.HTTP,
      %{intent: "what is known: the assistant's memory, the office", kpis: %{}, role: :health_check, endpoint: %{url: at.graph}}}
-    | for url <- at.local_llm do
+    | for host <- at.graph_db do
+        {"graph-db", Morphogen.Proxy.Templates.Postgres,
+         %{intent: "the database of the graph", kpis: %{}, role: :health_check, endpoint: %{host: host}}}
+      end ++
+      for url <- at.local_llm do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
          %{intent: "the chat model on this machine", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end

@@ -13,6 +13,7 @@ sh scripts/tests/check_pins.sh
 sh scripts/tests/check_promises.sh
 sh scripts/tests/check_trials.sh
 sh scripts/tests/check_map.sh
+sh scripts/tests/check_stack.sh
 engine=docker; docker compose version >/dev/null 2>&1 || engine=podman
 for also in "" "-f deploy/compose.host.yaml"; do
   # shellcheck disable=SC2086

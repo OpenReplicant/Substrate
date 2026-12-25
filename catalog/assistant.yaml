@@ -1,6 +1,6 @@
 # The assistant (S-336): what it is made of, limited to what can be changed here or measured to decide a change. What was
 # found, and the work it points to, is in docs/assistant-map.md. Nothing here has a `run` yet, so nothing is judged.
-# `change` is all that `morphogen maintain` may touch of a part, and only if the part has a trial (questions/trials/PART.yaml): now the reader and the
+# `change` is all that `morphogen maintain` may touch of a part, and only if the part has a trial (questions/trials/PART.yaml): now the prompt, the reader and the
 # hand-over. A number has a range, with its reason beside it; what makes an answer is in deploy/assistant/settings.json and recipes.json (S-355).
 # Evidence: trust | source | quote.
 apiVersion: backstage.io/v1alpha1
@@ -155,6 +155,7 @@ metadata:
     morphogen.dev/evidence: |
       stated | deploy/assistant/kpis.json | ""name": "gateway-errors""
       stated | deploy/assistant/kpis.json | ""name": "slow-answers""
+      stated | deploy/assistant/kpis.json | ""name": "wrong-answers""
 spec:
   type: configuration
   lifecycle: experimental

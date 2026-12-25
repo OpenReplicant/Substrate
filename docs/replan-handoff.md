@@ -14,6 +14,9 @@ S-313 to S-334, each with Pete's words.
   product: its [docs/product-brief-2026-12-20.md](https://github.com/OpenReplicant/Morphogen/blob/main/docs/product-brief-2026-12-20.md)
   (merged 2026-12-21).
 
+- **Since S-368 the stack knows itself:** the graph's board `stack` has the map and is told which parts work; Good and Bad are the target `wrong-answers`.
+  Next, asked by Pete on 2026-12-25: catalogs of options with a researcher in Morphogen, and vocabularies to choose from standard ontologies in Graphboard.
+
 ## Build steps
 
 | Step | What | State |

@@ -242,6 +242,8 @@ if [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
 fi
 notes=$(env_value ASSISTANT_NOTES)
 compose_up "$@"
+# the map in the graph, and what follows when a part stops. The stack does without it
+graph_stack || echo "$0: the graph did not take the map; the next start tries again" >&2
 # the board that notes about you are proposed on (S-351), asked of the graph as it runs now
 if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
