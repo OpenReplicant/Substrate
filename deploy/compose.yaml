@@ -41,6 +41,7 @@ services:
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
       CODER_GATEWAY_KEY: ${CODER_GATEWAY_KEY:-}
       LOCAL_LLM_URL_KEY: ${LOCAL_LLM_URL_KEY:-}
+    labels: {substrate.gateway: "${GATEWAY_SUM:-}"}   # a change to its configuration makes it anew
     networks: [default, coder]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]

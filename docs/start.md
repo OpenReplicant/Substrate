@@ -22,7 +22,7 @@ The first run makes `.env` (your settings and the secrets, readable by you only)
 is missing, each with what to do. Set those in `.env` and run `scripts/up.sh` again, until it says that the stack is up.
 
 Then open http://127.0.0.1:8100/, sign in as `owner` with the `DESKTOP_PASSWORD` in `.env`, and write in the window
-"Assistant". Or in a terminal: `scripts/assistant.sh "hello"`.
+"Cascode". Or in a terminal: `scripts/assistant.sh "hello"`.
 
 Everything listens on 127.0.0.1 only. If a port is taken, the message names the setting that moves it.
 
