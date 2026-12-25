@@ -53,3 +53,44 @@ spec:
   registered:
     at: '2026-12-25T08:44:33Z'
     sha256: 26675a0b55307b92196f19d1805ba05ff45c69ec8e6d06cfc6e111559483528a
+  result:
+    at: '2026-12-25T19:15:59Z'
+    run: 2026-12-25T142447Z.json
+    rounds: 6
+    answers:
+      keep-exact-details:
+        result: fails
+        gain: -0.002604
+        from: -0.046875
+        to: 0.039062
+        pairs: 32
+        loses:
+          mean: 0.173095
+          from: 0.098377
+          to: 0.265559
+          leaves: 5.338336
+        why: it loses 0.173 of logarithm (base 2) of the seconds a look-up takes on this machine, worked out from
+          the tokens it read and wrote on Kaggle
+      resend-partial-report:
+        result: fails
+        gain: -0.028646
+        from: -0.080729
+        to: 0.013021
+        pairs: 32
+        loses:
+          mean: 0.105749
+          from: -0.01614
+          to: 0.227638
+          leaves: 5.270989
+        why: it loses 0.106 of logarithm (base 2) of the seconds a look-up takes on this machine, worked out from
+          the tokens it read and wrote on Kaggle
+    same:
+      gain: 0.005208
+      from: -0.03125
+      to: 0.041667
+      pairs: 32
+      loses:
+        mean: 0.03216
+        from: -0.036894
+        to: 0.103029
+        leaves: 5.18132
