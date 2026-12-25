@@ -9,3 +9,47 @@ spec:
     at: '2026-12-25T08:26:30Z'
     because: 'Pete, 2026-12-25: "i''ll let you work toward getting everything ready". Some 4 of the 32 practice
       look-ups are wrong, and the trial of this part, which counts right answers, has never been used'
+  of: component:default/assistant-prompt
+  answers:
+  - name: keep-exact-details
+    says: Told to give every thing asked for, with names, numbers, values and file names exactly as the sub-agent's
+      report has them, the assistant answers more of the look-ups right without losing much time.
+    p: 0.08
+    because: 'The assistant rewords the report into one to four plain sentences, where an exact detail or a second
+      part of a question can be lost, and the change barely adds to the time. Against it: no failed answer was seen,
+      most wrong ones are probably from the reader''s searching, and with only about 4 of 32 wrong a small gain
+      is hard to show.'
+    by: claude
+    change:
+      file: questions/changes/what-can-the-assistant-be-told-assistant-prompt-so/keep-exact-details.patch
+      sha256: ff52b48666ae243b3b50a6d9f8f1ad888a50c4cd84e742c7627c1a455c7d7da8
+  - name: resend-partial-report
+    says: Told to send a question back once, naming what is missing, when the reader's report answers only part
+      of it or something beside it, the assistant answers more of the look-ups right without losing more time than
+      allowed.
+    p: 0.07
+    because: 'A second hand-over gives the reader five more calls for a half or off-target answer, which the prompt
+      now does nothing about. Against it: only about 4 of 32 are wrong, the small model may not notice that a confident
+      report is wrong, the failures were not seen, and needless resends cost time.'
+    by: claude
+    change:
+      file: questions/changes/what-can-the-assistant-be-told-assistant-prompt-so/resend-partial-report.patch
+      sha256: 7bbb77461669395ff51a62b38c8d22dde2580f889cc686e14fe2c3d0df396f97
+  trial:
+    measure: right answers (share) of the practice look-ups (questions/trials/look-up.sh)
+    better: higher
+    keeps:
+      measure: logarithm (base 2) of the seconds a look-up takes on this machine, worked out from the tokens it
+        read and wrote on Kaggle
+      better: lower
+      at_most_loss: 0.1
+    rounds: 6
+    timeout_s: 5400
+    cost_hours: 7
+    now: env LOOKUP_FOR=right sh questions/trials/look-up.sh now
+    tries:
+      keep-exact-details: env LOOKUP_FOR=right sh questions/trials/look-up.sh questions/changes/what-can-the-assistant-be-told-assistant-prompt-so/keep-exact-details.patch
+      resend-partial-report: env LOOKUP_FOR=right sh questions/trials/look-up.sh questions/changes/what-can-the-assistant-be-told-assistant-prompt-so/resend-partial-report.patch
+  registered:
+    at: '2026-12-25T08:44:33Z'
+    sha256: 26675a0b55307b92196f19d1805ba05ff45c69ec8e6d06cfc6e111559483528a
