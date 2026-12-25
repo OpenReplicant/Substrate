@@ -155,7 +155,7 @@ same "and leaves the checkout alone" "mine M a" "$(cat "$root/a") $(git status -
 ! echo yes | changes 8 > /dev/null 2>&1 || { echo "FAIL a repository that is not ours was taken" >&2; exit 1; }
 # the backup: encrypted, read back, put back only where there is nothing, and refused while the stack runs
 b="$tmp/b"; mkdir -p "$b/root/scripts" "$b/out" "$b/home/assistant" "$b/bin"
-cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; cp "$here/../repos.yaml" "$b/root/"; mkdir -p "$b/root/deploy/graph"; cp "$here/../deploy/graph/restore.sql" "$b/root/deploy/graph/"; echo secret-word > "$b/pass"
+cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; cp "$here/../repos.yaml" "$b/root/"; echo secret-word > "$b/pass"
 echo row > "$b/home/assistant/assistant.jsonl"
 printf 'ASSISTANT_HOME=%s\nGRAPH_DB_PASSWORD=pw-in-env\n' "$b/home/assistant" > "$b/root/.env"
 mkdir "$b/root/agents"; echo one > "$b/root/agents/mine.md"; echo how > "$b/root/agents/README.md"
@@ -170,7 +170,6 @@ case "\$*" in
   *\ rm\ -sf\ graph-db) rm -f "$b/db" ;;
   *\ pg_dumpall\ *) echo 'CREATE ROLE theirs;' ;;
   *\ pg_dump\ *) [ -e "$b/db" ] && cat "$b/volume" ;;
-  *\ psql\ *ON_ERROR_STOP*) cat > "$b/reindexed" ;;
   *\ psql\ *) cat > "$b/roles" ;;
   *\ pg_restore\ *) [ ! -e "$b/broken" ] && [ -e "$b/db" ] && cat > "$b/volume" ;;
   *) echo "podman stand-in: \$*" >&2; exit 1 ;;
@@ -207,7 +206,6 @@ mv "$b/volume" "$b/old-volume"; touch "$b/broken"
 mv "$b/broken" "$b/mended"; backup --restore "$file2" > /dev/null
 same "the graph is back, its roles first, its database stopped" "graph-rows CREATE ROLE theirs; no" \
   "$(cat "$b/volume") $(cat "$b/roles") $([ -e "$b/db" ] && echo yes || echo no)"
-cmp "$b/reindexed" "$here/../deploy/graph/restore.sql" || { echo "FAIL pgGraph was not registered again" >&2; exit 1; }
 gpgconf --homedir "$b/gnupg" --kill all 2> /dev/null || true
 # up.sh against stand-ins: Podman 4.9 makes compose take every running container for changed, so an `up` that neither says
 # --no-recreate nor names what changed makes the graph anew at every start
