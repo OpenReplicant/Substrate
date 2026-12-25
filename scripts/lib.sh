@@ -110,9 +110,20 @@ graph_assistant() {
   graph_api access '{"board":"conversations","principal":"assistant","level":"write"}' >/dev/null && graph_embed conversations
 }
 
-# Notes about Pete (S-351): the board `people`, private to its owner; the assistant reads it and may propose one action there, which waits for a yes
+# Your own agents (agents/README.md), as scripts/up.sh reads them to tell that one changed
+agent_files() {
+  for _f in "$ROOT"/agents/*.md; do
+    case ${_f##*/} in README.md | '*.md') ;; *) printf '%s\n' "${_f##*/}"; cat "$_f" ;; esac
+  done
+}
+
+# Who the assistant works for, as a record has it (PERSON; empty: User), and as deploy/assistant/assistant.exs does
+person_name() { setting PERSON User; }
+
+# Notes about you (S-351): the board `people`, private to its owner; the assistant reads it and may propose one action there, which waits for a yes
 graph_notes() {
-  graph_api add '{"board":"people","nodes":[{"type":"Person","key":"pete","name":"Pete"}]}' >/dev/null &&
+  graph_api add "$(jq -cn --arg name "$(person_name)" '($name | ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-|-$"; "")) as $key
+    | {board: "people", nodes: [{type: "Person", key: (if $key == "" then "user" else $key end), name: $name}]}')" >/dev/null &&
     graph_api access '{"board":"people","principal":"assistant","level":"read"}' >/dev/null &&
     graph_api allow '{"board":"people","action":"note about them","ask":"agents","propose":"read"}' >/dev/null
 }

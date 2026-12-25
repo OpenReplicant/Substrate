@@ -27,7 +27,7 @@ DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
 KEEP_IMAGE=$(image local-llm "")
 export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
-ASSISTANT_SUM=$(cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json" | sha256sum | cut -c1-12)
+ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; agent_files; } | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 MAINTAIN=$(env_value MORPHOGEN_MAINTAIN)
@@ -129,7 +129,7 @@ if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
 fi
 if [ "$MORPHOGEN_ON" = host ]; then
-  settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
+  settings="PERSON PERSON_PRONOUN PERSON_BUILDS CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
     ASSISTANT_MEMORY ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
   [ -z "$outside" ] || settings="$settings ASSISTANT_OUTSIDE ASSISTANT_PUBLIC_DIR ASSISTANT_NIM_MODEL"
   # both are node programs, which a unit of systemd does not find without PATH
@@ -164,7 +164,7 @@ fi
 # since when the assistant runs as it is now, for scripts/live.sh: whether a change that was merged helps in use
 started="$ROOT/.state/started.jsonl"
 if [ "$(tail -n 1 "$started" 2>/dev/null | jq -r .sum)" != "$ASSISTANT_SUM" ]; then
-  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/recipes.json)" ] || as_committed=false
+  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/recipes.json agents)" ] || as_committed=false
   jq -cn --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg sum "$ASSISTANT_SUM" --arg commit "$(git -C "$ROOT" rev-parse HEAD)" \
     --argjson as_committed "$as_committed" '{at: $at, sum: $sum, commit: $commit, as_committed: $as_committed}' >> "$started"
 fi

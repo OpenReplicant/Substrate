@@ -166,6 +166,11 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 - **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) holds every message, each
   step, what it took and your word on it.
 
+## Yours
+
+`PERSON` in `.env` is your name, as the assistant and its memory have it (empty: "the user"); `PERSON_PRONOUN` is `he`, `she` or
+`they`. For an agent of your own, write one file, [agents/NAME.md](agents/README.md), and run `scripts/up.sh`.
+
 ## Open look-ups
 
 Off unless `.env` has `ASSISTANT_OUTSIDE` (`claude`, `nvidia` or both) and `ASSISTANT_PUBLIC_DIR`. Then a conversation that you mark as

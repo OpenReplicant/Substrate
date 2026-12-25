@@ -369,6 +369,9 @@ services:
       HOME: /tmp
       MORPHOGEN_CONFIG: /substrate/deploy/assistant/assistant.exs
       ASSISTANT_HOME: ${ASSISTANT_HOME:-/nonexistent}
+      PERSON: ${PERSON:-}
+      PERSON_PRONOUN: ${PERSON_PRONOUN:-}
+      PERSON_BUILDS: ${PERSON_BUILDS:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
       DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
@@ -385,6 +388,7 @@ services:
     volumes:
       - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
       - .:/substrate/deploy:ro
+      - ../agents:/substrate/agents:ro   # agents of your own (agents/README.md)
       - ../docs:/workspace/docs:ro
       - ../scripts:/workspace/scripts:ro
       - .:/workspace/deploy:ro
@@ -426,6 +430,7 @@ services:
       OPENAI_BASE_URL: http://gateway:8080/v1
       OPENAI_API_KEY: ${CODER_GATEWAY_KEY:-}
       OPENAI_MODEL: ${CODER_MODEL:-local-llm/qwen4-35b-a3b}
+      PERSON: ${PERSON:-}
     volumes:
       - ../.state/coder:/run/coder
       - ../.git:/repos/.git:ro

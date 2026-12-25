@@ -54,6 +54,25 @@ cmp "$d/before" "$d/.env" || { echo "FAIL a second run changed .env" >&2; exit 1
 printf 'A=1' > "$d/.env"; filled > /dev/null
 same "a last line without its newline stays whole" A=1 "$(head -1 "$d/.env")"
 
+# who the assistant works for, and agents of your own
+same "no name" User "$(SUBSTRATE_ENV_FILE="$tmp/none" lib person_name)"
+same "a name, with its space" "Ada Byron" "$(PERSON='Ada Byron' lib person_name)"
+mkdir -p "$tmp/own/agents"
+agents() { lib "ROOT='$tmp/own'; agent_files"; }
+echo how > "$tmp/own/agents/README.md"
+same "no agent, and the how-to is none" "" "$(agents)"
+printf 'one\n' > "$tmp/own/agents/a.md"; printf 'two\n' > "$tmp/own/agents/b.md"
+same "each agent with its name, so that a change is seen" "$(printf '%s\n' a.md one b.md two)" "$(agents)"
+# the files of words: no name of anybody, and only placeholders that assistant.exs fills. reader.md has a name until the trial that reads it ends
+words=$(cd "$here/.." && ls deploy/assistant/prompt.md deploy/assistant/notes.md deploy/assistant/office.md deploy/assistant/settings.json deploy/coder/prompt.md)
+for f in $words; do
+  ! grep -qw Pete "$here/../$f" || { echo "FAIL $f names Pete: write {person}" >&2; exit 1; }
+  for mark in $(grep -oE '\{[A-Za-z]+\}' "$here/../$f" | sort -u); do
+    case $mark in '{person}' | '{Person}' | '{he}' | '{him}' | '{his}' | '{s}' | '{built}') ;;
+      *) echo "FAIL $f: $mark is not filled" >&2; exit 1 ;; esac
+  done
+done
+
 # the folder that open look-ups read: never one that holds or is in what is private
 folder() { lib "public_folder '$1' '$tmp/kept'" 2>/dev/null; }
 mkdir -p "$tmp/public/repo" "$tmp/kept/inside" "$tmp/home/.hidden" "$tmp/home/code"
