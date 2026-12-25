@@ -61,9 +61,16 @@ its text.
 ## Which model answers
 
 **Settings** on the assistant's page lists the models that the gateway has. One outside this machine answers only in a conversation marked as
-**Project work**, which needs [open look-ups](#open-look-ups) to be on; everywhere else the model of this machine answers, whatever is chosen. A chosen
+**Project work**, which needs `ASSISTANT_OUTSIDE=models` in `.env` (or [open look-ups](#open-look-ups), which allow it too); everywhere else the model of this machine answers, whatever is chosen. A chosen
 model outside gets the whole of that conversation and the assistant's instructions, with your name in them (`PERSON`, `PERSON_ABOUT`), but
 neither your files nor its memory. The terms of NVIDIA's free models, below, hold for this too.
+OpenRouter's free ones are listed by themselves once `OPENROUTER_API_KEY` is set; who serves one may keep what is sent and train on it.
+
+## What strangers wrote
+
+What the researcher finds on the web was written by strangers, and may hold orders meant for the assistant. So once it has read any, whatever acts or
+sends something out of this machine waits for your yes on the page, which says why, until you begin a new conversation. Its answers then have no
+pictures, and no address but those that you or a page gave.
 
 ## Open look-ups
 

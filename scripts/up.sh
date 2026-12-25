@@ -110,10 +110,11 @@ for w in $outside; do
       [ "$MORPHOGEN_ON" = host ] || no "claude in ASSISTANT_OUTSIDE needs MORPHOGEN_ON=host (docs/using.md, \"Open look-ups\")"
       claude=on ;;
     nvidia) [ -n "$(env_value NVIDIA_API_KEY)" ] || no "nvidia in ASSISTANT_OUTSIDE needs NVIDIA_API_KEY" ;;
-    *) no "ASSISTANT_OUTSIDE takes claude and nvidia, not '$w'" ;;
+    models) ;;   # no helper: only the choice of a model on the page
+    *) no "ASSISTANT_OUTSIDE takes claude, nvidia and models, not '$w'" ;;
   esac
 done
-if [ -n "$outside" ]; then
+if [ -n "$outside" ] && [ "$(echo $outside)" != models ]; then
   public=$(public_folder "$(env_value ASSISTANT_PUBLIC_DIR)" "$ASSISTANT_HOME" "$office" 2>&1) || { no "${public#*: }"; public=; }
 fi
 export ASSISTANT_PUBLIC_DIR="$public"
