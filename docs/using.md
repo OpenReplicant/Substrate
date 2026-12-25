@@ -44,12 +44,26 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 - **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) holds every message, each
   step, what it took and your word on it.
 
+## Off the record
+
+**Off the record** on the assistant's page begins a conversation beside the one that is kept. It is in no ledger and no memory, only the model on
+this machine answers, and the assistant can look things up in your files and its memory but not on the web, and can write nothing. It is
+gone when you go back, close the page or lose the connection. The gateway still counts the call (when, which model, how many tokens), without
+its text.
+
+## Which model answers
+
+**Settings** on the assistant's page lists the models that the gateway has. One outside this machine answers only in a conversation marked as
+**Project work**, which needs [open look-ups](#open-look-ups) to be on; everywhere else the model of this machine answers, whatever is chosen. A chosen
+model outside gets the whole of that conversation and the assistant's instructions, with your name in them (`PERSON`, `PERSON_ABOUT`), but
+neither your files nor its memory. The terms of NVIDIA's free models, below, hold for this too.
+
 ## Open look-ups
 
 Off unless `.env` has `ASSISTANT_OUTSIDE` (`claude`, `nvidia` or both) and `ASSISTANT_PUBLIC_DIR`. Then a conversation that you mark as
 **Project work** on the assistant's page, before its first message, may hand a question to a model outside this machine. A program
 (Cascode's labels) decides what may go, by where it came from: once anything private is read (memory, a file, the coder's report) the
-conversation is private until a new one. The model outside gets the brief and reads `ASSISTANT_PUBLIC_DIR`, never the conversation.
+conversation is private until a new one. The model outside gets the brief and reads `ASSISTANT_PUBLIC_DIR`, never the conversation, unless you [chose it to answer](#which-model-answers).
 
 - **What you put in it is what may leave.** Clone public repositories into a folder of its own; a working copy may hold files that are
   not committed. What you type in a marked conversation counts as open, and the brief is written by the local model, which has your

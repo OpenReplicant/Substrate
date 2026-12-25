@@ -54,7 +54,7 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
 
   # The decision model (the dual-process harness's System 1): a GGUF on llama.cpp's /v1/systemone (upstream since
-  # b11361), on the GPU. Reached only through the gateway, as its `openai` provider. Nothing here asks it
+  # b11361), on the GPU. Reached only through the gateway, as its provider `decider`. Nothing here asks it
   # yet, so `scripts/up.sh decider` starts it, and it holds ~5.4 GB of the GPU while it runs.
   decider:
     <<: *locked
