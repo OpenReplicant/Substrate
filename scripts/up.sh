@@ -140,7 +140,9 @@ fi
 # the ports on 127.0.0.1 that what starts will take, less those of the services that run already
 if [ -n "$engine_ok" ] && command -v ss >/dev/null; then
   # (compose only reads here)
-  running=" $(compose --profile '*' ps --services --status running 2>/dev/null | tr '\n' ' ') "
+  running=$(compose --profile '*' ps --services --status running 2>/dev/null) ||
+    no "compose cannot ask $ENGINE (with Podman: systemctl --user enable --now podman.socket)"
+  running=" $(echo $running) "
   [ "$MORPHOGEN_ON" != host ] || ! systemctl --user is-active -q "$UNIT" 2>/dev/null || running="$running morphogen "
   listening=$(ss -ltnH 2>/dev/null | awk '{print $4}')
   taken() {   # SERVICE SETTING DEFAULT

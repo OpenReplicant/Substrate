@@ -1,0 +1,138 @@
+# The first start
+
+From `git clone` to an answer in the browser. Substrate is young: it has been run on one Linux machine (x86-64, Podman 4.9
+with Docker Compose as its compose program, an 8 GB NVIDIA GPU, 32 GB of RAM). Docker as the engine is not tested.
+
+## What every case needs
+
+- Linux, and Podman or Docker with Compose. With Podman, compose asks it over its socket:
+  `systemctl --user enable --now podman.socket`. With Docker, set `CONTAINER_ENGINE=docker` in `.env`.
+- git, curl and jq.
+- Network access to GitHub and the image registries: the first start downloads images and builds some from source.
+
+Then:
+
+    git clone https://github.com/OpenReplicant/Substrate && cd Substrate
+    scripts/up.sh
+
+The first run makes `.env` (your settings and the secrets, readable by you only), starts nothing, and lists in one message what
+is missing, each with what to do. Set those in `.env` and run `scripts/up.sh` again, until it says that the stack is up.
+
+Then open http://127.0.0.1:8100/, sign in as `owner` with the `DESKTOP_PASSWORD` in `.env`, and write in the window
+"Assistant". Or in a terminal: `scripts/assistant.sh "hello"`.
+
+Everything listens on 127.0.0.1 only. If a port is taken, the message names the setting that moves it.
+
+Pick one of the three cases below.
+
+## 1. A model you already have: Ollama, LM Studio, vLLM
+
+No GPU is needed by Substrate itself. In `.env`:
+
+    LOCAL_LLM_URL=http://127.0.0.1:11434
+    LOCAL_LLM_URL_MODEL=the-model-name
+
+Ports differ: Ollama 11434, LM Studio 1234, vLLM 8000 by default. A server on this machine may stay on 127.0.0.1: two small
+relay containers take the calls there, so you need not open it to your network. A server on another machine of yours is named
+by its private address, such as `http://192.168.1.20:8000`. A name such as `gpu.lan` also needs `LOCAL_LLM_URL_TRUST=gpu.lan`
+and https, because what a name points to can change.
+
+The model has to:
+
+- **call tools.** The assistant hands work to its sub-agents that way.
+- **read a long context:** 32,000 tokens at the least, and the assistant makes use of 65,000. Ollama's default is often much smaller, and it cuts
+  what does not fit without saying so: set `OLLAMA_CONTEXT_LENGTH=32768` or more for the Ollama server.
+- **take `reasoning_effort`**, which the assistant sends as `low`. Ollama refuses it for a model that cannot think
+  ("does not support thinking"). Then set `"thinking": "none"` in `deploy/assistant/settings.json`.
+
+These points are from the servers' and the assistant's source. The path was tried with a stand-in server that answers like
+OpenAI's API, not with Ollama, LM Studio or vLLM.
+
+## 2. A hosted API
+
+**Everything the assistant is given goes to that company:** your messages, what it remembers, the files and code it reads,
+and what you put in `OFFICE_DIR`. Parts of Substrate say "local" or "private" for calls that go through the gateway's
+provider `local-llm`; with this setting that provider is the hosted API.
+
+    LOCAL_LLM_URL=https://api.example.com
+    LOCAL_LLM_URL_MODEL=the-model-name
+    LOCAL_LLM_URL_KEY=your-key
+    LOCAL_LLM_URL_TRUST=api.example.com
+
+The API has to answer `/v1/chat/completions` under that address, as OpenAI's does, and the model needs what is listed
+above. Only the gateway is given the key. The gateway counts the calls but records them as free: watch the cost on the
+provider's side.
+
+## 3. A model on this machine, with an NVIDIA GPU of 8 GB
+
+Substrate runs llama.cpp. You need the NVIDIA driver (`nvidia-smi` works) and a model in GGUF form. In `.env`:
+
+    LOCAL_LLM_MODELS_DIR=/path/to/models
+    LOCAL_LLM_MODEL=the-file.gguf
+
+The defaults are for one model, Qwen4 35B-A3B at 3 bits (AD-IQ3_S, two files, 31 GB on disk). Its weights stay in RAM, about
+20 GB of it, and about 1 GB of the GPU is used. Its speed here: about 9 tokens a second written and 120 read. A 32 GB
+machine holds it.
+
+For another model, set `LOCAL_LLM_ARGS` to what llama.cpp needs for it, since the default options are for that model. For a
+small one that fits on the GPU, `LOCAL_LLM_ARGS=--jinja -ngl 99 -c 32768` is a start; it was not tried here. Leave
+`LOCAL_LLM_ALIAS` as it is: it is the name the assistant calls the model by.
+
+## The memory
+
+A new install remembers in the graph (`ASSISTANT_MEMORY=graph`), which finds by words and names and needs no model. To also
+find by likeness, set `MEMORY_MODELS_DIR` to a folder with the embedder's model,
+`qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf` (0.64 GB). It runs on llama.cpp's GPU image, so it needs an NVIDIA GPU.
+
+Cognee, the other memory engine, runs only with `ASSISTANT_MEMORY=` (empty) or `COGNEE_KEEP=on`. It needs the GPU,
+`MEMORY_MODELS_DIR` with the embedder's and the extractor's models, and about 6.4 GB more of images.
+
+## Disk and time
+
+Sizes of the images as Podman lists them here, unpacked:
+
+| What | When | Size |
+| --- | --- | --- |
+| gateway, collector, coder, desktop, Morphogen, graph and its database | always | about 1.5 GB |
+| relays | server on this machine | small (Alpine with socat) |
+| llama.cpp with CUDA | model on this machine | 4.4 GB |
+| llama.cpp with CUDA, a second version | embedder | 4.4 GB |
+| Cognee, its page | Cognee | 2 GB |
+| web search (`ASSISTANT_WEB=on`) | | 0.5 GB |
+
+Building needs more while it runs: base images and build caches, not measured. The source clones in `repos/` were 20 MB.
+
+A first start from an empty machine was not timed; it depends mostly on your network and on compiling Graphboard, Morphogen
+and the desktop. With those images already built, a new copy with a model server of its own was up in a few minutes.
+
+## Updating
+
+    git pull
+    scripts/up.sh
+
+New settings are added to your `.env`, each named as it is added. A value you set is not changed. An `.env` from before the
+graph was the default keeps its memory as it was, and keeps Cognee running if it ran. After a change to
+`deploy/gateway/config.json`, `deploy/searxng/` or a collector's file, run `scripts/down.sh` first.
+
+## Stopping
+
+    scripts/down.sh
+
+Data stays. After a restart of the machine, run `scripts/up.sh` again.
+
+## Removing all of it
+
+This cannot be undone. To keep a copy first: `scripts/backup.sh FOLDER` (after `scripts/down.sh`).
+
+    scripts/down.sh --volumes                  # asks, then deletes the gateway's call log and the graph
+    podman rmi $(podman images -q --filter reference='localhost/substrate-*')
+
+Then delete:
+
+- `~/.local/share/substrate/assistant` and `~/.local/share/substrate/cognee` (or the folders you named in `ASSISTANT_HOME`
+  and `COGNEE_HOME`): the assistant's ledger and Cognee's data;
+- the repository's folder, which holds `.env`, `.state/` and `repos/`;
+- if you want them gone, your model files and the downloaded images (`podman images`: bifrost, llama.cpp,
+  opentelemetry-collector, alpine, caddy, and cognee-ui or searxng if they ran).
+
+With Docker, write `docker` for `podman`.
