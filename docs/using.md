@@ -12,7 +12,9 @@ them Bad (S-326). The assistant and `reader` think briefly before they answer (S
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with a window for each project, by its name: Cascode (the assistant), Morphogen (the lab) and Graphboard (the graph).
+page, with a window for each project, by its name: Cascode (the assistant), Morphogen (the lab), Graphboard (the graph), and
+Bifrost, the model gateway: which models there are, and every call with its time and tokens (never what was said). A change made there lasts until the
+gateway starts again; to keep one, change `deploy/gateway/config.json`.
 The windows are tabs in the bar on top, beside Start; drag one by its tab, or float it and drop it at an edge, to have
 several in sight. A first visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
 in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and every window lets you in. Opened by its own address, the graph asks for `owner` and

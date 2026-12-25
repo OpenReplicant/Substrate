@@ -40,7 +40,10 @@
           "models": [
             "*"
           ],
-          "weight": 1.0
+          "weight": 1.0,
+          "blacklisted_models": [
+            "regex:.*(embed|clip|guard|detector|translate|gliner|starcoder).*"
+          ]
         }
       ],
       "network_config": {
@@ -79,6 +82,24 @@
           "chat_completion_stream": true,
           "list_models": true
         }
+      }
+    },
+    "openrouter": {
+      "keys": [
+        {
+          "name": "openrouter",
+          "value": "env.OPENROUTER_API_KEY",
+          "models": [
+            "regex:.*:free"
+          ],
+          "blacklisted_models": [
+            "regex:.*embed.*"
+          ],
+          "weight": 1.0
+        }
+      ],
+      "network_config": {
+        "default_request_timeout_in_seconds": 300
       }
     }
   },
@@ -143,6 +164,15 @@
           },
           {
             "provider": "local-llm",
+            "allowed_models": [
+              "regex:.*"
+            ],
+            "key_ids": [
+              "*"
+            ]
+          },
+          {
+            "provider": "openrouter",
             "allowed_models": [
               "regex:.*"
             ],

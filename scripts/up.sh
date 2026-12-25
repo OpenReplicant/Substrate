@@ -145,6 +145,7 @@ if [ -n "$engine_ok" ] && command -v ss >/dev/null; then
   taken desktop DESKTOP_CHAT_PORT 8111
   taken desktop DESKTOP_LAB_PORT 8112
   taken desktop DESKTOP_GRAPH_PORT 8121
+  taken desktop DESKTOP_GATEWAY_PORT 8122
   taken graph GRAPH_PORT 8120
   [ "$(env_value ASSISTANT_WEB)" != on ] || taken web WEB_PORT 8098
   if [ "$MORPHOGEN_ON" = host ]; then
