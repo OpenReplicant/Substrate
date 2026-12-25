@@ -52,9 +52,9 @@ if [ "$1" = --restore ]; then
     made=1; db_start
     # its roles, which a dump of one database does not hold; the one for postgres is there already, and says so
     db_in psql -q -U postgres -d postgres < "$tmp/graph-roles.sql" >/dev/null 2>&1
-    # --create makes the database anew with its own settings, which a restore into the empty one would leave out
-    { db_in pg_restore -U postgres -d template1 --clean --create --exit-on-error < "$tmp/graph.dump" &&
-      db_in psql -q -U postgres -d postgres -v ON_ERROR_STOP=1 < "$ROOT/deploy/graph/restore.sql" >/dev/null; } ||
+    # --create makes the database anew with its own settings, which a restore into the empty one would leave out.
+    # Its index and the order of its changes are of the old server: Graphboard makes both right when it starts (S-370)
+    db_in pg_restore -U postgres -d template1 --clean --create --exit-on-error < "$tmp/graph.dump" ||
       die "the graph did not restore. Nothing was changed"
     db_stop; made=
   fi
