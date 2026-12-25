@@ -17,6 +17,8 @@ S-313 to S-334, each with Pete's words.
 - **Since S-368 the stack knows itself:** the graph's board `stack` has the map and is told which parts work; Good and Bad are the target `wrong-answers`.
   Next, asked by Pete on 2026-12-25: catalogs of options with a researcher in Morphogen, and vocabularies to choose from standard ontologies in Graphboard.
 
+- **What is built and not used, and what is there twice:** [unused-2026-12-25.md](unused-2026-12-25.md), with advice for each.
+
 ## Build steps
 
 | Step | What | State |
