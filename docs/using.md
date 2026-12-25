@@ -29,6 +29,10 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
     scripts/assistant.sh "a question"    # one message
     scripts/logs.sh morphogen            # what Morphogen reports, e.g. that most model requests fail
 
+- **Its design** is under "Design" on that page (S-379): what it senses, its rules and skills, and what it may do, as a map with how many of
+  the last messages went where. Change a part by hand or ask for a change in words; the model on this machine makes a draft, you see what is
+  different, and save it. A rule answers at once, before the model. It is the file `deploy/environments/assistant.json`, so git shows what you changed. The
+  model's words, tools and helpers stay in the files named above.
 - **What it can do:** read this project's docs, scripts and repositories, remember, and have code changed by its coder. It
   cannot change your files or run a command, and it uses the web only when you let it.
 - **The web** (S-328) is off until you set `ASSISTANT_WEB=on` in `.env` and run `scripts/up.sh`. Then the `researcher` may

@@ -38,6 +38,7 @@ sizes, updating and removing it. `scripts/down.sh` stops it; your data stays.
 
 - **You**: `PERSON` in `.env` is your name, and `PERSON_ABOUT` a line about you that the assistant is told.
 - **An agent**: write [`agents/NAME.md`](agents/README.md), in the form that Claude Code's sub-agents have, and run `scripts/up.sh`.
+- **What it answers by itself**: rules and skills that come before the model, on the page "Design" of the assistant's window, by hand or by asking.
 - **More**: web search, an office folder it looks after, notes about you, look-ups by a hosted model, and Morphogen's improvements are off until you
   switch them on: [docs/using.md](docs/using.md).
 - **How it fits together**, what is yours and what an update brings: [docs/starter.md](docs/starter.md).
@@ -52,7 +53,7 @@ there. Everything that sends more is off by default, and [docs/using.md](docs/us
 - It has been run on one Linux machine, with Podman and with Docker. With Docker it was run without a GPU, against a stand-in model;
   rootless Docker, macOS and Windows are not tested.
 - One owner, one machine.
-- The assistant answers with a language model every time. Its cheap levels are built and not switched on yet.
+- The assistant answers with a language model unless you give it rules or skills, on its page "Design". None come with it.
 - On a small machine it is slow: with the model here, a look-up takes most of a minute.
 - Morphogen's trials for this system run on Kaggle, with an account of yours.
 

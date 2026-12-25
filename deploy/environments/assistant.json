@@ -1,0 +1,15 @@
+{
+  "name": "assistant",
+  "title": "Assistant",
+  "about": "answers a person's messages about their projects",
+  "senses": {
+    "person": {"from": "person"}
+  },
+  "actions": {
+    "reply": {"do": "reply"}
+  },
+  "levels": [
+    {"level": "rules", "rules": []},
+    {"level": "model", "options": "assistant", "class": "assistant", "today": false}
+  ]
+}

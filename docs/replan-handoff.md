@@ -48,6 +48,8 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The conversation and its pages** (S-332): `Cascode.Session`, read back from the ledger after a restart; `cascode_web` shows
   it (Chat, a run as a tree, Decisions) at `ASSISTANT_PORT`, signed in with `DESKTOP_PASSWORD`; `scripts/assistant.sh` is the
   terminal.
+- **Its design** (S-379): the assistant is an environment, `deploy/environments/assistant.json`: a person's messages, rules (none yet), the model. Cascode's page `Design`
+  changes it by hand or by asking the local model, and Morphogen starts the conversation again with it.
 - **Memory** (S-345, S-366): the graph's board `conversations`. What it holds near a message comes with the message (`remind`); answers are kept after five idle
   minutes, less those marked Bad, and one marked later is forgotten. Recall gives no score, so something always comes back; the reply says where from. Cognee
   was the memory until 2026-12-23: on the same questions it had the right exchange for 53 of 100, and the graph for 69. It is out of the stack since S-366.

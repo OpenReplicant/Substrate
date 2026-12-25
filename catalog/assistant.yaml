@@ -24,6 +24,21 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: assistant-design
+  description: What the assistant senses, the rules and skills that answer before its model, and what it may do. The person changes it on the page Design. No trial yet.
+  annotations:
+    morphogen.dev/evidence: |
+      stated | deploy/assistant/assistant.exs | "what it senses, its rules and skills, and what it may do are a file, which its page `Design` changes"
+      stated | deploy/environments/assistant.json | "{"level": "rules", "rules": []}"
+spec:
+  type: configuration
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  subcomponentOf: component:assistant
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: assistant-prompt
   description: What the assistant is told; it decides what it answers itself and what it hands over.
   annotations:
