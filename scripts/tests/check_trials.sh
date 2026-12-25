@@ -39,6 +39,15 @@ same "from tokens: two calls of 0.39 s, 10 s read and 10 s written" 20.78 "$(TOK
 
 same "for right answers, the time is what is kept" '{"cases":{"a":1,"b":0},"keeps":{"a":3,"b":3}}' "$(LOOKUP_FOR=right trial "$tmp/eight.patch")"
 
+# the notebook of a trial has a name that Kaggle takes, the same one each time it is asked for. The stand-in says the names it is given
+mkdir "$tmp/bin"; printf '#!/bin/sh\necho "$3" >> "%s/names"; echo RUNNING\n' "$tmp" > "$tmp/bin/kaggle"; chmod +x "$tmp/bin/kaggle"
+long=what-can-the-assistant-be-told-assistant-prompt-so
+for q in look-up-in-a-minute "$long" "$long-again" "$long"; do PATH="$tmp/bin:$PATH" KAGGLE_USER=me sh trials/kaggle/push.sh status "$q" > /dev/null; done
+same "a short name stays" me/substrate-look-up-in-a-minute "$(sed -n 1p "$tmp/names")"
+same "a long one fits, with -2 after it" "" "$(sed 's|^me/||' "$tmp/names" | grep -E '^.{49}' || true)"
+same "the second trial has a name of its own, and the first keeps its name" "3 yes" \
+  "$(sort -u "$tmp/names" | wc -l | tr -d ' ') $([ "$(sed -n 2p "$tmp/names")" = "$(sed -n 4p "$tmp/names")" ] && echo yes)"
+
 # in use: whole answers, before and since the merge ran here
 u="$tmp/use"; mkdir -p "$u/scripts" "$u/questions" "$u/.state" "$u/data"; cp scripts/lib.sh scripts/live.sh "$u/scripts/"
 git() { command git -C "$u" -c user.name=t -c user.email=t@t "$@"; }
