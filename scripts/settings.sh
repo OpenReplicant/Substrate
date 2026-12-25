@@ -49,7 +49,14 @@ fi
 # a last line without its newline would take the first appended setting into its value
 [ -z "$(tail -c 1 "$ENV_FILE")" ] || echo >> "$ENV_FILE"
 grep -E '^[A-Z][A-Z0-9_]*=' "$ROOT/.env.example" | while IFS= read -r line; do
-  grep -q "^${line%%=*}=" "$ENV_FILE" || { printf '%s\n' "$line" >> "$ENV_FILE"; echo "added ${line%%=*}"; }
+  grep -q "^${line%%=*}=" "$ENV_FILE" && continue
+  # an .env from before these settings goes on as it did: the memory stays Cognee where it was, and a Cognee that has been
+  # run stays running beside the graph
+  case ${line%%=*} in
+    ASSISTANT_MEMORY) line=ASSISTANT_MEMORY= ;;
+    COGNEE_KEEP) [ -z "$(env_value COGNEE_API_KEY)" ] || line=COGNEE_KEEP=on ;;
+  esac
+  printf '%s\n' "$line" >> "$ENV_FILE"; echo "added ${line%%=*}"
 done
 ( umask 022; mkdir -p "$(dirname "$last")" )
 cp "$example" "$last.new" && mv "$last.new" "$last"

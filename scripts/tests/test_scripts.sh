@@ -92,6 +92,8 @@ grep -q '^no such answer$' "$tmp/out" && grep -q '^/good, /bad, /new or /quit$' 
 
 # the assistant in the graph: a key of its own, for one board; the owner's is never an argument
 : > "$tmp/sent"; lib graph_assistant
+same "with no embedder, only the assistant gets the board" 1 "$(grep -c '"board":"conversations".*"level":"write".*/access$' "$tmp/args")"
+: > "$tmp/args"; MEMORY_MODELS_DIR="$tmp" lib graph_assistant
 same "the assistant's key is kept" gk-1 "$(lib 'env_value GRAPH_ASSISTANT_KEY')"
 same "it may write what was said, and so may what gives it vectors" 2 "$(grep -c '"board":"conversations".*"level":"write".*/access$' "$tmp/args")"
 grep -qF -e "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the graph was asked without its owner's key" >&2; exit 1; }
@@ -196,11 +198,82 @@ STUB
 printf '#!/bin/sh\nexit 0\n' > "$u/bin/systemctl"; chmod +x "$u/bin/"*
 printf '#!/bin/sh\nfor a; do url=$a; done; cat >/dev/null\ncase $url in */principals) echo "{\\"key\\":\\"gk-1\\"}" ;; */login) echo "{\\"access_token\\":\\"t\\"}" ;; */api-keys) echo "{\\"key\\":\\"ck\\"}" ;; *) echo "{}" ;; esac\n' > "$u/bin/curl"
 chmod +x "$u/bin/curl"
-printf '%s\n' LOCAL_LLM_MODEL=m "MEMORY_MODELS_DIR=$u/models" "COGNEE_HOME=$u/data/cognee" COMPOSE_PROJECT_NAME=mgtest-up \
-  ASSISTANT_MEMORY=graph ASSISTANT_NOTES=on > "$u/env"
+# stand-ins for the GPU, its libraries, the models and the list of ports
+mkdir -p "$u/dev" "$u/lib" "$u/models/qwen3-embedding-0.6b" "$u/models/nuextract-2.0-2b"
+touch "$u/dev/nvidia0" "$u/dev/nvidia-uvm" "$u/lib/libcuda.so.1" "$u/lib/libnvidia-ml.so.1" "$u/lib/libnvidia-ptxjitcompiler.so.1" \
+  "$u/models/m" "$u/models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf" "$u/models/nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf"
+printf '#!/bin/sh\ncat "%s" 2>/dev/null\n' "$u/listening" > "$u/bin/ss"; chmod +x "$u/bin/ss"
 # XDG_RUNTIME_DIR: no way to your own systemd, should a stand-in be passed over
-( unset ASSISTANT_HOME; SUBSTRATE_ENV_FILE="$u/env" PATH="$u/bin:$PATH" XDG_RUNTIME_DIR="$u" sh "$u/root/scripts/up.sh" ) > "$u/said" 2>&1 ||
-  { echo "FAIL up.sh against stand-ins:"; cat "$u/said"; exit 1; }
-same "Cognee, the graph for its key, and the stack" 3 "$(grep -c ' up -d ' "$u/engine")"
+up() { ( unset ASSISTANT_HOME; : > "$u/engine"; SUBSTRATE_DEV="$u/dev" SUBSTRATE_ENV_FILE="$u/env" PATH="$u/bin:$PATH" XDG_RUNTIME_DIR="$u" sh "$u/root/scripts/up.sh" "$@" ) > "$u/said" 2>&1; }
+ups() { up || { echo "FAIL up.sh against stand-ins:"; cat "$u/said"; exit 1; }; }
+with() { printf '%s\n' "NVIDIA_LIB_DIR=$u/lib" "COGNEE_HOME=$u/data/cognee" COMPOSE_PROJECT_NAME=mgtest-up "$@" > "$u/env"; }
+started() { grep ' up -d ' "$u/engine" | tail -1; }
+has() { grep -qe "$2" "$u/$1" || { echo "FAIL $3"; cat "$u/$1"; exit 1; }; }
+hasnt() { ! grep -qe "$2" "$u/$1" || { echo "FAIL $3"; cat "$u/$1"; exit 1; }; }
+
+with LOCAL_LLM_MODELS_DIR="$u/models" LOCAL_LLM_MODEL=m "MEMORY_MODELS_DIR=$u/models" ASSISTANT_MEMORY=graph ASSISTANT_NOTES=on
+ups
+same "the graph for its key, and the stack" 2 "$(grep -c ' up -d ' "$u/engine")"
 same "no up makes what runs anew" "" "$(grep ' up -d ' "$u/engine" | grep -vE -- ' --no-(recreate|deps)' || true)"
+for p in llama embedder graph; do started | grep -q -- "--profile $p " || { echo "FAIL profile $p is not started"; exit 1; }; done
+! started | grep -q -- '--profile cognee' || { echo "FAIL Cognee started beside the graph unasked"; exit 1; }
+
+# Cognee as the memory, and kept beside the graph
+for m in ASSISTANT_MEMORY= COGNEE_KEEP=on; do
+  with LOCAL_LLM_MODELS_DIR="$u/models" LOCAL_LLM_MODEL=m "MEMORY_MODELS_DIR=$u/models" ASSISTANT_MEMORY=graph "$m"
+  ups
+  started | grep -q -- '--profile cognee ' || { echo "FAIL Cognee not started with $m"; exit 1; }
+done
+
+# everything that is missing, at once, and nothing started
+rm "$u/dev/nvidia0"; echo 'LISTEN 0 1 127.0.0.1:8100 0.0.0.0:*' > "$u/listening"
+with ASSISTANT_MEMORY= OFFICE_DIR=/nonexistent
+! up || { echo "FAIL a start with nothing set was taken"; exit 1; }
+for t in 'name a model' 'Cognee needs MEMORY_MODELS_DIR' 'no NVIDIA GPU' 'OFFICE_DIR is not a folder' 'port 8100 is in use'; do
+  has said "$t" "not told: $t"
+done
+hasnt engine ' up -d \| rm ' "something was changed before all was checked"
+: > "$u/listening"
+
+# a model server that is there already: no GPU, no llama.cpp; the way to it, and the gateway told where
+with LOCAL_LLM_URL=http://127.0.0.1:11434/v1 LOCAL_LLM_URL_MODEL=small LOCAL_LLM_URL_KEY=very-secret ASSISTANT_MEMORY=graph
+ups
+started | grep -q -- '--profile llm-here ' || { echo "FAIL no relay for a server on this machine"; exit 1; }
+! started | grep -qE -- '--profile (llama|embedder|cognee) ' || { echo "FAIL more was started than a server elsewhere needs"; exit 1; }
+made=$(echo "$u"/root/.state/gateway-*.json)
+same "the gateway's way to it, and the model's names there" 'http://llm.internal:8080 small env.LOCAL_LLM_URL_KEY' \
+  "$(jq -r '.providers["local-llm"] | [.network_config.base_url, .keys[0].aliases["qwen4-35b-a3b"], .keys[0].value] | join(" ")' "$made")"
+hasnt said very-secret "the key was printed"; hasnt engine very-secret "the key was an argument"
+! grep -rq very-secret "$u/root/.state" || { echo "FAIL the key is in a file of the repository"; exit 1; }
+has said 'is sent there' "where the messages go is not said"
+with LOCAL_LLM_URL=http://192.168.1.20:8000 LOCAL_LLM_URL_MODEL=small ASSISTANT_MEMORY=graph
+ups
+same "a private address is asked directly" 'http://192.168.1.20:8000 no-key' \
+  "$(jq -r '.providers["local-llm"] | [.network_config.base_url, .keys[0].value] | join(" ")' "$u"/root/.state/gateway-*.json)"
+with LOCAL_LLM_URL=https://api.example.com/v1 LOCAL_LLM_URL_MODEL=small ASSISTANT_MEMORY=graph
+! up || { echo "FAIL an address outside was taken without the word"; exit 1; }
+has said 'LOCAL_LLM_URL_TRUST=api.example.com' "the word is not named"
+echo LOCAL_LLM_URL_TRUST=api.example.com >> "$u/env"; ups
+
+# which addresses count as this machine, a private network or outside
+kind() { lib "llm_address '$1' '${2:-}'" | cut -d' ' -f1; }
+for a in http://localhost:1 'http://[::1]:1' http://127.0.0.1 http://host.containers.internal:1; do same "$a" here "$(kind "$a")"; done
+for a in http://10.1.2.3 http://172.16.0.1 http://172.31.255.1:80 http://192.168.0.1 'http://[fd12::1]:8'; do same "$a" private "$(kind "$a")"; done
+for a in http://172.32.0.1 http://8.8.8.8 http://127.0.0.1.example.com http://10.1 http://010.0.0.1 http://gpu.lan \
+  'http://10.0.0.1\@example.com' http://u:p@10.0.0.1 'http://[fd12::1].example.com' ftp://10.0.0.1; do
+  ! lib "llm_address '$a' ''" >/dev/null || { echo "FAIL $a was taken"; exit 1; }
+done
+! lib "llm_address http://api.example.com api.example.com" >/dev/null || { echo "FAIL plain http outside was taken"; exit 1; }
+
+# an .env from before the graph was the default goes on as it did
+o="$tmp/old"; mkdir -p "$o"
+printf '%s\n' COGNEE_API_KEY=ck > "$o/.env"; SUBSTRATE_ENV_FILE="$o/.env" sh "$here/settings.sh" >/dev/null
+same "its memory stays Cognee, which stays" 'ASSISTANT_MEMORY= COGNEE_KEEP=on' \
+  "$(grep -E '^(ASSISTANT_MEMORY|COGNEE_KEEP)=' "$o/.env" | sort | tr '\n' ' ' | sed 's/ $//')"
+printf '%s\n' COGNEE_API_KEY=ck ASSISTANT_MEMORY=graph > "$o/.env"; SUBSTRATE_ENV_FILE="$o/.env" sh "$here/settings.sh" >/dev/null
+same "one that moved to the graph keeps Cognee beside it" 'ASSISTANT_MEMORY=graph COGNEE_KEEP=on' \
+  "$(grep -E '^(ASSISTANT_MEMORY|COGNEE_KEEP)=' "$o/.env" | sort | tr '\n' ' ' | sed 's/ $//')"
+rm "$o/.env"; SUBSTRATE_ENV_FILE="$o/.env" sh "$here/settings.sh" >/dev/null
+same "a new one has the graph and no Cognee" 'ASSISTANT_MEMORY=graph COGNEE_KEEP=' \
+  "$(grep -E '^(ASSISTANT_MEMORY|COGNEE_KEEP)=' "$o/.env" | sort | tr '\n' ' ' | sed 's/ $//')"
 echo "scripts tested"

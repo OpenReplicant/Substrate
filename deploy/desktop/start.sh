@@ -13,11 +13,20 @@ echo '[]' > "$VIEWSPACE_GEN/servers.json"
 if [ "${ASSISTANT_MEMORY:-}" = graph ]; then
   order='"chat", "lab", "graph", "memory"' beside=graph
   graph_about="What the assistant remembers, and the projects, as a graph that changes while you look."
-  memory_title=Cognee memory_about="What Cognee holds from before the assistant's memory moved to the graph."
+  memory_title=Cognee memory_about="What Cognee holds, kept beside the graph."
 else
   order='"chat", "lab", "memory", "graph"' beside=memory
   graph_about="The graph of the projects, as it changes. It runs once scripts/up.sh graph has started it."
   memory_title=Memory memory_about="What Cognee remembers, as a graph, with its search and its datasets."
+fi
+# Cognee's window only when Cognee runs
+if [ "${COGNEE_ON:-}" = on ]; then
+  memory_app=",
+ {\"name\": \"memory\", \"title\": \"$memory_title\", \"window\": \"Memory graph\", \"url\": \"$at:$COGNEE_UI_PORT/knowledge-graph\",
+  \"about\": \"$memory_about\"}"
+  memory_frame="$at:$COGNEE_UI_PORT"
+else
+  memory_app= memory_frame= order='"chat", "lab", "graph"'
 fi
 cat > "$VIEWSPACE_GEN/config.json" <<JSON
 {"title": "Substrate", "lede": "Your assistant and what it knows.", "sandboxOrigin": "$at:$VIEWSPACE_SANDBOX_PORT",
@@ -29,12 +38,10 @@ cat > "$VIEWSPACE_GEN/apps.json" <<JSON
   "about": "Write to the assistant, watch each step it takes, and say how it did."},
  {"name": "lab", "title": "Lab", "window": "Lab", "url": "$at:$DESKTOP_LAB_PORT/",
   "about": "What Morphogen is trying, what waits for your yes, and the system's map and settings."},
- {"name": "memory", "title": "$memory_title", "window": "Memory graph", "url": "$at:$COGNEE_UI_PORT/knowledge-graph",
-  "about": "$memory_about"},
  {"name": "graph", "title": "Graph", "window": "Graph", "url": "$at:$DESKTOP_GRAPH_PORT/",
-  "about": "$graph_about"}]
+  "about": "$graph_about"}$memory_app]
 JSON
-export VIEWSPACE_FRAME_SRC="$at:$DESKTOP_CHAT_PORT $at:$DESKTOP_LAB_PORT $at:$COGNEE_UI_PORT $at:$DESKTOP_GRAPH_PORT"
+export VIEWSPACE_FRAME_SRC="$at:$DESKTOP_CHAT_PORT $at:$DESKTOP_LAB_PORT $at:$DESKTOP_GRAPH_PORT $memory_frame"
 
 key=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')   # new at each start: the browser gets it with the page
 VIEWSPACE_ACCOUNTS="owner $(printf %s "$DESKTOP_PASSWORD" | caddy hash-password --algorithm bcrypt --bcrypt-cost 12)"

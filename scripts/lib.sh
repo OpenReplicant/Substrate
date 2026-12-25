@@ -27,9 +27,9 @@ ENGINE=$(setting CONTAINER_ENGINE podman)
 case "$ENGINE" in docker|podman) ;; *) echo "CONTAINER_ENGINE must be docker or podman, not '$ENGINE'" >&2; exit 1 ;; esac
 MORPHOGEN_ON=$(setting MORPHOGEN_ON container)
 case "$MORPHOGEN_ON" in container|host) ;; *) echo "MORPHOGEN_ON must be container or host, not '$MORPHOGEN_ON'" >&2; exit 1 ;; esac
-UNIT=substrate-morphogen.service   # Morphogen on the host: a unit of your own systemd
-MAINTAIN_UNIT=substrate-maintain.service   # `morphogen maintain`, always on the host: it needs git, gh and the author
 PROJECT=$(setting COMPOSE_PROJECT_NAME substrate)   # as compose names it, and its containers, network and volumes
+UNIT=$PROJECT-morphogen.service   # Morphogen on the host: a unit of your own systemd
+MAINTAIN_UNIT=$PROJECT-maintain.service   # `morphogen maintain`, always on the host: it needs git, gh and the author
 
 compose() {
   # one container at a time (S-269): Podman 4.9, creating several keep-id containers at once, gave some a user
@@ -90,6 +90,65 @@ public_folder() {   # FOLDER KEPT...
   printf '%s' "$_d"
 }
 
+# The embedder that the graph may ask (empty: none, and recall goes by words alone). The stack's own one runs only when
+# MEMORY_MODELS_DIR says where its model is
+embedder_url() {
+  _u=$(env_value GRAPHBOARD_EMBEDDER_URL)
+  [ "$_u" != http://embedder:8080/v1 ] || [ -n "$(env_value MEMORY_MODELS_DIR)" ] || _u=
+  printf '%s' "$_u"
+}
+
+# LOCAL_LLM_URL, a model server that is not ours: what is sent there is private, so only an address on this machine or a
+# private network is taken. Any other needs TRUSTED (LOCAL_LLM_URL_TRUST) to be its host, and https. A name is not looked
+# up, since what it points to can change: it counts as outside. Prints `here PORT`, `private` or `trusted`; else why not.
+llm_address() {   # URL TRUSTED
+  _no() { printf '%s\n' "$1"; return 1; }
+  case $1 in
+    *[[:space:]\"\'\\?#@]*) _no "holds a space, a quote, \\, ?, # or @: give the address alone, and a key in LOCAL_LLM_URL_KEY"; return 1 ;;
+    http://*|https://*) ;;
+    *) _no "does not start with http:// or https://"; return 1 ;;
+  esac
+  _a=${1#*://}; _a=${_a%%/*}
+  case $_a in
+    \[*\]|\[*\]:*) _h=${_a#\[}; _h=${_h%%\]*}; _p=${_a#*\]}; _p=${_p#:} ;;
+    *:*:*|*\[*|*\]*) _no "has an address that cannot be read (an IPv6 one goes in [ ])"; return 1 ;;
+    *:*) _h=${_a%:*}; _p=${_a##*:} ;;
+    *) _h=$_a; _p= ;;
+  esac
+  _h=$(printf %s "$_h" | tr 'A-Z' 'a-z')
+  [ -n "$_h" ] || { _no "names no host"; return 1; }
+  case $_p in *[!0-9]*) _no "has a port that is not a number"; return 1 ;; esac
+  _o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  _ip4=; ! printf %s "$_h" | grep -qxE "($_o\.){3}$_o" || _ip4=1
+  _here=
+  case $_h in localhost|::1|host.containers.internal|host.docker.internal) _here=1 ;; 127.*|0.0.0.0) _here=$_ip4 ;; esac
+  if [ -n "$_here" ]; then
+    case $1 in https://*) _no "is https on this machine: give the server's http:// address"; return 1 ;; esac
+    echo "here ${_p:-80}"; return 0
+  fi
+  case $_h in
+    10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) [ -z "$_ip4" ] || { echo private; return 0; } ;;
+    f[cd][0-9a-f][0-9a-f]:*) echo private; return 0 ;;
+  esac
+  [ "$(printf %s "$2" | tr 'A-Z' 'a-z')" = "$_h" ] ||
+    { _no "is not on this machine or a private network ($_h), and what you write would be sent there. If you trust it with that, set LOCAL_LLM_URL_TRUST=$_h"; return 1; }
+  case $1 in http://*) _no "is outside your network and not https"; return 1 ;; esac
+  echo trusted
+}
+
+# The gateway's configuration with its provider `local-llm` at another server: BASE is the address without /v1, MODEL what
+# that server calls the model. The names that deploy/recipes.json and the coder use for it stay, as the gateway's aliases.
+# No key is written: the file names the variable that holds it
+gateway_config() {   # BASE MODEL KEYED(true|false) NAME...
+  _base=$1 _model=$2 _keyed=$3; shift 3
+  jq --arg url "$_base" --arg model "$_model" --argjson keyed "$_keyed" --slurpfile recipes "$ROOT/deploy/recipes.json" \
+    '.providers["local-llm"] |= (.network_config.base_url = $url
+      | .keys[0].aliases = ([($recipes[0].classes[].models[]), $ARGS.positional[]
+          | select(startswith("local-llm/")) | ltrimstr("local-llm/") | {(.): $model}] | add)
+      | if $keyed then .keys[0].value = "env.LOCAL_LLM_URL_KEY" else . end)' \
+    "$ROOT/deploy/gateway/config.json" --args -- "$@"
+}
+
 # The graph's API, asked as its owner: PATH and a body in JSON. The key goes through a pipe, never on a command line.
 graph_api() {
   printf 'header = "Authorization: Bearer %s"\n' "$(env_value GRAPH_OWNER_KEY)" |
@@ -99,7 +158,7 @@ graph_api() {
 # Passages of BOARD get the vectors that recall finds likeness by, when there is an embedder: Graphboard's step `embed` works
 # only on the boards it may write to
 graph_embed() {
-  [ -z "$(env_value GRAPHBOARD_EMBEDDER_URL)" ] || graph_api access "{\"board\":\"$1\",\"principal\":\"embed\",\"level\":\"write\"}" >/dev/null
+  [ -z "$(embedder_url)" ] || graph_api access "{\"board\":\"$1\",\"principal\":\"embed\",\"level\":\"write\"}" >/dev/null
 }
 
 # The assistant in the graph (S-345), made once: an agent of its own that reads and writes the board `conversations` and

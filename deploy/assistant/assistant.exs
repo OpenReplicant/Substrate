@@ -35,7 +35,7 @@ at =
         web: "http://web:8080/mcp",
         collector: "http://collector:13133",
         # only compose's network reaches it (S-298); on the host its failures show in the gateway's requests
-        local_llm: ["http://local-llm:8080"],
+        local_llm: if(System.get_env("LOCAL_LLM_URL", "") == "", do: ["http://local-llm:8080"], else: []),
         public: "/public",
         pages: [port: 8097, bind: {0, 0, 0, 0}],
         questions: [port: 4322, bind: {0, 0, 0, 0}, dir: "/state/maintain"],
@@ -521,11 +521,12 @@ config :morphogen,
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
      %{intent: "the one way to a model, counted", kpis: %{}, endpoint: %{url: at.gateway}}},
-    {"cognee", Morphogen.Proxy.Templates.Cognee,
-     %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: at.cognee}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
      %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: at.collector}}}
-    | for {name, url} <- [{"graph", at.graph}], memory_in == name or office? do
+    | for {name, url} <- [{"cognee", at.cognee}], memory_in == "" or System.get_env("COGNEE_ON", "") == "on" do
+        {name, Morphogen.Proxy.Templates.Cognee, %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: url}}}
+      end ++
+      for {name, url} <- [{"graph", at.graph}], memory_in == name or office? do
         {name, Morphogen.Proxy.Templates.HTTP, %{intent: "what is known: the assistant's memory, the office", kpis: %{}, endpoint: %{url: url}}}
       end ++
       for url <- at.local_llm do

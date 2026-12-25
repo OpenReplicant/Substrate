@@ -273,4 +273,3 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   definition: deploy/compose.yaml
-  morphogen: {external: provides}
