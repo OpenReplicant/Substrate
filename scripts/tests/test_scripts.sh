@@ -25,6 +25,35 @@ printf '%s' 'a\n&"$b' | lib 'env_put MINE'
 same "a value is kept as it is, in its place" 'MINE=a\n&"$b' "$(sed -n 3p "$tmp/.env")"
 ! MORPHOGEN_ON=moon lib : 2>/dev/null || { echo "FAIL MORPHOGEN_ON=moon was taken" >&2; exit 1; }
 
+# a changed default follows only where the value was still the old one
+d="$tmp/def"; mkdir -p "$d/root/scripts" "$d/root/deploy"
+cp "$here/lib.sh" "$here/settings.sh" "$d/root/scripts/"; : > "$d/root/deploy/secrets.txt"
+filled() { SUBSTRATE_ENV_FILE="$d/.env" sh "$d/root/scripts/settings.sh" | sed '/^added /d'; }
+printf '%s\n' A=1 'B="old b"' C=c GONE=g API_KEY=k1 E= F=f > "$d/root/.env.example"
+printf '%s\n' '# mine' A=1 'B="my # b"' C=c GONE=g API_KEY=k1 E= 'MINE=kept' > "$d/.env"   # no F yet
+cp "$d/.env" "$d/before"
+printf '%s\n' A=2 'B="new b"' C=c GONE=g API_KEY=k2 E= F=f > "$d/root/.env.example"
+said=$(filled)
+same "the first run only lists" "$(printf '%s\n' 'A differs from the default, left as it is (default: 2)' \
+  'B differs from the default, left as it is (default: "new b")' 'API_KEY differs from the default, left as it is')" "$said"
+same "and changes nothing but what is new" "$(cat "$d/before"; echo F=f)" "$(cat "$d/.env")"
+same "a second run says nothing new of the same" "" "$(filled)"
+printf '%s\n' '# mine' A=2 'B="my # b"' C=c GONE=g API_KEY=k2 E= MINE=kept F=f > "$d/.env"; chmod 644 "$d/.env"
+printf '%s\n' A="x y 'z' \"q\" #h \\n &" 'B="newer b"' C= API_KEY=k3 E=on F=f > "$d/root/.env.example"
+said=$(filled)
+same "what is told" "$(printf '%s\n' "A follows the new default (default: x y 'z' \"q\" #h \\n &)" \
+  'B: the default changed, yours is kept (default: "newer b")' 'C follows the new default (default: empty)' \
+  'API_KEY: the default changed, yours is kept' 'E follows the new default (default: on)' \
+  "GONE is no longer a setting, left in $d/.env")" "$said"
+same "untouched values follow; chosen ones, secrets, comments and order stay" \
+  "$(printf '%s\n' '# mine' "A=x y 'z' \"q\" #h \\n &" 'B="my # b"' C= GONE=g API_KEY=k2 E=on MINE=kept F=f)" "$(cat "$d/.env")"
+same "still for you only" 600 "$(stat -c %a "$d/.env")"
+cp "$d/.env" "$d/before"
+same "told once" "" "$(filled)"
+cmp "$d/before" "$d/.env" || { echo "FAIL a second run changed .env" >&2; exit 1; }
+printf 'A=1' > "$d/.env"; filled > /dev/null
+same "a last line without its newline stays whole" A=1 "$(head -1 "$d/.env")"
+
 # the client: what it sends, and what it shows
 mkdir "$tmp/bin"
 cat > "$tmp/bin/curl" <<'STUB'

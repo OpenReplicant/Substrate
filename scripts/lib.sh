@@ -13,10 +13,10 @@ env_value() {
 }
 setting() { _s=$(env_value "$1"); printf '%s' "${_s:-$2}"; }   # NAME DEFAULT
 
-# set NAME in .env to the value on stdin, which is never an argument of a program
+# set NAME in .env to the value on stdin, which is never an argument of a program; `empty` as $2 lets it be nothing
 env_put() {
   _new=$(cat)
-  [ -n "$_new" ] || { echo "$0: no value for $1" >&2; return 1; }
+  [ -n "$_new" ] || [ "${2:-}" = empty ] || { echo "$0: no value for $1" >&2; return 1; }
   # the mode is set before anything is written: a folder's default ACL overrides umask
   ( : > "$ENV_FILE.new" && chmod 600 "$ENV_FILE.new" &&
     V=$_new awk -v n="$1" 'index($0, n "=") == 1 { if (!d) print n "=" ENVIRON["V"]; d = 1; next } { print }

@@ -1,15 +1,57 @@
 #!/bin/sh
-# .env from .env.example (settings added there since are appended), and each secret of deploy/secrets.txt that is missing
-# made once. scripts/up.sh runs it; safe to run again.
+# .env from .env.example (settings added there since are appended, and a changed default follows where yours was still the
+# old one), and each secret of deploy/secrets.txt that is missing made once. scripts/up.sh runs it; safe to run again.
 set -eu
 . "$(dirname "$0")/lib.sh"
 umask 077
 [ -f "$ENV_FILE" ] || { install -m 600 "$ROOT/.env.example" "$ENV_FILE"; echo "created $ENV_FILE"; }
 chmod 600 "$ENV_FILE"
 
+# A default that changed reaches .env only where the value there is still the old default. To tell that, the .env.example
+# that .env was last filled from is kept in .state/ beside it; without that copy nothing is changed, only listed.
+example=$ROOT/.env.example
+last=$(dirname "$ENV_FILE")/.state/$(basename "$ENV_FILE").defaults
+names() { sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$1"; }
+value() { sed -n "s/^$1=//p" "$2" | tail -1; }   # NAME FILE: as written, quotes and all
+has() { grep -q "^$1=" "$2"; }
+secret() { case $1 in *KEY*|*TOKEN*|*PASSWORD*|*SECRET*) ;; *) return 1 ;; esac; }
+# not echo: sh's takes a backslash in a value for its own
+tell() { printf '%s\n' "$*"; }
+# only the default is ever shown, never what is in .env
+default() { secret "$1" || printf ' (default: %s)' "${2:-empty}"; }
+
+for n in $(names "$example"); do
+  has "$n" "$ENV_FILE" || continue
+  new=$(value "$n" "$example"); mine=$(value "$n" "$ENV_FILE")
+  [ "$mine" != "$new" ] || continue
+  if [ ! -f "$last" ]; then
+    # a secret with no default is one that was made or given: there is nothing to say of it
+    { secret "$n" && [ -z "$new" ]; } || tell "$n differs from the default, left as it is$(default "$n" "$new")"
+    continue
+  fi
+  has "$n" "$last" || continue
+  old=$(value "$n" "$last")
+  [ "$old" != "$new" ] || continue
+  if [ "$mine" = "$old" ] && ! secret "$n"; then
+    printf %s "$new" | env_put "$n" empty
+    tell "$n follows the new default$(default "$n" "$new")"
+  else
+    tell "$n: the default changed, yours is kept$(default "$n" "$new")"
+  fi
+done
+if [ -f "$last" ]; then
+  for n in $(names "$last"); do
+    has "$n" "$example" || ! has "$n" "$ENV_FILE" || tell "$n is no longer a setting, left in $ENV_FILE"
+  done
+fi
+
+# a last line without its newline would take the first appended setting into its value
+[ -z "$(tail -c 1 "$ENV_FILE")" ] || echo >> "$ENV_FILE"
 grep -E '^[A-Z][A-Z0-9_]*=' "$ROOT/.env.example" | while IFS= read -r line; do
   grep -q "^${line%%=*}=" "$ENV_FILE" || { printf '%s\n' "$line" >> "$ENV_FILE"; echo "added ${line%%=*}"; }
 done
+( umask 022; mkdir -p "$(dirname "$last")" )
+cp "$example" "$last.new" && mv "$last.new" "$last"
 
 grep -E '^[A-Z]' "$ROOT/deploy/secrets.txt" | while read -r name kind _; do
   [ -z "$(env_value "$name")" ] || continue
