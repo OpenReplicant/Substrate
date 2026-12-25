@@ -20,4 +20,4 @@ graphboard:
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
-  checked: 70b666a3de0d0083610a6cce3e64eae753e385e2   # 2026-12-25, #12 (0.1.0): colours, and holes closed in the Caddyfile
+  checked: 752ddf099f10a458da19eb0a8c62a815bf5d074b   # 2026-12-25, #13: one bar on top, tiles at the edges

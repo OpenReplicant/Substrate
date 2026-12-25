@@ -12,13 +12,14 @@ them Bad (S-326). The assistant and `reader` think briefly before they answer (S
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with a window for the assistant, Morphogen's lab and the graph. A first
-visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
+page, with a window for each project, by its name: Cascode (the assistant), Morphogen (the lab) and Graphboard (the graph).
+The windows are tabs in the bar on top, beside Start; drag one by its tab, or float it and drop it at an edge, to have
+several in sight. A first visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
 in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and every window lets you in. Opened by its own address, the graph asks for `owner` and
 `GRAPH_OWNER_KEY`. A browser sends the cookies of these sign-ins to every program that listens on 127.0.0.1, whatever its port, so do not open
 a page of a program that you do not trust there while you are signed in.
 
-**The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
+**The assistant's page** is the window "Cascode", and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
 happens and the answer as it is written; one run as a tree, with the time and tokens of each step; and the decisions, with
 Good and Bad for each. Say something while it works and it stops and takes that instead (the page's "Interrupting" panel
@@ -82,7 +83,7 @@ conversation is private until a new one. The model outside gets the brief and re
 ## The graph
 
 [Graphboard](https://github.com/OpenReplicant/Graphboard) is the assistant's memory, and a graph of whatever else you load into it. Its page is the
-desktop's window "Graph", or http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_OWNER_KEY` from `.env`.
+desktop's window "Graphboard", or http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_OWNER_KEY` from `.env`.
 
     scripts/graph-load.sh        # reads pull requests, DECISIONS.md and the assistant's log into it; again for what is new
 
@@ -162,7 +163,7 @@ maintain:
   dir: .state/maintain
 ```
 
-**The lab** is a window of the desktop, or http://127.0.0.1:4322 (`PAGE_PORT`; any name, and `DESKTOP_PASSWORD`): the system's map, what runs now and how it is, every
+**The lab** is the desktop's window "Morphogen", or http://127.0.0.1:4322 (`PAGE_PORT`; any name, and `DESKTOP_PASSWORD`): the system's map, what runs now and how it is, every
 setting that may change, what is in trial, what waits for your yes, what was tried and what came of it. It only shows. `scripts/logs.sh maintain` has the log. So far two parts can be improved this way: the reader (its words in
 `deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
 each setting may go is in `catalog/assistant.yaml`.
