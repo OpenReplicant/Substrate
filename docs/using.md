@@ -14,8 +14,8 @@ they otherwise would (S-325).
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
 page, with a window for the assistant, Morphogen's lab, the graph, and Cognee when it runs. A first
 visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
-in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and the assistant and the lab let you in. The graph asks once more, for `owner` and
-`GRAPH_OWNER_KEY`, and then for 30 days no more.
+in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and every window lets you in. Opened by its own address, the graph asks for `owner` and
+`GRAPH_OWNER_KEY`.
 
 **The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
