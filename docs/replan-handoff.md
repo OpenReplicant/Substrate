@@ -125,9 +125,8 @@ catalog of options.
    the check on operators in use; `morphogen.system` in `repos.yaml` is there since S-344. Measure it in a
    scratch copy first. The next question: the reader's first search done for it, with the brief, so that it starts with what was found and saves a call
    (Cascode refuses `:remind` to a sub-agent in place today); then passages found by small models as its head start. Then the test at the end of `the-whole.md`.
-1. **Morphogen, reshaped before the pilot** (Pete: "morphogen is probably the fast path to income"; "it needs to be built
-   out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
-   first, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.
+1. **Morphogen, reshaped before the pilot** (Pete: "it needs to be built out or reshaped more before that run"): the
+   brief's decisions first (builder agents, where the map lives, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.
 2. **A spec in, a system out** (Pete, 2026-12-20), with Pete's next project as the pilot: Morphogen checks the spec, asks what
    it leaves out (goals that can be measured, limits, roles, interfaces, examples, open decisions), maps it into the graph, and
    has it built through a coding harness, Claude Code first (Pete trusts the latest Opus and Sonnet for this). Waiting for
