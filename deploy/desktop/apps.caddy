@@ -3,25 +3,6 @@
 import app chat {$DESKTOP_CHAT_PORT} 127.0.0.1:{$ASSISTANT_PORT}
 # Morphogen's lab, with the same sign-in
 import app lab {$DESKTOP_LAB_PORT} 127.0.0.1:{$PAGE_PORT}
-import app memory {$COGNEE_UI_PORT} unix//tmp/memory.sock
 # Graphboard as it is: Caddy keeps the Host header and passes the websocket at /live, which its page needs. It takes the
 # owner's key that start.sh gives and opens a session with it; without the desktop's sign-in it asks for its own (S-346)
 import app graph {$DESKTOP_GRAPH_PORT} 127.0.0.1:{$GRAPH_PORT}
-
-# Cognee's page and its API on one address, so that the page's calls are let in as it is. Viewspace gives a window's
-# credential as `Authorization`; Cognee takes its key in `X-Api-Key`. Without one, Cognee's own sign-in is left.
-http:// {
-	bind unix//tmp/memory.sock
-	# Cognee down: the outer handle_errors does not see this site's 502, so it is said here
-	handle_errors 502 503 504 {
-		respond "Memory cannot be opened: Cognee does not answer. It may be stopped or still starting. Close this window and open it again." {err.status_code}
-	}
-	@key header_regexp key Authorization "^Bearer (.+)$"
-	request_header @key X-Api-Key {re.key.1}
-	request_header @key -Authorization
-	@api path /api/v1/* /health
-	reverse_proxy @api 127.0.0.1:{$COGNEE_PORT} {
-		flush_interval -1
-	}
-	reverse_proxy 127.0.0.1:{$COGNEE_UI_INNER_PORT}
-}

@@ -22,19 +22,12 @@ else no "install $ENGINE (or set CONTAINER_ENGINE in $ENV_FILE to the one you ha
 for n in git curl jq; do command -v "$n" >/dev/null || no "install $n"; done
 
 llm=$(env_value LOCAL_LLM_URL)
-memory=$(env_value ASSISTANT_MEMORY)
 office=$(env_value OFFICE_DIR)
-case "$memory" in graph|'') ;; *) no "ASSISTANT_MEMORY must be graph or empty" ;; esac
-case "$(env_value COGNEE_KEEP)" in on|'') ;; *) no "COGNEE_KEEP must be on or empty" ;; esac
-cognee=; [ -n "$memory" ] && [ "$(env_value COGNEE_KEEP)" != on ] || cognee=on
 decider=; llama=
 for s in "$@"; do
-  case $s in decider) decider=on ;; cognee) cognee=on ;; esac
+  case $s in decider) decider=on ;; esac
 done
-graph=; { [ "$memory" != graph ] && [ -z "$office" ]; } || graph=on
-case " $* " in *" graph "*) graph=on ;; esac
-embedder=$cognee
-[ -z "$graph" ] || [ "$(embedder_url)" != http://embedder:8080/v1 ] || embedder=on
+embedder=; [ "$(embedder_url)" != http://embedder:8080/v1 ] || embedder=on
 
 # the chat model: a server elsewhere, or llama.cpp here
 here=
@@ -76,20 +69,16 @@ else
   elif [ ! -f "$models/$file" ]; then no "no model at $models/$file (LOCAL_LLM_MODELS_DIR, LOCAL_LLM_MODEL)"; fi
 fi
 
-# the models of the memory
-models=$(env_value MEMORY_MODELS_DIR)
-if [ -n "$cognee" ] && [ -z "$models" ]; then
-  no "Cognee needs MEMORY_MODELS_DIR; or set ASSISTANT_MEMORY=graph, which needs no model"
-elif [ -n "$embedder" ]; then
+# the embedder's model
+if [ -n "$embedder" ]; then
+  models=$(env_value MEMORY_MODELS_DIR)
   file=$(setting EMBEDDER_MODEL qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf)
   [ -f "$models/$file" ] || no "no embedder at $models/$file (EMBEDDER_MODEL); or empty MEMORY_MODELS_DIR and the graph finds by words"
-  file=$(setting EXTRACTOR_MODEL nuextract-2.0-2b/NuExtract-2.0-2B-Q8_0.gguf)
-  [ -z "$cognee" ] || [ -f "$models/$file" ] || no "no extractor at $models/$file (EXTRACTOR_MODEL)"
 fi
 # the GPU, only when a service that starts uses it
 if [ -n "$llama$decider$embedder" ]; then
   if [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia0" ] || [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia-uvm" ]; then
-    no "no NVIDIA GPU here (/dev/nvidia0, /dev/nvidia-uvm; \`nvidia-smi\` makes them). Without one: set LOCAL_LLM_URL, and leave MEMORY_MODELS_DIR empty with ASSISTANT_MEMORY=graph"
+    no "no NVIDIA GPU here (/dev/nvidia0, /dev/nvidia-uvm; \`nvidia-smi\` makes them). Without one: set LOCAL_LLM_URL, and leave MEMORY_MODELS_DIR empty"
   fi
   lib=$(setting NVIDIA_LIB_DIR /usr/lib/x86_64-linux-gnu)
   for n in libcuda.so.1 libnvidia-ml.so.1 libnvidia-ptxjitcompiler.so.1; do
@@ -107,11 +96,8 @@ fi
 [ "$MORPHOGEN_ON" != host ] || command -v systemctl >/dev/null || no "MORPHOGEN_ON=host needs systemd; set MORPHOGEN_ON=container"
 [ -z "$office" ] || [ -d "$office" ] || no "OFFICE_DIR is not a folder: $office"
 case "$(env_value ASSISTANT_WEB)" in on|'') ;; *) no "ASSISTANT_WEB must be on or empty" ;; esac
-[ "$(env_value ASSISTANT_NOTES)" != on ] || [ "$memory" = graph ] || no "ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph"
 
-data="$HOME/.local/share/substrate"
-COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
-ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
+ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")")
 
 # open look-ups: off unless ASSISTANT_OUTSIDE names a model. Its folder is mounted, or handed on, only then
 public=
@@ -127,7 +113,7 @@ for w in $outside; do
   esac
 done
 if [ -n "$outside" ]; then
-  public=$(public_folder "$(env_value ASSISTANT_PUBLIC_DIR)" "$ASSISTANT_HOME" "$COGNEE_HOME" "$office" 2>&1) || { no "${public#*: }"; public=; }
+  public=$(public_folder "$(env_value ASSISTANT_PUBLIC_DIR)" "$ASSISTANT_HOME" "$office" 2>&1) || { no "${public#*: }"; public=; }
 fi
 export ASSISTANT_PUBLIC_DIR="$public"
 if [ "$claude" = on ]; then
@@ -158,12 +144,7 @@ if [ -n "$engine_ok" ] && command -v ss >/dev/null; then
   taken desktop DESKTOP_CHAT_PORT 8111
   taken desktop DESKTOP_LAB_PORT 8112
   taken desktop DESKTOP_GRAPH_PORT 8121
-  taken desktop COGNEE_UI_PORT 8807
-  [ -z "$graph" ] || taken graph GRAPH_PORT 8120
-  if [ -n "$cognee" ]; then
-    taken cognee COGNEE_PORT 8096
-    taken cognee-ui COGNEE_UI_INNER_PORT 8808
-  fi
+  taken graph GRAPH_PORT 8120
   [ "$(env_value ASSISTANT_WEB)" != on ] || taken web WEB_PORT 8098
   if [ "$MORPHOGEN_ON" = host ]; then
     taken collector COLLECTOR_PORT 13133
@@ -175,16 +156,14 @@ fi
 # what compose is given by name: the folders, and the images built here, each named by all that goes into it (a pin and the
 # files in deploy/, or for Morphogen's and the graph's, which are built from their own repositories, the pin)
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
-mkdir -p "$COGNEE_HOME/system" "$COGNEE_HOME/data" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public"
-chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
-COGNEE_REF=$(part_field cognee checked)
+mkdir -p "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public"
+chmod 700 "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
 graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
-COGNEE_IMAGE=$(image cognee "$COGNEE_REF $GRAPHBOARD_REF") MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
+MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
 KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "")
-COGNEE_ON=$cognee
-export COGNEE_HOME ASSISTANT_HOME COGNEE_REF COGNEE_IMAGE MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE RELAY_IMAGE COGNEE_ON
+export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE RELAY_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; agent_files; } | sha256sum | cut -c1-12)
 export ASSISTANT_SUM
@@ -214,10 +193,8 @@ fi
 
 for n in graphboard cascode morphogen viewspace; do clone "$n"; done   # what the assistant's `read` tool reads
 
-[ "$memory" != graph ] || case " $* " in *" graph "*) ;; *) set -- "$@" graph ;; esac
 if [ -n "$office" ]; then
   OFFICE_DIR=$(realpath "$office"); export OFFICE_DIR
-  case " $* " in *" graph "*) ;; *) set -- "$@" graph ;; esac
 else
   compose --profile office rm -sf office >/dev/null 2>&1 || true   # off is off
 fi
@@ -230,8 +207,6 @@ esac
 [ -n "$llama" ] || compose --profile llama rm -sf local-llm local-llm-keep >/dev/null 2>&1 || true
 [ -z "$here" ] || set -- "$@" llm-here
 [ -n "$here" ] || compose --profile llm-here rm -sf llm-relay llm-relay-host >/dev/null 2>&1 || true
-[ -z "$cognee" ] || set -- "$@" cognee
-[ -n "$cognee" ] || compose --profile cognee rm -sf cognee cognee-ui extractor >/dev/null 2>&1 || true
 [ -z "$embedder" ] || set -- "$@" embedder
 [ -n "$embedder" ] || compose --profile embedder rm -sf embedder >/dev/null 2>&1 || true
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
@@ -259,15 +234,9 @@ else
   systemctl --user stop "$UNIT" 2>/dev/null || true
 fi
 
-# the assistant needs Cognee's key, and only a running Cognee gives one
-if [ -n "$cognee" ] && [ -z "$(env_value COGNEE_API_KEY)" ]; then
-  compose --profile cognee up -d --wait --no-recreate cognee
-  cognee_key "http://127.0.0.1:$(setting COGNEE_PORT 8096)" || { echo "$0: Cognee gave no key" >&2; exit 1; }
-  echo "made COGNEE_API_KEY"
-fi
-# and the graph's, when that is its memory or holds the office
-if [ -n "$memory$office" ] && [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
-  [ -n "$(compose --profile graph ps -q --status running graph)" ] || compose --profile graph up -d --wait --no-recreate graph
+# the assistant needs a key of its own for the graph, and only a running graph gives one
+if [ -z "$(env_value GRAPH_ASSISTANT_KEY)" ]; then
+  [ -n "$(compose ps -q --status running graph)" ] || compose up -d --wait --no-recreate graph
   graph_assistant || { echo "$0: the graph gave the assistant no key" >&2; exit 1; }
   echo "made GRAPH_ASSISTANT_KEY"
 fi
@@ -278,8 +247,8 @@ if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
 fi
 if [ "$MORPHOGEN_ON" = host ]; then
-  settings="PERSON PERSON_ABOUT CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
-    ASSISTANT_MEMORY ASSISTANT_NOTES COGNEE_ON GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
+  settings="PERSON PERSON_ABOUT CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
+    ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
   [ -z "$outside" ] || settings="$settings ASSISTANT_OUTSIDE ASSISTANT_PUBLIC_DIR ASSISTANT_NIM_MODEL"
   # both are node programs, which a unit of systemd does not find without PATH
   [ "$claude" != on ] || settings="$settings CLAUDE_ACP CLAUDE_CODE PATH"
@@ -334,6 +303,6 @@ else
 fi
 echo "the stack is up, Morphogen on the $MORPHOGEN_ON; scripts/down.sh stops it"
 [ "$MAINTAIN" != on ] || echo "morphogen maintain runs; its questions are at http://127.0.0.1:$(setting PAGE_PORT 4322) (any name, and DESKTOP_PASSWORD), its log is scripts/logs.sh maintain"
-[ -z "$(compose --profile graph ps -q --status running graph)" ] ||
+[ -z "$(compose ps -q --status running graph)" ] ||
   echo "the graph is at http://127.0.0.1:$(setting GRAPH_PORT 8120) (the key is GRAPH_OWNER_KEY in .env); scripts/graph-load.sh reads the projects into it"
 echo "the desktop is at http://127.0.0.1:$(setting DESKTOP_PORT 8100) (sign in as owner; the password is DESKTOP_PASSWORD in .env); scripts/assistant.sh is the terminal's"

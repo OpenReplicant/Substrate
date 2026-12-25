@@ -204,12 +204,3 @@ graph_office() {
   jq -c '.[] | {board: "office", expectation: .}' "$_f" |
     while IFS= read -r _e; do graph_api expectations "$_e" >/dev/null || exit 1; done
 }
-
-# Cognee's API key (S-250), made once: log in to Cognee at URL as its default user, ask for a key, keep it in .env.
-# The password, the token and the key go through pipes, never on a command line.
-cognee_key() {
-  _token=$(env_value COGNEE_PASSWORD | curl -sSf --data-urlencode username=default_user@example.com \
-    --data-urlencode password@- "$1/api/v1/auth/login" | jq -er .access_token) || return 1
-  printf 'header = "Authorization: Bearer %s"\n' "$_token" |
-    curl -sSf -K - --json '{"name":"substrate"}' "$1/api/v1/auth/api-keys" | jq -er .key | env_put COGNEE_API_KEY
-}

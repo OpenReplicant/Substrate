@@ -1,10 +1,10 @@
-# The graph (S-341): the two services Graphboard adds to the stack, beside Cognee. What is inside them is in Graphboard's
+# The graph (S-341): the two services Graphboard adds to the stack. What is inside them is in Graphboard's
 # own map (its catalog/parts.yaml).
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graph
-  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, the assistant's memory with ASSISTANT_MEMORY=graph (S-345).
+  description: Graphboard's server and page, compose service graph; our own graph of what is known, and the assistant's memory (S-345, S-366).
 spec:
   type: service
   lifecycle: experimental

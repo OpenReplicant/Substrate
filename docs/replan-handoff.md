@@ -43,19 +43,23 @@ Morphogen's release, in compose or on the host (`MORPHOGEN_ON`).
 - **The conversation and its pages** (S-332): `Cascode.Session`, read back from the ledger after a restart; `cascode_web` shows
   it (Chat, a run as a tree, Decisions) at `ASSISTANT_PORT`, signed in with `DESKTOP_PASSWORD`; `scripts/assistant.sh` is the
   terminal.
-- **Memory** (S-326): Cognee, with one plugin of ours, the extractor (S-339). What it holds near a message comes with the message (`remind`); answers are kept after five idle
-  minutes, less those marked Bad. Recall gives no score, so something always comes back; the reply says where from. Cognee's
-  conflict review is off (over six minutes a `remember` on the local model). Cognee asks nothing of the internet (S-334).
+- **Memory** (S-345, S-366): the graph's board `conversations`. What it holds near a message comes with the message (`remind`); answers are kept after five idle
+  minutes, less those marked Bad, and one marked later is forgotten. Recall gives no score, so something always comes back; the reply says where from. Cognee
+  was the memory until 2026-12-23: on the same questions it had the right exchange for 53 of 100, and the graph for 69. It is out of the stack since S-366.
+- **The lab** (S-356, S-359, S-363): Morphogen's pages, a window of the desktop: the questions and trials, the system's map with its settings and goals, and what runs now
+  (loops, containers, the five services it asks how they are, measures, the last changes).
+- **A starter** (S-360 to S-362): [starter.md](starter.md) says what ties the parts together and what is yours (`.env`, `agents/NAME.md`, your parts on the map). The chat
+  model may be any server that speaks OpenAI's API.
+- **The research hopper** (S-364): `morphogen research day`, off unless `research:` is set under `maintain:`. In its first run it read two papers for $0.44: eight claims, none of which a
+  part of this map may try, since they need other tools for the reader.
 - **The coder** (S-327): Qwen Code 0.30.6 in its own container, on a network with only the gateway, in clones of the
   repositories; local models only. Steps come back live, the patch with git; `scripts/changes.sh N` shows it and makes a
   branch after a yes. Slow: 3 to 14 minutes a job.
 - **The web** (S-328): `mcp-searxng` and SearXNG in the profile `web`, off until `ASSISTANT_WEB=on`; only the `researcher` has
   it, and a private run never gets a tool marked `sends`.
-- **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat, Cognee's own page and the graph's; it opens with the chat beside
+- **The desktop** (S-329): Viewspace's page behind stock Caddy at `DESKTOP_PORT`, with the chat, the lab and the graph; it opens with the chat beside
   what holds the memory (S-346).
-- **The graph** (S-341): Graphboard on Postgres (`graph`, `graph-db`), beside Cognee; `scripts/up.sh graph`, then
-  `scripts/graph-load.sh`. It can be the assistant's memory (`ASSISTANT_MEMORY=graph`, S-345), and found more than Cognee on the same questions: with a
-  message, the right exchange for 69 of 100 against 53. Pete switched this machine on 2026-12-23; the default is still Cognee.
+- **The graph** (S-341): Graphboard on Postgres (`graph`, `graph-db`), always there; `scripts/graph-load.sh` reads pull requests, decisions and the log into it.
 - **Questions** (S-348): `questions/NAME.yaml`, what is broken or unclear, the answers that could be right and the trial that tells, kept with Morphogen's
   `morphogen/questions.py` (#168). The slow first answer came from memory that other programs took; the service `local-llm-keep` reads the model back (S-350).
 - **The assistant as the research loop's subject** (S-349): its roles are in `catalog/roles.yaml`, what is looked for in papers in `research/watch.yaml`, what
@@ -120,7 +124,7 @@ catalog of options.
    out or reshaped more before that run"): the brief's decisions first (builder agents, where the map lives, what is sold
    first, the pilot), then its order of work, beginning with taking in a spec and asking about what it leaves out.
 2. **A spec in, a system out** (Pete, 2026-12-20), with Pete's next project as the pilot: Morphogen checks the spec, asks what
-   it leaves out (goals that can be measured, limits, roles, interfaces, examples, open decisions), maps it into Cognee, and
+   it leaves out (goals that can be measured, limits, roles, interfaces, examples, open decisions), maps it into the graph, and
    has it built through a coding harness, Claude Code first (Pete trusts the latest Opus and Sonnet for this). Waiting for
    Pete's spec.
 3. **Rollback of what Cascode learns live** (S-335, designed, not built). The quick levels are taught answers as they
@@ -137,7 +141,7 @@ catalog of options.
    interrupted; time; tokens; the coder's exit status and tests), and each decision's policy version, what each level offered
    and with what confidence; then calibrate one threshold with them.
    A person gates changes, never single decisions, through a short digest with provenance (the design note, section 8),
-   so as not to tire him.
+   so as not to tire them.
 5. **Looking back** (Pete, 2026-12-20): when the assistant is idle, a run in place looks at the decisions since its last look,
    with what the decision model said in the shadow, and labels them (as `system2`, below Pete's word, never a score of its own
    answer); a new message interrupts it. This replaces sorting first, which was removed in S-332.
@@ -148,7 +152,7 @@ Later, as Pete wants them: privacy as a setting (S-324); voice in the same page;
 in; the prompt tuned by Morphogen; the Erlang against Elixir benchmark (same problems, same hidden tests, after step 9); a
 code graph for the coder (`codebase-memory-mcp`, then `CodeGraph`); `"mainContent" => true` for `web_fetch` when
 `mcp-searxng` releases that option; Runic when a feature needs it; other machines (an always-on VPS as the hub, this GPU as a
-worker, Kaggle for batches); Cognee's skills.
+worker, Kaggle for batches).
 
 ## Open questions
 

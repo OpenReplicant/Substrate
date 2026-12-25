@@ -22,7 +22,7 @@ event -> what it brings to mind -> decide or do -> what came of it -> learn --+
 | Fast answers: rules, small models, a decision model | Cascode, skills and operators | built; the assistant uses none yet |
 | Deliberation: a language model, or a harness over ACP | Cascode, System 2 | built |
 | Acting: tools and sub-agents | Cascode; the coder in its container | built |
-| Long-term memory: a graph of what was said and found | Cognee, with Graphboard's extractor | built |
+| Long-term memory: a graph of what was said and found | Graphboard | built |
 | **The picture of now** (working memory) | Cascode, `Cascode.Now` | built, and off in the assistant |
 | **What comes to mind** (activation) | `Cascode.Now`: what an event names lights up, and some of it spreads; else fixed triggers, and memory near a message | built, and off in the assistant |
 | What came of it, and how good that was (fitness) | outcomes in Cascode's ledger; nothing reads them | half built |

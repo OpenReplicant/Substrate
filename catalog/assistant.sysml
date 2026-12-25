@@ -111,12 +111,8 @@ package Assistant {
         variation part memory : Memory {
             doc /* what comes with a message without asking, and where answers are kept */
             @SetIn { place = "deploy/assistant/assistant.exs"; alone = false; }
-            variant part cognee {
-                @Evidence { source = "S-326; recall gives no score"; }
-                attribute redefines passagesWithMessage = 3; attribute redefines passagesRecalled = 8;
-            }
             variant part graphboard {
-                @Evidence { source = "S-345; ASSISTANT_MEMORY=graph; with a message the right exchange for 69 of 100 questions, Cognee 53"; }
+                @Evidence { source = "S-345, S-366; with a message the right exchange for 69 of 100 questions; Cognee, which it replaced, 53"; }
                 attribute redefines passagesWithMessage = 4; attribute redefines passagesRecalled = 10;
             }
         }
@@ -229,7 +225,7 @@ package Assistant {
             part redefines reader { part redefines prompt = prompt::current; }
             part redefines web = web::off;
         }
-        part redefines memory = memory::cognee;
+        part redefines memory = memory::graphboard;
         part redefines coder = coder::qwenCode;
         part redefines chatModel = chatModel::qwen4_35b_a3b;
         part redefines modelServer default = modelServer::besideDecider;

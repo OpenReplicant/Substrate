@@ -1,5 +1,5 @@
 #!/bin/sh
-# Reads sources into the running graph (`scripts/up.sh graph`), over its API: the merged pull requests of this repository
+# Reads sources into the running graph, over its API: the merged pull requests of this repository
 # and of those in repos/, DECISIONS.md, and the assistant's ledger, which is private and goes to a board of its own
 # (conversations; the rest to projects). Read again as often as you like: only what is new changes anything. A clone in
 # repos/ is read as it is: `git -C repos/NAME pull` first for what was merged since.
@@ -15,7 +15,7 @@ die() { echo "$0: $*" >&2; exit 1; }
 [ $# -gt 0 ] || set -- repos decisions log
 for what; do case $what in repos|decisions|log) ;; *) die "repos, decisions or log, not '$what'" ;; esac; done
 graph_images
-[ -n "$(compose --profile graph ps -q --status running graph)" ] || die "the graph is not running; scripts/up.sh graph"
+[ -n "$(compose ps -q --status running graph)" ] || die "the graph is not running; scripts/up.sh"
 
 url=http://graph:8120
 calls= mounts= boards=
@@ -41,8 +41,7 @@ for what; do
       call decisions /src/DECISIONS.md substrate https://github.com/OpenReplicant/Substrate/blob/main/DECISIONS.md
       boards="$boards projects" ;;
     log)
-      cognee=$(realpath -m "$(setting COGNEE_HOME "$HOME/.local/share/substrate/cognee")")   # as scripts/up.sh has them
-      ledger=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$cognee")/assistant")")/assistant.jsonl
+      ledger=$(realpath -m "$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")")/assistant.jsonl
       if [ -f "$ledger" ]; then
         mount "$ledger" /src/assistant.jsonl
         PERSON_NAME=$(person_name); export PERSON_NAME

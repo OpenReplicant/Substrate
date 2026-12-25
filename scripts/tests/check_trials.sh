@@ -60,7 +60,7 @@ answer 600 10 4000 done
 answer 700 10 8000 interrupted reader
 jq -nc '{seq: 800, at: "2026-01-08T10:00:00Z", entry: {kind: "run", class: "quick answer"}}, {seq: 890, at: "2026-01-08T10:00:00Z", entry: {kind: "run_end", run: 800, reason: "done", ms: 2000}}' \
   >> "$u/data/assistant.jsonl"           # of an assistant from before this one
-live() { ( unset COGNEE_HOME; SUBSTRATE_ENV_FILE="$u/none" ASSISTANT_HOME="$u/data" sh "$u/scripts/live.sh" "$1" "$two" 7 ); }
+live() { ( SUBSTRATE_ENV_FILE="$u/none" ASSISTANT_HOME="$u/data" sh "$u/scripts/live.sh" "$1" "$two" 7 ); }
 same "the reader's: the whole answer, not the reader's second of it" '[{"200":6},{"500":5}]' "$(live assistant-reader | jq -c '[.before.cases, .after.cases]')"
 same "the hand-over's: those too that nobody else worked on" '[{"200":6,"300":1},{"500":5,"600":2}]' "$(live assistant-handover | jq -c '[.before.cases, .after.cases]')"
 same "it says what it measured, and which way is better" "lower true" "$(live assistant-reader | jq -r '"\(.better) \(.measure | length > 0)"')"

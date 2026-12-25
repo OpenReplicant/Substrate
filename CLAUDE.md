@@ -1,8 +1,8 @@
 # Substrate
 
 A compose file and configuration: the first demo of Cascode (the agent loop, the core) and Morphogen (which supervises and
-watches the loops, and later judges and grows them), with a model gateway, local models and Cognee as the memory (S-312,
-S-322). It runs one assistant; `deploy/assistant/assistant.exs` is its configuration. Read `README.md`,
+watches the loops, and later judges and grows them), with a model gateway, local models and Graphboard as the memory (S-312,
+S-366). It runs one assistant; `deploy/assistant/assistant.exs` is its configuration. Read `README.md`,
 `docs/replan-handoff.md` (where the build stands), then the last rows of `DECISIONS.md` (append-only; add a row for every
 default you set, with the owner's words).
 

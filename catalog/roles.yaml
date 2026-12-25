@@ -42,3 +42,17 @@ apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata: {name: gtx-1070, description: 'The GPU: 8 GB, Pascal; beside it 8 cores and 32 GB of RAM.'}
 spec: {type: hardware, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: memory
+  description: 'The role: keep what was said and found, and bring back what bears on a message. Now the graph, which finds by words, names and likeness.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cheap-answers
+  description: 'The role: answer or decide without the chat model, and abstain when unsure. Nothing fills it in the assistant yet; Cascode has a cache, rules, cases and skills.'
+spec: {type: role, lifecycle: experimental, owner: group:default/openreplicant, system: substrate}

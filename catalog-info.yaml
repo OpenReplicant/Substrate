@@ -59,55 +59,19 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: extractor
-  description: NuExtract on llama.cpp, compose service extractor; Cognee's graph extraction; runs with Cognee.
-spec:
-  type: service
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
   name: embedder
-  description: Qwen3 embedding on llama.cpp, compose service embedder; the vectors of the graph and of Cognee, when MEMORY_MODELS_DIR is set.
+  description: Qwen3 embedding on llama.cpp, compose service embedder; the vectors of the graph, when MEMORY_MODELS_DIR is set.
 spec:
   type: service
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
-  name: cognee
-  description: Cognee, a memory engine with graphboard's extractor, compose service cognee; runs with ASSISTANT_MEMORY empty or COGNEE_KEEP=on.
-spec:
-  type: service
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  providesApis: [cognee-memory]
-  dependsOn: [component:extractor, component:embedder, component:graphboard]
----
-apiVersion: backstage.io/v1alpha1
-kind: Component
-metadata:
-  name: cognee-ui
-  description: Cognee's own web page, compose service cognee-ui.
-spec:
-  type: website
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  dependsOn: [component:cognee]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graphboard
-  description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml), and its extractor (graphboard_cognee) runs inside cognee.
+  description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml).
 spec:
   type: library
   lifecycle: experimental
@@ -124,7 +88,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
-  dependsOn: [component:gateway, component:cognee]
+  dependsOn: [component:gateway, component:graph]
   consumesApis: [openai-chat]
 ---
 apiVersion: backstage.io/v1alpha1

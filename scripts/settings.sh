@@ -20,6 +20,15 @@ tell() { printf '%s\n' "$*"; }
 # only the default is ever shown, never what is in .env
 default() { secret "$1" || printf ' (default: %s)' "${2:-empty}"; }
 
+# until S-366 the assistant's ledger was beside Cognee's data, where that was, and Cognee could be its memory
+if was=$(env_value COGNEE_HOME) && [ -n "$was" ] && [ -z "$(env_value ASSISTANT_HOME)" ]; then
+  printf %s "$(dirname "$(realpath -m "$was")")/assistant" | env_put ASSISTANT_HOME
+  tell "ASSISTANT_HOME says where the assistant's ledger is, which COGNEE_HOME did"
+fi
+if [ -n "$(env_value COGNEE_API_KEY)" ] && [ "$(env_value ASSISTANT_MEMORY)" != graph ]; then
+  tell "the memory is the graph now, and Cognee is gone: once this runs, \`scripts/graph-load.sh log\` puts there what was said until now. Cognee's data stays on your disk"
+fi
+
 for n in $(names "$example"); do
   has "$n" "$ENV_FILE" || continue
   new=$(value "$n" "$example"); mine=$(value "$n" "$ENV_FILE")
@@ -50,12 +59,6 @@ fi
 [ -z "$(tail -c 1 "$ENV_FILE")" ] || echo >> "$ENV_FILE"
 grep -E '^[A-Z][A-Z0-9_]*=' "$ROOT/.env.example" | while IFS= read -r line; do
   grep -q "^${line%%=*}=" "$ENV_FILE" && continue
-  # an .env from before these settings goes on as it did: the memory stays Cognee where it was, and a Cognee that has been
-  # run stays running beside the graph
-  case ${line%%=*} in
-    ASSISTANT_MEMORY) line=ASSISTANT_MEMORY= ;;
-    COGNEE_KEEP) [ -z "$(env_value COGNEE_API_KEY)" ] || line=COGNEE_KEEP=on ;;
-  esac
   printf '%s\n' "$line" >> "$ENV_FILE"; echo "added ${line%%=*}"
 done
 ( umask 022; mkdir -p "$(dirname "$last")" )

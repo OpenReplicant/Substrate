@@ -77,7 +77,7 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
-  consumesApis: [openai-chat, cognee-memory]
+  consumesApis: [openai-chat, graph-api]
   morphogen:
     change:
     - deploy/assistant/reader.md
@@ -110,7 +110,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What Cognee, or the graph with ASSISTANT_MEMORY=graph, holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
+  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"
@@ -121,14 +121,12 @@ spec:
   lifecycle: experimental
   owner: group:default/openreplicant
   subcomponentOf: component:assistant
-  consumesApis: [cognee-memory, graph-api]
+  consumesApis: [graph-api]
   morphogen:
     change:
     # passages that come with each message, asked for or not. Four fill 4,000 characters, ten 8,000 (S-345), the most that remind_chars may be
-    - "deploy/assistant/settings.json:memory.cognee.remind in 1..10"
     - "deploy/assistant/settings.json:memory.graph.remind in 1..10"
     # passages that the reader's `recall` gives. Ten fill 8,000 characters (S-345), and more than twenty would not fit into the most of reader.result_chars
-    - "deploy/assistant/settings.json:memory.cognee.recall in 1..20"
     - "deploy/assistant/settings.json:memory.graph.recall in 1..20"
     # of what comes with a message, what the model sees: 205 tokens, some 700 characters, are a second of each answer. 8,000 is as much as a tool's result
     - "deploy/recipes.json:classes.assistant.remind_chars in 500..8000"
@@ -212,18 +210,6 @@ spec:
   system: substrate
   definition: Cascode, web/lib/cascode_web/api.ex
   morphogen: {external: consumes}
----
-apiVersion: backstage.io/v1alpha1
-kind: API
-metadata:
-  name: cognee-memory
-  description: Cognee's /api/v1/recall and /api/v1/remember.
-spec:
-  type: http
-  lifecycle: experimental
-  owner: group:default/openreplicant
-  system: substrate
-  definition: Cascode, lib/cascode/system2/cognee.ex
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API

@@ -80,12 +80,9 @@ small one that fits on the GPU, `LOCAL_LLM_ARGS=--jinja -ngl 99 -c 32768` is a s
 
 ## The memory
 
-A new install remembers in the graph (`ASSISTANT_MEMORY=graph`), which finds by words and names and needs no model. To also
+The assistant remembers in the graph, which finds by words and names and needs no model. To also
 find by likeness, set `MEMORY_MODELS_DIR` to a folder with the embedder's model,
 `qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf` (0.64 GB). It runs on llama.cpp's GPU image, so it needs an NVIDIA GPU.
-
-Cognee, the other memory engine, runs only with `ASSISTANT_MEMORY=` (empty) or `COGNEE_KEEP=on`. It needs the GPU,
-`MEMORY_MODELS_DIR` with the embedder's and the extractor's models, and about 6.4 GB more of images.
 
 ## Disk and time
 
@@ -97,7 +94,6 @@ Sizes of the images as Podman lists them here, unpacked:
 | relays | server on this machine | small (Alpine with socat) |
 | llama.cpp with CUDA | model on this machine | 4.4 GB |
 | llama.cpp with CUDA, a second version | embedder | 4.4 GB |
-| Cognee, its page | Cognee | 2 GB |
 | web search (`ASSISTANT_WEB=on`) | | 0.5 GB |
 
 Building needs more while it runs: base images and build caches, not measured. The source clones in `repos/` were 20 MB.
@@ -110,8 +106,8 @@ and the desktop. With those images already built, a new copy with a model server
     git pull
     scripts/up.sh
 
-New settings are added to your `.env`, each named as it is added. A value you set is not changed. An `.env` from before the
-graph was the default keeps its memory as it was, and keeps Cognee running if it ran. After a change to
+New settings are added to your `.env`, each named as it is added. A value you set is not changed. If Cognee was the
+memory until now, it says how what was said gets into the graph. After a change to
 `deploy/gateway/config.json`, `deploy/searxng/` or a collector's file, run `scripts/down.sh` first.
 
 ## Stopping
@@ -129,10 +125,9 @@ This cannot be undone. To keep a copy first: `scripts/backup.sh FOLDER` (after `
 
 Then delete:
 
-- `~/.local/share/substrate/assistant` and `~/.local/share/substrate/cognee` (or the folders you named in `ASSISTANT_HOME`
-  and `COGNEE_HOME`): the assistant's ledger and Cognee's data;
+- `~/.local/share/substrate/assistant` (or the folder you named in `ASSISTANT_HOME`): the assistant's ledger;
 - the repository's folder, which holds `.env`, `.state/` and `repos/`;
 - if you want them gone, your model files and the downloaded images (`podman images`: bifrost, llama.cpp,
-  opentelemetry-collector, alpine, caddy, and cognee-ui or searxng if they ran).
+  opentelemetry-collector, alpine, caddy, and searxng if it ran).
 
 With Docker, write `docker` for `podman`.

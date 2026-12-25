@@ -33,7 +33,7 @@ say "llama.cpp unpacked, the driver is in $driver"
 # the assistant's image, the frozen files and the questions: a private dataset (push.sh)
 data=$(dirname "$(find /kaggle/input -name lookup.bin | head -1)")
 tar -xzf "$data/morphogen-image.bin" -C image; mkdir -p home; tar -xzf "$data/lookup.bin" -C home
-echo '127.0.0.1 localhost gateway local-llm cognee graph collector' > image/etc/hosts; : > image/etc/resolv.conf
+echo '127.0.0.1 localhost gateway local-llm graph collector' > image/etc/hosts; : > image/etc/resolv.conf
 git clone -q https://github.com/OpenReplicant/Substrate; git -C Substrate checkout -q "$commit"
 git clone -q https://github.com/OpenReplicant/Morphogen; git -C Morphogen checkout -q "$morphogen"
 wait $one; wait $two; say "model fetched and checked"

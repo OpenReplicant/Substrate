@@ -6,8 +6,7 @@
 #   scripts/changes.sh N        # show the one in ledger entry N, and ask
 set -eu
 . "$(dirname "$0")/lib.sh"
-home=$(realpath -m "$(setting COGNEE_HOME "$HOME/.local/share/substrate/cognee")")
-ledger="$(setting ASSISTANT_HOME "$(dirname "$home")/assistant")/assistant.jsonl"
+ledger="$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")/assistant.jsonl"
 [ -s "$ledger" ] || { echo "$0: no ledger at $ledger" >&2; exit 1; }
 
 if [ $# = 0 ]; then

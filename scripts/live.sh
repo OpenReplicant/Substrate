@@ -30,7 +30,7 @@ $(jq -r '[.at, .commit, .as_committed] | @tsv' "$ROOT/.state/started.jsonl" 2>/d
 EOF
 [ -n "$since" ] || { echo '{"live": false}'; exit 0; }
 
-data=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$(realpath -m "$(setting COGNEE_HOME "$HOME/.local/share/substrate/cognee")")")/assistant")")
+data=$(realpath -m "$(setting ASSISTANT_HOME "$HOME/.local/share/substrate/assistant")")
 [ -f "$data/assistant.jsonl" ] || { echo "$0: no ledger in $data" >&2; exit 1; }
 # one that was stopped, or broke off, says nothing about how long an answer takes; nor does one of the coder's or the researcher's, which take minutes
 jq -cn --arg since "$since" --argjson days "$days" --argjson all "$all" --arg which "$which" '($since | fromdate) as $s

@@ -6,8 +6,11 @@
 set -eu
 # A pattern of the form "X, and nowhere N", written \A(?:(?!N)[\s\S])*?X(?:(?!N)[\s\S])*\z, is asked as those two: as one it goes back and forth
 # so often on a long reply that jq gives up ("retry-limit-in-match"), and with it the whole score (S-353).
+# For the same reason a bounded gap, [\s\S]{0,100}, is asked as the shortest one, {0,100}?: jq's library gives up on some texts of 445 characters
+# with the longest, and whether there is a match is the same with both (S-366).
 jq -n --slurpfile key "$1" --slurpfile got "$2" --argjson slow "${LOOKUP_SLOW:-60}" '
   def has($r): . as $reply
+    | ($r | gsub("\\[\\\\s\\\\S\\]\\{(?<a>[0-9]+),(?<b>[0-9]+)\\}(?!\\?)"; "[\\s\\S]{\(.a),\(.b)}?")) as $r
     | ($r | capture("^\\\\A\\(\\?:\\(\\?!(?<n>.*)\\)\\[\\\\s\\\\S\\]\\)\\*\\?(?<x>.*)\\(\\?:\\(\\?!(?<m>.*)\\)\\[\\\\s\\\\S\\]\\)\\*\\\\z$") // null) as $p
     | if $p and $p.n == $p.m then ($reply | test($p.x; "i")) and ($reply | test($p.n; "i") | not) else test($r; "i") end;
   ($got | map({(.id): .}) | add // {}) as $got

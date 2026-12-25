@@ -30,7 +30,6 @@ at =
         workspace: "/workspace",
         coder: "/run/coder/acp.sock",
         gateway: "http://gateway:8080",
-        cognee: "http://cognee:8096",
         graph: "http://graph:8120",
         web: "http://web:8080/mcp",
         collector: "http://collector:13133",
@@ -49,7 +48,6 @@ at =
         workspace: root,
         coder: Path.join(root, ".state/coder/acp.sock"),
         gateway: here.("GATEWAY_PORT", 8090),
-        cognee: here.("COGNEE_PORT", 8096),
         graph: here.("GRAPH_PORT", 8120),
         web: here.("WEB_PORT", 8098) <> "/mcp",
         collector: here.("COLLECTOR_PORT", 13133),
@@ -109,21 +107,11 @@ gateway = [
   private_key: env.("ASSISTANT_PRIVATE_KEY")
 ]
 
-# its memory (S-345): Cognee, or the graph's board `conversations`. Both modules have the same functions. How many passages come with a
-# message, and how many `recall` gives, is in settings.json; how much of them the model sees is in recipes.json (`remind_chars`)
-memory_in = System.get_env("ASSISTANT_MEMORY", "")
-
-{store, memory} =
-  case memory_in do
-    "" ->
-      {Cascode.System2.Cognee, [url: at.cognee, dataset: "assistant", api_key: System.get_env("COGNEE_API_KEY")]}
-
-    "graph" ->
-      {Cascode.System2.Graphboard,
-       [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]}
-  end
-
-found = fn what -> [top_k: number.(["memory", if(memory_in == "", do: "cognee", else: memory_in), what])] end
+# its memory: the graph's board `conversations` (S-345, S-366). How many passages come with a message, and how many `recall` gives, is in
+# settings.json; how much of them the model sees is in recipes.json (`remind_chars`). Another memory is a module with these functions
+store = Cascode.System2.Graphboard
+memory = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]
+found = fn what -> [top_k: number.(["memory", "graph", what])] end
 
 # an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
 # reads the ledger with Graphboard's own number, which is the same
@@ -426,16 +414,12 @@ delegates =
   end)
 
 # only with it: labels, a profile under which what is open may leave (the private key and every private run stay local), and, in an open
-# conversation, reminders from the graph's public boards only (none from Cognee, which has no such word)
+# conversation, reminders from the graph's public boards only
 open_options =
   if outside == [] do
     []
   else
-    remind_open =
-      if memory_in == "graph",
-        do: store.remind(found.("remind") ++ [boards: ["projects"], visibility: ["public"]] ++ memory),
-        else: fn _ -> {:ok, ""} end
-
+    remind_open = store.remind(found.("remind") ++ [boards: ["projects"], visibility: ["public"]] ++ memory)
     [labels: true, profile: "open look-ups", remind_open: remind_open]
   end
 
@@ -494,7 +478,7 @@ version =
     do: File.read!(Path.join(at.deploy, name))
   )
   |> Kernel.++(Enum.map(agent_files, &File.read!/1))
-  |> Kernel.++([memory_in | outside])
+  |> Kernel.++(outside)
   |> Kernel.++([who, built])
   |> :erlang.md5()
   |> Base.encode16(case: :lower)
@@ -506,8 +490,6 @@ graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
 # notes about the person (S-351), when ASSISTANT_NOTES is on: once a conversation has been quiet, a loop of its own reads what they wrote
 # in it and may propose to remember something of them. Each waits for their yes on the graph's page. The one tool is `note about them` of the graph
 notes? = System.get_env("ASSISTANT_NOTES", "") == "on"
-
-(not notes? or memory_in == "graph") || raise "ASSISTANT_NOTES needs ASSISTANT_MEMORY=graph"
 
 note = %{
   name: "note",
@@ -665,14 +647,10 @@ config :morphogen,
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
      %{intent: "the one way to a model, counted", kpis: %{}, role: :health_check, endpoint: %{url: at.gateway}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
-     %{intent: "traces of the parts, to Morphogen", kpis: %{}, role: :health_check, endpoint: %{url: at.collector}}}
-    | for {name, url} <- [{"cognee", at.cognee}], memory_in == "" or System.get_env("COGNEE_ON", "") == "on" do
-        {name, Morphogen.Proxy.Templates.Cognee, %{intent: "the assistant's memory", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
-      end ++
-      for {name, url} <- [{"graph", at.graph}], memory_in == name or office? do
-        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "what is known: the assistant's memory, the office", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
-      end ++
-      for url <- at.local_llm do
+     %{intent: "traces of the parts, to Morphogen", kpis: %{}, role: :health_check, endpoint: %{url: at.collector}}},
+    {"graph", Morphogen.Proxy.Templates.HTTP,
+     %{intent: "what is known: the assistant's memory, the office", kpis: %{}, role: :health_check, endpoint: %{url: at.graph}}}
+    | for url <- at.local_llm do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
          %{intent: "the chat model on this machine", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end

@@ -8,7 +8,6 @@
     "places": 14
   },
   "memory": {
-    "cognee": {"remind": 3, "recall": 8},
     "graph": {"remind": 4, "recall": 10}
   }
 }

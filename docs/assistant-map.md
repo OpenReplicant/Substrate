@@ -25,7 +25,7 @@ A star is what runs on this machine. "Alone" is whether it can be changed withou
 | Which tools wait for a yes | none\*, handing over, the web | yes |
 | The reader's prompt | current\*, search wide | yes |
 | The web | off\*, researcher | yes |
-| Memory | Cognee\*, Graphboard (being built) | no |
+| Memory | Graphboard\* | no |
 | The coder | Qwen Code\*, OpenCode | yes |
 | The chat model | Qwen4 35B-A3B\* | yes |
 | How the model server runs it | beside the decider, experts in RAM, GPU to itself\* | yes |
