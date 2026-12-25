@@ -54,7 +54,7 @@ graph_images() {
 }
 
 # For MORPHOGEN_ON=host: Morphogen's system layer (S-321) at repos.yaml's `system:` commit, built on this machine as a
-# release (compose builds its own, for Alpine: deploy/morphogen/Containerfile). Needs mix (Elixir 1.18.4 on OTP 27.3.4)
+# release (compose builds its own, for Alpine: the target `system` of Morphogen's Containerfile). Needs mix (Elixir 1.18.4 on OTP 27.3.4)
 # and, for a new commit, GitHub, for its one dependency, Cascode. Prints the release's folder.
 morphogen_system() {
   _pin=$(part_field morphogen system)

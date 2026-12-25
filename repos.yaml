@@ -8,9 +8,9 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 4a2c44eec8987fc6a3a363fb158576c426bb33db   # 2026-12-23, #167, Cascode 9709de9: graph changes as events, actions as a tool
+  system: 0818e7ecbf2de1562bda29aa2d15851b2cf80f01   # 2026-12-24, #174: a page of maintain's questions, the image target `system`; Cascode 9709de9 as before
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: 64b59391fdc8119bc9344017da66ce0d672f294a   # 2026-12-24, #171: maintain, the second trial, in use
+  kit: 0818e7ecbf2de1562bda29aa2d15851b2cf80f01   # 2026-12-24, #174: a sandbox for trials that run here (Substrate's run on Kaggle), status.json for the page
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the extractor Cognee runs with

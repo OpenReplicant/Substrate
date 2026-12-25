@@ -352,18 +352,15 @@ services:
       - ./assistant/collector.yaml:/etc/otelcol/config.yaml:ro
 
   # The assistant (S-321; assistant/assistant.exs): Morphogen's system layer running one conversation with a Cascode loop as
-  # a cell, with Cascode's pages for it, and watching the gateway's traces; an Alpine image built from the commit
-  # repos.yaml pins (morphogen/Containerfile). The pages and scripts/assistant.sh come in on 127.0.0.1:ASSISTANT_PORT with
+  # a cell, with Cascode's pages for it, and watching the gateway's traces; Morphogen's own image, its system layer alone,
+  # built from its Containerfile at the commit repos.yaml pins (scripts/up.sh passes it in). The pages and scripts/assistant.sh come in on 127.0.0.1:ASSISTANT_PORT with
   # the desktop's password. Its ledger is in ASSISTANT_HOME. Of the host it sees only that, deploy/ and, under /workspace,
   # what its `read` tool may read; never the folder that holds .env. A single file there (DECISIONS.md) is the one that was
   # there when the container started: restart it to see a newer one.
   morphogen:
     <<: *locked
     image: ${MORPHOGEN_IMAGE:-localhost/substrate-morphogen:dev}
-    build:
-      context: ./morphogen
-      dockerfile: Containerfile
-      args: {MORPHOGEN_REF: "${MORPHOGEN_REF:-}"}
+    build: {context: "https://github.com/OpenReplicant/Morphogen.git#${MORPHOGEN_REF:-}", dockerfile: Containerfile, target: system}
     userns_mode: keep-id
     read_only: true
     tmpfs: [/tmp]
@@ -396,8 +393,10 @@ services:
       - ../repos/morphogen:/workspace/repos/morphogen:ro
       - ../repos/viewspace:/workspace/repos/viewspace:ro
       - ../.state/coder:/run/coder
+      - ../.state/maintain:/state/maintain:ro
     ports:
       - "127.0.0.1:${ASSISTANT_PORT:-8092}:8097"
+      - "127.0.0.1:${PAGE_PORT:-4322}:4322"
     depends_on:
       gateway: {condition: service_healthy}
     healthcheck:
