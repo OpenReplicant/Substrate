@@ -1,5 +1,7 @@
 # secrets and machine state
-.env
+.env*
+!.env.example
+*.swp
 .state/
 *.local.yaml
 # the upstream clones (repos.yaml); each is its own git repository

@@ -193,14 +193,13 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
-    ports:
-      - "127.0.0.1:${EXTRACTOR_PORT:-8093}:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
       interval: 5s
       retries: 60
 
   # The embedder: Qwen3-Embedding 0.6B (Apache-2.0), 1024 dimensions, last-token pooling.
+  # Neither memory model has a port on this machine: llama-server answers any web page that asks, and has no key.
   # Both memory models free the GPU after 5 idle minutes and load again on the next request (0.4 s, S-251).
   # The embedder's layers stay on the CPU (-ngl 0, S-252): beside the decider an 8192-token input ran out of GPU memory
   # with every layer there, and on the CPU it takes 4.5 s, a short query 0.02 s, with ~0.65 GB of VRAM.
@@ -223,8 +222,6 @@ services:
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libcuda.so.1:/usr/lib/x86_64-linux-gnu/libcuda.so:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
       - ${NVIDIA_LIB_DIR:-/usr/lib/x86_64-linux-gnu}/libnvidia-ptxjitcompiler.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1:ro
-    ports:
-      - "127.0.0.1:${EMBEDDER_PORT:-8094}:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
       interval: 5s

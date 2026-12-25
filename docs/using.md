@@ -15,7 +15,8 @@ they otherwise would (S-325).
 page, with a window for the assistant, Morphogen's lab, the graph, and Cognee when it runs. A first
 visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
 in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and every window lets you in. Opened by its own address, the graph asks for `owner` and
-`GRAPH_OWNER_KEY`.
+`GRAPH_OWNER_KEY`. A browser sends the cookies of these sign-ins to every program that listens on 127.0.0.1, whatever its port, so do not open
+a page of a program that you do not trust there while you are signed in.
 
 **The assistant's page** is in it, and alone at http://127.0.0.1:8092/ (`ASSISTANT_PORT`, the same sign-in). It is
 [Cascode](https://github.com/OpenReplicant/Cascode)'s own (S-332), with three views: the conversation, with each step as it
@@ -32,8 +33,8 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
 - **The web** (S-328) is off until you set `ASSISTANT_WEB=on` in `.env` and run `scripts/up.sh`. Then the `researcher` may
   search, through a [SearXNG](https://docs.searxng.org) of your own, and read public pages, and answers with its sources.
   What it searches for reaches public search engines and sites, from your address. It sees only the question the assistant
-  gives it, never your files, memory or messages; but the assistant writes that question, and it has seen them. To read
-  each search before it goes, put `web_search` and `web_fetch` in `ASSISTANT_ASK`, and say yes on the page.
+  gives it, never your files, memory or messages; but the assistant writes that question, and it has seen them. So
+  each search and each page waits for your yes on the assistant's page. To let them go by themselves, empty `ASSISTANT_ASK`.
 - **The coder** (S-327) is Qwen Code with its own tools, in a container that reaches only the gateway. It works in copies of
   what is committed here and in `repos/`, can run the shell and Elixir tests there, and hands back a patch; one job at a
   time, some minutes each. `scripts/changes.sh` lists the patches; `scripts/changes.sh N` shows one and, on your yes, puts it

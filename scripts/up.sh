@@ -163,9 +163,7 @@ if [ -n "$engine_ok" ] && command -v ss >/dev/null; then
   if [ -n "$cognee" ]; then
     taken cognee COGNEE_PORT 8096
     taken cognee-ui COGNEE_UI_INNER_PORT 8808
-    taken extractor EXTRACTOR_PORT 8093
   fi
-  [ -z "$embedder" ] || taken embedder EMBEDDER_PORT 8094
   [ "$(env_value ASSISTANT_WEB)" != on ] || taken web WEB_PORT 8098
   if [ "$MORPHOGEN_ON" = host ]; then
     taken collector COLLECTOR_PORT 13133
