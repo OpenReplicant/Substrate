@@ -2,12 +2,12 @@
 # goes on top of compose.yaml. Only the traces need it: a rootless container on compose's network cannot reach this
 # machine's loopback, and Morphogen's receiver, which asks for no key, must not listen anywhere else. So the collector
 # writes to a socket in a folder it shares with trace-relay, which is on this machine's network and hands them on.
-# User 0 in both is you (rootless Podman), so that the folder is theirs.
+# User 0 in both is you in rootless Podman, and under Docker scripts/lib.sh names your user, so that the folder is theirs.
 services:
   morphogen:
     profiles: [never]
   collector:
-    user: "0:0"
+    user: "${SUBSTRATE_USER:-0:0}"
     command: ["--config=/etc/otelcol/config.yaml", "--config=/etc/otelcol/host.yaml"]
     volumes:
       - ./assistant/collector.host.yaml:/etc/otelcol/host.yaml:ro
@@ -17,7 +17,7 @@ services:
   trace-relay:
     image: ${COLLECTOR_IMAGE:-docker.io/otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83}
     network_mode: host
-    user: "0:0"
+    user: "${SUBSTRATE_USER:-0:0}"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

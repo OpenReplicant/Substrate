@@ -279,6 +279,36 @@ for a in http://172.32.0.1 http://8.8.8.8 http://127.0.0.1.example.com http://10
 done
 ! lib "llm_address http://api.example.com api.example.com" >/dev/null || { echo "FAIL plain http outside was taken"; exit 1; }
 
+# Docker (S-373): containers that work on your files are given your user, its `ps` is asked for labels as it can give them, and the
+# gateway's log volume gets the gateway's user before the gateway starts
+cat > "$u/bin/docker" <<STUB
+#!/bin/sh
+echo "\$* [\${SUBSTRATE_USER-unset} \${SUBSTRATE_USERNS-unset} \${SUBSTRATE_OFFICE_USERNS-unset}]" >> "$u/engine"
+case "\$*" in *'config --images gateway'*) echo gateway-image ;; 'volume inspect'*) exit 1 ;; esac
+STUB
+cp "$u/bin/docker" "$u/bin/podman"; chmod +x "$u/bin/docker" "$u/bin/podman"
+with CONTAINER_ENGINE=docker LOCAL_LLM_URL=http://127.0.0.1:11434 LOCAL_LLM_URL_MODEL=small
+ups
+has engine "^ps -a .*{{\.Label \"com\.docker\.compose\.service\"}}" "Docker's ps was asked as Podman's is"
+has engine "up -d .*\[$(id -u):$(id -g)  \]\$" "Docker was not given your user"
+same "the log volume is made and given to the gateway's user before the stack starts" "volume run up" \
+  "$(awk '/^volume create .*_gateway-logs/ { print "volume" } /^run .*_gateway-logs:\/app\/data .*gateway-image/ { print "run" }
+    / up -d --wait --remove-orphans/ && !/ graph \[/ { print "up" }' "$u/engine" | paste -sd' ')"
+with CONTAINER_ENGINE=podman LOCAL_LLM_URL=http://127.0.0.1:11434 LOCAL_LLM_URL_MODEL=small
+ups
+has engine "up -d .*\[unset unset unset\]$" "Podman was given what is Docker's"
+hasnt engine '^volume create' "Podman's volumes were touched"
+
+# the first .env says docker where there is Docker and no Podman
+n="$tmp/first"; mkdir -p "$n/bin"
+for c in sh install chmod sed awk grep head base64 od tr mkdir cp mv cat tail dirname basename realpath; do ln -s "$(command -v $c)" "$n/bin/$c"; done
+ln -s "$u/bin/docker" "$n/bin/docker"
+env -u CONTAINER_ENGINE PATH="$n/bin" SUBSTRATE_ENV_FILE="$n/.env" sh "$here/settings.sh" > "$n/said"
+same "the first .env on a machine with Docker alone" CONTAINER_ENGINE=docker "$(grep '^CONTAINER_ENGINE=' "$n/.env")"
+rm "$n/.env"; ln -s "$u/bin/docker" "$n/bin/podman"
+env -u CONTAINER_ENGINE PATH="$n/bin" SUBSTRATE_ENV_FILE="$n/.env" sh "$here/settings.sh" > "$n/said"
+same "and with Podman there, Podman" CONTAINER_ENGINE=podman "$(grep '^CONTAINER_ENGINE=' "$n/.env")"
+
 # an .env from when Cognee could be the memory: the ledger stays where it was, and it is said how what was said gets into the graph
 o="$tmp/old"; mkdir -p "$o"
 printf '%s\n' COGNEE_API_KEY=ck "COGNEE_HOME=$o/data/cognee" > "$o/.env"; env -u ASSISTANT_HOME SUBSTRATE_ENV_FILE="$o/.env" sh "$here/settings.sh" > "$o/said"

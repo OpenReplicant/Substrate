@@ -1,12 +1,15 @@
 # The first start
 
-From `git clone` to an answer in the browser. Substrate is young: it has been run on one Linux machine (x86-64, Podman 4.9
-with Docker Compose as its compose program, an 8 GB NVIDIA GPU, 32 GB of RAM). Docker as the engine is not tested.
+From `git clone` to an answer in the browser. Substrate is young: it has been run on one Linux machine (x86-64, an 8 GB NVIDIA
+GPU, 32 GB of RAM), with Podman 4.9 (Docker Compose as its compose program) and with Docker 29 (Compose 5.8). With Docker it
+was run without the GPU, against a stand-in model ([what differs](#with-docker)).
 
 ## What every case needs
 
 - Linux, and Podman or Docker with Compose. With Podman, compose asks it over its socket:
-  `systemctl --user enable --now podman.socket`. With Docker, set `CONTAINER_ENGINE=docker` in `.env`.
+  `systemctl --user enable --now podman.socket`. With Docker, your user must be able to run `docker` without `sudo`. Where there
+  is Docker and no Podman, the first run writes `CONTAINER_ENGINE=docker` in `.env`; where both are, Podman is used unless you
+  set that.
 - git, curl and jq.
 - Network access to GitHub and the image registries: the first start downloads images and builds some from source.
 
@@ -78,6 +81,17 @@ For another model, set `LOCAL_LLM_ARGS` to what llama.cpp needs for it, since th
 small one that fits on the GPU, `LOCAL_LLM_ARGS=--jinja -ngl 99 -c 32768` is a start; it was not tried here. Leave
 `LOCAL_LLM_ALIAS` as it is: it is the name the assistant calls the model by.
 
+## With Docker
+
+The same commands. Where these pages write `podman`, write `docker`.
+
+- What works on your files (Morphogen, the coder, the office folder) runs as your user, so that what it writes is yours.
+- With `OFFICE_DIR`, the programs that read PDFs are not cut off from the network, as they are with Podman: Docker's default
+  security profile forbids what Graphboard does that with. The load says `this system does not let the readers be kept from
+  the network`. Do not put PDFs you do not trust into that folder.
+- Not tried with Docker: rootless Docker, the GPU (the model or the embedder here), `MORPHOGEN_ON=host`,
+  `MORPHOGEN_MAINTAIN`, and a job for the coder.
+
 ## The memory
 
 The assistant remembers in the graph, which finds by words and names and needs no model. To also
@@ -130,4 +144,5 @@ Then delete:
 - if you want them gone, your model files and the downloaded images (`podman images`: bifrost, llama.cpp,
   opentelemetry-collector, alpine, caddy, and searxng if it ran).
 
-With Docker, write `docker` for `podman`.
+With Docker, write `docker` for `podman`. Docker also keeps what it used to build the images; `docker builder prune` removes
+that, of every project on the machine.

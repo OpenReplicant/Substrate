@@ -4,7 +4,8 @@
 set -eu
 . "$(dirname "$0")/lib.sh"
 umask 077
-[ -f "$ENV_FILE" ] || { install -m 600 "$ROOT/.env.example" "$ENV_FILE"; echo "created $ENV_FILE"; }
+first=
+[ -f "$ENV_FILE" ] || { install -m 600 "$ROOT/.env.example" "$ENV_FILE"; echo "created $ENV_FILE"; first=1; }
 chmod 600 "$ENV_FILE"
 
 # A default that changed reaches .env only where the value there is still the old default. To tell that, the .env.example
@@ -63,6 +64,11 @@ grep -E '^[A-Z][A-Z0-9_]*=' "$ROOT/.env.example" | while IFS= read -r line; do
 done
 ( umask 022; mkdir -p "$(dirname "$last")" )
 cp "$example" "$last.new" && mv "$last.new" "$last"
+# where there is Docker and no Podman, the first .env says so (S-373)
+if [ -n "$first" ] && [ -z "${CONTAINER_ENGINE:-}" ] && ! command -v podman >/dev/null && command -v docker >/dev/null; then
+  printf docker | env_put CONTAINER_ENGINE
+  echo "CONTAINER_ENGINE=docker, since there is Docker here and no Podman"
+fi
 
 grep -E '^[A-Z]' "$ROOT/deploy/secrets.txt" | while read -r name kind _; do
   [ -z "$(env_value "$name")" ] || continue

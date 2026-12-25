@@ -109,7 +109,7 @@ Its decisions are in `office.jsonl` beside the assistant's ledger. Empty `OFFICE
     scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
 
 It holds the assistant's ledgers, the graph (a `pg_dump`), your `agents/` and `.env`, with every key in it. The graph is put
-back into a new volume only: `podman volume rm substrate_graph-data` first, if it is there. Without the passphrase the file cannot be
+back into a new volume only: `podman volume rm substrate_graph-data` (or `docker volume rm ...`) first, if it is there. Without the passphrase the file cannot be
 read, so keep that somewhere else. Old copies are yours to delete.
 
 ## Two ways to run Morphogen

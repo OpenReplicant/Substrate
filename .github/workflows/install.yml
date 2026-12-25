@@ -1,0 +1,25 @@
+# A first install on a clean machine, with Docker (S-373): scripts/tests/install.sh, which clones what was checked out,
+# runs scripts/up.sh, asks a stand-in model one question and stops it all. By hand, once a week, and on a pull request
+# that changes how it is installed. No secret is used: `pull_request`, a read-only token.
+name: install
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+  pull_request:
+    branches: [main]
+    paths: ["deploy/**", "scripts/**", "repos.yaml", ".env.example", ".github/workflows/install.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - name: scripts/tests/install.sh
+        run: sh scripts/tests/install.sh docker
