@@ -25,6 +25,16 @@ printf '%s' 'a\n&"$b' | lib 'env_put MINE'
 same "a value is kept as it is, in its place" 'MINE=a\n&"$b' "$(sed -n 3p "$tmp/.env")"
 ! MORPHOGEN_ON=moon lib : 2>/dev/null || { echo "FAIL MORPHOGEN_ON=moon was taken" >&2; exit 1; }
 
+# the folder that open look-ups read: never one that holds or is in what is private
+folder() { lib "public_folder '$1' '$tmp/kept'" 2>/dev/null; }
+mkdir -p "$tmp/public/repo" "$tmp/kept/inside" "$tmp/home/.hidden" "$tmp/home/code"
+same "a public folder" "$(realpath "$tmp/public")" "$(folder "$tmp/public")"
+same "one in your home" "$(realpath "$tmp/home/code")" "$(HOME="$tmp/home" folder "$tmp/home/code")"
+ln -s "$tmp/kept" "$tmp/public/link"
+for d in "" "$tmp/none" / "$tmp" "$tmp/kept" "$tmp/kept/inside" "$tmp/public/link" "$tmp/home" "$tmp/home/.hidden"; do
+  ! HOME="$tmp/home" folder "$d" >/dev/null || { echo "FAIL public_folder took '$d'" >&2; exit 1; }
+done
+
 # the client: what it sends, and what it shows
 mkdir "$tmp/bin"
 cat > "$tmp/bin/curl" <<'STUB'

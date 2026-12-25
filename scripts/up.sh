@@ -17,7 +17,7 @@ image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; }
 data="$HOME/.local/share/substrate"
 COGNEE_HOME=$(realpath -m "$(setting COGNEE_HOME "$data/cognee")")
 ASSISTANT_HOME=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$COGNEE_HOME")/assistant")")
-mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
+mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public"
 chmod 700 "$COGNEE_HOME" "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
 COGNEE_REF=$(part_field cognee checked)
 graph_images
@@ -60,6 +60,30 @@ case "$(env_value ASSISTANT_WEB)" in
   '') compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;   # off is off
   *) echo "$0: ASSISTANT_WEB must be on or empty" >&2; exit 1 ;;
 esac
+# open look-ups: off unless ASSISTANT_OUTSIDE names a model. Its folder is mounted, or handed on, only then
+public=
+claude=
+outside=$(env_value ASSISTANT_OUTSIDE | tr ',' ' ')
+for w in $outside; do
+  case $w in
+    claude)
+      [ "$MORPHOGEN_ON" = host ] || { echo "$0: claude in ASSISTANT_OUTSIDE needs MORPHOGEN_ON=host (README, \"Open look-ups\")" >&2; exit 1; }
+      claude=on ;;
+    nvidia) [ -n "$(env_value NVIDIA_API_KEY)" ] || { echo "$0: nvidia in ASSISTANT_OUTSIDE needs NVIDIA_API_KEY" >&2; exit 1; } ;;
+    *) echo "$0: ASSISTANT_OUTSIDE takes claude and nvidia, not '$w'" >&2; exit 1 ;;
+  esac
+done
+if [ -n "$outside" ]; then
+  public=$(public_folder "$(env_value ASSISTANT_PUBLIC_DIR)" "$ASSISTANT_HOME" "$COGNEE_HOME" "$(env_value OFFICE_DIR)")
+fi
+export ASSISTANT_PUBLIC_DIR="$public"
+if [ "$claude" = on ]; then
+  CLAUDE_ACP=$(setting CLAUDE_ACP "$(command -v claude-agent-acp || true)")
+  CLAUDE_CODE=$(setting CLAUDE_CODE "$(command -v claude || true)")
+  [ -x "$CLAUDE_ACP" ] && [ -x "$CLAUDE_CODE" ] ||
+    { echo "$0: claude in ASSISTANT_OUTSIDE needs claude and claude-agent-acp (.env.example)" >&2; exit 1; }
+  export CLAUDE_ACP CLAUDE_CODE
+fi
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
 # Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. So only
@@ -107,6 +131,9 @@ fi
 if [ "$MORPHOGEN_ON" = host ]; then
   settings="CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD COGNEE_API_KEY ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
     ASSISTANT_MEMORY ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COGNEE_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
+  [ -z "$outside" ] || settings="$settings ASSISTANT_OUTSIDE ASSISTANT_PUBLIC_DIR ASSISTANT_NIM_MODEL"
+  # both are node programs, which a unit of systemd does not find without PATH
+  [ "$claude" != on ] || settings="$settings CLAUDE_ACP CLAUDE_CODE PATH"
   made=$({ echo "$MORPHOGEN_SYSTEM $ASSISTANT_HOME $ASSISTANT_SUM"; for n in $settings; do echo "$n=$(env_value "$n")"; done; } |
     sha256sum | cut -c1-64)
   if ! systemctl --user is-active -q "$UNIT" || [ "$made" != "$(cat "$ROOT/.state/morphogen-made" 2>/dev/null)" ]; then
