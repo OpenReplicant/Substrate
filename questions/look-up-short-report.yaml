@@ -44,3 +44,29 @@ spec:
   registered:
     at: '2026-12-24T18:16:22Z'
     sha256: f09721b5c514482d55a086720c5b81b407e02114aeef1d5687f7be024402ee10
+  result:
+    at: '2026-12-24T23:53:43Z'
+    run: 2026-12-24T182903Z.json
+    rounds: 8
+    answers:
+      short-report:
+        result: holds
+        gain: 0.09998
+        from: 0.015376
+        to: 0.185372
+        pairs: 32
+        loses:
+          mean: -0.001953
+          from: -0.04619
+          to: 0.042284
+          leaves: 0.878906
+    same:
+      gain: 0.01975
+      from: -0.046028
+      to: 0.081958
+      pairs: 32
+      loses:
+        mean: 0.027344
+        from: -0.0
+        to: 0.058594
+        leaves: 0.863281
