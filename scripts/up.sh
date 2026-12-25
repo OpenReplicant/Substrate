@@ -167,7 +167,8 @@ KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "")
 export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE RELAY_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; agent_files; } | sha256sum | cut -c1-12)
-export ASSISTANT_SUM
+GATEWAY_SUM=$(sha256sum < "$ROOT/deploy/gateway/config.json" | cut -c1-12)   # and the gateway, which reads its file only as it starts
+export ASSISTANT_SUM GATEWAY_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 # compose is given an empty one when no embedder runs
 if [ "$(embedder_url)" != "$(env_value GRAPHBOARD_EMBEDDER_URL)" ]; then export GRAPHBOARD_EMBEDDER_URL=; fi
