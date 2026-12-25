@@ -73,6 +73,23 @@ morphogen_system() {
   echo "$_dir"
 }
 
+# The folder that open look-ups read (ASSISTANT_OUTSIDE) may be sent to a model outside, so it is not one that holds what is private: not
+# your home, .env, or where the assistant, memory and the office keep things (KEPT), nor inside those or a hidden folder of your home.
+# Prints its real path.
+public_folder() {   # FOLDER KEPT...
+  [ -n "$1" ] && [ -d "$1" ] || { echo "$0: ASSISTANT_PUBLIC_DIR is not a folder: '$1'" >&2; return 1; }
+  _d=$(realpath "$1"); shift
+  _home=$(realpath "$HOME")
+  case $_d in /|"$_home"/.*) echo "$0: ASSISTANT_PUBLIC_DIR may hold what is private: $_d" >&2; return 1 ;; esac
+  for _k in "$_home" "$ENV_FILE" "$ROOT/.state" "$@"; do
+    [ -n "$_k" ] || continue
+    _k=$(realpath -m "$_k")
+    case $_k/ in "$_d"/*) echo "$0: ASSISTANT_PUBLIC_DIR holds what is private ($_k): $_d" >&2; return 1 ;; esac
+    [ "$_k" = "$_home" ] || case $_d/ in "$_k"/*) echo "$0: ASSISTANT_PUBLIC_DIR is in what is private ($_k)" >&2; return 1 ;; esac
+  done
+  printf '%s' "$_d"
+}
+
 # The graph's API, asked as its owner: PATH and a body in JSON. The key goes through a pipe, never on a command line.
 graph_api() {
   printf 'header = "Authorization: Bearer %s"\n' "$(env_value GRAPH_OWNER_KEY)" |

@@ -162,9 +162,30 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
   time, some minutes each. `scripts/changes.sh` lists the patches; `scripts/changes.sh N` shows one and, on your yes, puts it
   on a new local branch `coder/N`. Nothing is pushed, and your checkout stays as it is.
 - **Private:** every message counts as private, so no model but the one on this machine sees it. The gateway holds its key to
-  that model too.
+  that model too. Only [open look-ups](#open-look-ups) change that, and only for a conversation you mark.
 - **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) holds every message, each
   step, what it took and your word on it.
+
+## Open look-ups
+
+Off unless `.env` has `ASSISTANT_OUTSIDE` (`claude`, `nvidia` or both) and `ASSISTANT_PUBLIC_DIR`. Then a conversation that you mark as
+**Project work** on the assistant's page, before its first message, may hand a question to a model outside this machine. A program
+(Cascode's labels) decides what may go, by where it came from: once anything private is read (memory, a file, the coder's report) the
+conversation is private until a new one. The model outside gets the brief and reads `ASSISTANT_PUBLIC_DIR`, never the conversation.
+
+- **What you put in it is what may leave.** Clone public repositories into a folder of its own; a working copy may hold files that are
+  not committed. What you type in a marked conversation counts as open, and the brief is written by the local model, which has your
+  messages and its own instructions (your name is in them): no program reads the brief for private things. To see each before it goes,
+  set `ASSISTANT_ASK=delegate`. The ledger lists what went (entries `sent`).
+- **claude**: Claude Haiku through your own signed-in Claude Code, unchanged, with `MORPHOGEN_ON=host`. It needs
+  `npm install -g @agentclientprotocol/claude-agent-acp@0.119.2`. It does not work in the container: that would need Node, Claude Code
+  and the adapter in Morphogen's image, and a sign-in of its own there (`claude` login or a token from `claude setup-token`); a login is
+  never copied in.
+- **nvidia**: a free hosted model (`ASSISTANT_NIM_MODEL`), through the gateway's open key. NVIDIA's terms allow trials only, not
+  production, forbid personal and confidential data, and let NVIDIA use what is sent to improve its models.
+- With the memory in the graph, a marked conversation is reminded only from the board `projects`, and only once you set its visibility
+  to `public` on the graph's page. With Cognee it gets no reminder.
+- With it on, the web `researcher` is refused in conversations you have not marked, since what it searches for leaves this machine.
 
 ## What is here
 

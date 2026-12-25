@@ -54,6 +54,16 @@ cmp "$d/before" "$d/.env" || { echo "FAIL a second run changed .env" >&2; exit 1
 printf 'A=1' > "$d/.env"; filled > /dev/null
 same "a last line without its newline stays whole" A=1 "$(head -1 "$d/.env")"
 
+# the folder that open look-ups read: never one that holds or is in what is private
+folder() { lib "public_folder '$1' '$tmp/kept'" 2>/dev/null; }
+mkdir -p "$tmp/public/repo" "$tmp/kept/inside" "$tmp/home/.hidden" "$tmp/home/code"
+same "a public folder" "$(realpath "$tmp/public")" "$(folder "$tmp/public")"
+same "one in your home" "$(realpath "$tmp/home/code")" "$(HOME="$tmp/home" folder "$tmp/home/code")"
+ln -s "$tmp/kept" "$tmp/public/link"
+for d in "" "$tmp/none" / "$tmp" "$tmp/kept" "$tmp/kept/inside" "$tmp/public/link" "$tmp/home" "$tmp/home/.hidden"; do
+  ! HOME="$tmp/home" folder "$d" >/dev/null || { echo "FAIL public_folder took '$d'" >&2; exit 1; }
+done
+
 # the client: what it sends, and what it shows
 mkdir "$tmp/bin"
 cat > "$tmp/bin/curl" <<'STUB'

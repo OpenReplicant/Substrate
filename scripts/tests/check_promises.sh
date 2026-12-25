@@ -1,5 +1,5 @@
 #!/bin/sh
-# Two promises of catalog/assistant.sysml that the configuration alone keeps, or breaks. Offline.
+# Promises of catalog/assistant.sysml that the configuration alone keeps, or breaks. Offline.
 set -eu
 cd "$(dirname "$0")/../.."
 fail() { echo "FAIL $*" >&2; exit 1; }
@@ -19,4 +19,9 @@ for also in "" "-f deploy/compose.host.yaml"; do
     jq -e '(.services.coder | (.networks | keys) == ["coder"] and (.network_mode // "") == "") and .networks.coder.internal == true' >/dev/null ||
     fail "coderShutIn: the coder has a way out besides the gateway (deploy/compose.yaml $also)"
 done
+# nothingLeavesByDefault: the open look-ups are off, and under their profile the assistant itself is on a local model
+grep -qx 'ASSISTANT_OUTSIDE=' .env.example || fail "nothingLeavesByDefault: ASSISTANT_OUTSIDE is not empty in .env.example"
+jq -e '.local as $l | .profile == "local only" and
+  ([.classes[].models[] | split("/")[0]] | all(. as $p | $l | index($p) != null))' deploy/recipes.json >/dev/null ||
+  fail "nothingLeavesByDefault: a recipe names a model outside (deploy/recipes.json)"
 echo "promises checked"

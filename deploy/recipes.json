@@ -13,7 +13,8 @@
       "remind_chars": 4000,
       "exchange_chars": 3000,
       "models": {
-        "local only": "local-llm/qwen4-35b-a3b"
+        "local only": "local-llm/qwen4-35b-a3b",
+        "open look-ups": "local-llm/qwen4-35b-a3b"
       }
     },
     "notes": {
