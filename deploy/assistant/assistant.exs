@@ -660,20 +660,21 @@ config :morphogen,
        [session: Morphogen.Placement.via("assistant"), title: "Assistant", password: fn -> env.("DESKTOP_PASSWORD") end]}
     | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: [])
   ],
+  # what runs beside it: each is asked every five seconds how it is, which the lab shows, and is never restarted from here
   proxies: [
     {"gateway", Morphogen.Proxy.Templates.ModelProvider,
-     %{intent: "the one way to a model, counted", kpis: %{}, endpoint: %{url: at.gateway}}},
+     %{intent: "the one way to a model, counted", kpis: %{}, role: :health_check, endpoint: %{url: at.gateway}}},
     {"collector", Morphogen.Proxy.Templates.Collector,
-     %{intent: "traces of the parts, to Morphogen", kpis: %{}, endpoint: %{url: at.collector}}}
+     %{intent: "traces of the parts, to Morphogen", kpis: %{}, role: :health_check, endpoint: %{url: at.collector}}}
     | for {name, url} <- [{"cognee", at.cognee}], memory_in == "" or System.get_env("COGNEE_ON", "") == "on" do
-        {name, Morphogen.Proxy.Templates.Cognee, %{intent: "the assistant's memory", kpis: %{}, endpoint: %{url: url}}}
+        {name, Morphogen.Proxy.Templates.Cognee, %{intent: "the assistant's memory", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end ++
       for {name, url} <- [{"graph", at.graph}], memory_in == name or office? do
-        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "what is known: the assistant's memory, the office", kpis: %{}, endpoint: %{url: url}}}
+        {name, Morphogen.Proxy.Templates.HTTP, %{intent: "what is known: the assistant's memory, the office", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end ++
       for url <- at.local_llm do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
-         %{intent: "the chat model on this machine", kpis: %{}, endpoint: %{url: url}}}
+         %{intent: "the chat model on this machine", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end
   ],
   # where the questions of `morphogen maintain` stand: it only shows them (S-356)
