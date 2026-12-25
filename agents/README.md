@@ -54,4 +54,4 @@ It sees only the brief, not the conversation. It has 8 calls of the model, the l
 waits meanwhile.
 
 `scripts/up.sh` starts the assistant anew when a file here changed. If it stops there, `scripts/logs.sh morphogen` says which
-file is wrong and why. `scripts/backup.sh` does not copy this folder.
+file is wrong and why. `scripts/backup.sh` copies your agents, and `--restore` puts back those that are not here.

@@ -27,14 +27,14 @@ image=${LOOKUP_IMAGE:-$("$ENGINE" inspect substrate-morphogen-1 --format '{{.Ima
 
 # the keys go by name, so no value is on a command line; the password is this run's own
 CASCODE_GATEWAY_KEY=$(env_value CASCODE_GATEWAY_KEY) ASSISTANT_PRIVATE_KEY=$(env_value ASSISTANT_PRIVATE_KEY)
-PERSON=$(env_value PERSON) PERSON_PRONOUN=$(env_value PERSON_PRONOUN) PERSON_BUILDS=$(env_value PERSON_BUILDS)
-export CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD PERSON PERSON_PRONOUN PERSON_BUILDS
+PERSON=$(env_value PERSON) PERSON_ABOUT=$(env_value PERSON_ABOUT)
+export CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD PERSON PERSON_ABOUT
 "$ENGINE" run -d --name "$name" --userns=keep-id --read-only --tmpfs /tmp --cap-drop ALL --network "${LOOKUP_NETWORK:-substrate_default}" \
   --add-host cognee:127.0.0.1 -p 127.0.0.1::8097 -v "$home:/home/assistant" \
   -v "$tree/deploy:/substrate/deploy:ro" -v "$corpus:/workspace:ro" -v "$here/empty-memory.sh:/empty-memory.sh:ro" \
   -e HOME=/tmp -e MORPHOGEN_CONFIG=/substrate/deploy/assistant/assistant.exs -e ASSISTANT_HOME=/home/assistant \
   -e CASCODE_GATEWAY_KEY -e ASSISTANT_PRIVATE_KEY -e DESKTOP_PASSWORD \
-  -e PERSON -e PERSON_PRONOUN -e PERSON_BUILDS "$image" >/dev/null
+  -e PERSON -e PERSON_ABOUT "$image" >/dev/null
 url="http://$("$ENGINE" port "$name" 8097)"
 "$ENGINE" exec -d "$name" nc -lk -p 8096 -e sh /empty-memory.sh >/dev/null
 logs() { "$ENGINE" logs --tail 20 "$name"; }
@@ -49,7 +49,7 @@ cp -r "$tree/deploy" "$root/substrate/"; cp -r "$corpus/." "$root/workspace/"; c
 chroot "$root" /bin/sh -c 'exec nc -lk -p 8096 -e sh /empty-memory.sh' & pids=$!
 env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp HOME=/tmp \
   MORPHOGEN_CONFIG=/substrate/deploy/assistant/assistant.exs ASSISTANT_HOME=/home/assistant CASCODE_GATEWAY_KEY=none ASSISTANT_PRIVATE_KEY=none \
-  DESKTOP_PASSWORD="$DESKTOP_PASSWORD" PERSON="${PERSON:-}" PERSON_PRONOUN="${PERSON_PRONOUN:-}" PERSON_BUILDS="${PERSON_BUILDS:-}" chroot "$root" /bin/sh -c 'exec /morphogen/bin/morphogen start' > "$home/log" 2>&1 & pids="$pids $!"
+  DESKTOP_PASSWORD="$DESKTOP_PASSWORD" PERSON="${PERSON:-}" PERSON_ABOUT="${PERSON_ABOUT:-}" chroot "$root" /bin/sh -c 'exec /morphogen/bin/morphogen start' > "$home/log" 2>&1 & pids="$pids $!"
 url=http://127.0.0.1:8097
 logs() { tail -n 20 "$home/log"; }
 }

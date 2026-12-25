@@ -68,7 +68,7 @@ words=$(cd "$here/.." && ls deploy/assistant/prompt.md deploy/assistant/notes.md
 for f in $words; do
   ! grep -qw Pete "$here/../$f" || { echo "FAIL $f names Pete: write {person}" >&2; exit 1; }
   for mark in $(grep -oE '\{[A-Za-z]+\}' "$here/../$f" | sort -u); do
-    case $mark in '{person}' | '{Person}' | '{he}' | '{him}' | '{his}' | '{s}' | '{built}') ;;
+    case $mark in '{person}' | '{Person}' | '{built}') ;;
       *) echo "FAIL $f: $mark is not filled" >&2; exit 1 ;; esac
   done
 done
@@ -156,6 +156,7 @@ b="$tmp/b"; mkdir -p "$b/root/scripts" "$b/out" "$b/home/cognee/system" "$b/home
 cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; cp "$here/../repos.yaml" "$b/root/"; mkdir -p "$b/root/deploy/graph"; cp "$here/../deploy/graph/restore.sql" "$b/root/deploy/graph/"; echo secret-word > "$b/pass"
 echo graph > "$b/home/cognee/system/db"; echo text > "$b/home/cognee/data/t"; echo row > "$b/home/assistant/assistant.jsonl"; echo no > "$b/home/cognee/.env"
 printf 'COGNEE_HOME=%s\nCOGNEE_PASSWORD=pw-in-env\n' "$b/home/cognee" > "$b/root/.env"
+mkdir "$b/root/agents"; echo one > "$b/root/agents/mine.md"; echo how > "$b/root/agents/README.md"
 # a stand-in for podman: $b/volume is the graph's volume and what is in it, $b/db says its database runs
 cat > "$b/bin/podman" <<STUB
 #!/bin/sh
@@ -182,7 +183,12 @@ same "one file, for you only" "600 1" "$(stat -c %a "$file") $(find "$b/out" -ty
 ! grep -qaF pw-in-env "$file" || { echo "FAIL the backup is not encrypted" >&2; exit 1; }
 ! backup --restore "$file" 2> /dev/null || { echo "FAIL data was written over" >&2; exit 1; }
 mv "$b/home" "$b/was"; mv "$b/root/.env" "$b/env"
+mv "$b/root/agents" "$b/agents-was"
 backup --restore "$file" > /dev/null
+same "your agents are back, and not the how-to" "mine.md one" "$(ls "$b/root/agents") $(cat "$b/root/agents/mine.md")"
+echo changed > "$b/root/agents/mine.md"; mv "$b/home" "$b/home-again"
+backup --restore "$file" > /dev/null
+same "an agent that is there is not written over" changed "$(cat "$b/root/agents/mine.md")"
 rm "$b/was/cognee/.env"   # not Cognee's data, so it is not in it
 diff -r "$b/was" "$b/home" && cmp "$b/env" "$b/root/.env" || { echo "FAIL not restored as it was" >&2; exit 1; }
 same "the folder for copies is gone" "" "$(ls -A "$b/root/.state")"

@@ -62,37 +62,19 @@ at =
       }
   end
 
-# who the assistant works for (PERSON; empty: "the user"). The files of words say {person}, or {Person} where a sentence starts with it,
-# {he} {him} {his} by PERSON_PRONOUN, {s} for the verb after {he}, and {built}: who makes these projects (PERSON_BUILDS)
+# who the assistant works for (PERSON; empty: "the user"). The files of words say {person}, or {Person} where a sentence starts with it, and
+# "they": nobody's pronouns are assumed. {built} is who makes these projects: PERSON_ABOUT, one line of the person's own, such as
+# "builds these projects"; empty, nothing is claimed
 person = "PERSON" |> System.get_env("") |> String.trim()
 {who, starts} = if person == "", do: {"the user", "The user"}, else: {person, person}
 
-pronouns = %{
-  "he" => ~w(he him his himself s),
-  "she" => ~w(she her her herself s),
-  "they" => ["they", "them", "their", "themselves", ""]
-}
+about = "PERSON_ABOUT" |> System.get_env("") |> String.trim()
+String.contains?(about, "\n") && raise "PERSON_ABOUT is one line"
+built = if about == "", do: "These are built", else: "#{starts} #{about},"
 
-pronoun =
-  case System.get_env("PERSON_PRONOUN", "") do
-    "" -> "they"
-    said when is_map_key(pronouns, said) -> said
-    other -> raise "PERSON_PRONOUN is he, she, they or empty, not #{inspect(other)}"
-  end
-
-[he, him, his, himself, s] = pronouns[pronoun]
-
-built =
-  case System.get_env("PERSON_BUILDS", "") do
-    "" -> "These are built"
-    "on" -> "#{starts} builds these #{himself},"
-    other -> raise "PERSON_BUILDS is on or empty, not #{inspect(other)}"
-  end
-
-fill = fn text ->
-  [{"{built}", built}, {"{Person}", starts}, {"{person}", who}, {"{he}", he}, {"{him}", him}, {"{his}", his}, {"{s}", s}]
-  |> Enum.reduce(text, fn {mark, value}, text -> String.replace(text, mark, value) end)
-end
+# in one pass, so that nothing is replaced inside what was put in
+marks = %{"{built}" => built, "{Person}" => starts, "{person}" => who}
+fill = fn text -> String.replace(text, Map.keys(marks), &marks[&1]) end
 
 read_words = fn name -> fill.(String.trim(File.read!(Path.join(at.deploy, name)))) end
 
@@ -513,7 +495,7 @@ version =
   )
   |> Kernel.++(Enum.map(agent_files, &File.read!/1))
   |> Kernel.++([memory_in | outside])
-  |> Kernel.++([who, pronoun, built])
+  |> Kernel.++([who, built])
   |> :erlang.md5()
   |> Base.encode16(case: :lower)
   |> String.slice(0, 12)
@@ -605,7 +587,7 @@ assistant_session =
   {"assistant",
    Map.merge(
      %{
-       intent: "answer #{who}'s messages about #{his} projects",
+       intent: "answer #{who}'s messages about their projects",
        kpis: %{"result" => "#{who}'s word on it", "cost" => "dollars a message", "ms" => "time to the answer"}
      },
      # Morphogen marks every input of a cell private unless told otherwise; with labels the conversation's label says it
