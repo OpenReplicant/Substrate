@@ -3,6 +3,7 @@
 #
 #   scripts/up.sh                 # prepares what compose cannot (secrets, folders, the images' pins), then starts it
 #   scripts/up.sh decider graph   # and the services of a profile: decider, graph
+# The profiles llama, llm-here, embedder and cognee are chosen by scripts/up.sh from .env.
 #   scripts/down.sh               # all of it stops
 #
 # Morphogen, with Cascode in it, runs here or, with MORPHOGEN_ON=host, as a process on this machine (compose.host.yaml).
@@ -39,13 +40,15 @@ services:
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
       CODER_GATEWAY_KEY: ${CODER_GATEWAY_KEY:-}
+      LOCAL_LLM_URL_KEY: ${LOCAL_LLM_URL_KEY:-}
     networks: [default, coder]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 2s
       retries: 60
     volumes:
-      - ./gateway/config.json:/app/data/config.json:ro
+      # with LOCAL_LLM_URL, scripts/up.sh makes a copy whose provider local-llm is that server
+      - ${GATEWAY_CONFIG:-./gateway/config.json}:/app/data/config.json:ro
       - gateway-logs:/app/logs
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
@@ -97,6 +100,7 @@ services:
   # Writing is held by RAM bandwidth to the experts unless all of attention is on the GPU, which needs the decider's room.
   local-llm:
     <<: *locked
+    profiles: [llama]   # not with LOCAL_LLM_URL
     image: ${LOCAL_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12973@sha256:aeea46f3c9140f5d63c15a17a3386499980b60ad993b683a562a48417b037085}
     entrypoint: ["sh", "-c", "[ -n \"$$LOCAL_LLM_MODEL\" ] || { echo 'LOCAL_LLM_MODEL is empty: no local model'; exec sleep infinity; }; exec /app/llama-server -m \"/models/$$LOCAL_LLM_MODEL\" --alias \"$$LOCAL_LLM_ALIAS\" --host 0.0.0.0 --port 8080 $$LOCAL_LLM_ARGS"]
     environment:
@@ -125,6 +129,7 @@ services:
   # somebody asks. LOCAL_LLM_KEEP: below so many hundredths of the file (80; 0: off)
   local-llm-keep:
     <<: *locked
+    profiles: [llama]
     image: ${KEEP_IMAGE:-localhost/substrate-local-llm:dev}
     build:
       context: ./local-llm
@@ -138,6 +143,29 @@ services:
     volumes:
       - ${LOCAL_LLM_MODELS_DIR:-${DECIDER_MODELS_DIR:-/nonexistent}}:/models:ro
 
+  # With LOCAL_LLM_URL on this machine: its server listens on 127.0.0.1, which a container does not reach, and opening it to
+  # the network would open it to everybody there. So one relay runs on this machine's network and one on compose's, with a
+  # Unix socket between them. The gateway asks llm.internal (a name Ollama takes from a server that listens on 127.0.0.1).
+  llm-relay:
+    <<: *locked
+    profiles: [llm-here]
+    image: &relay ${RELAY_IMAGE:-localhost/substrate-relay:dev}
+    build: {context: ./relay, dockerfile: Containerfile}
+    command: ["socat", "TCP-LISTEN:8080,fork,reuseaddr", "UNIX-CONNECT:/relay/llm.sock"]
+    read_only: true
+    networks: {default: {aliases: [llm.internal]}}
+    volumes:
+      - llm-relay:/relay
+  llm-relay-host:
+    <<: *locked
+    profiles: [llm-here]
+    image: *relay
+    command: ["socat", "UNIX-LISTEN:/relay/llm.sock,fork,unlink-early", "${LOCAL_LLM_RELAY_TO:-TCP:127.0.0.1:11434}"]
+    network_mode: host
+    read_only: true
+    volumes:
+      - llm-relay:/relay
+
   # Cognee's memory models (S-247). Both GGUFs
   # sit in MEMORY_MODELS_DIR and are reached by Cognee only (published on 127.0.0.1), not through the gateway: they are
   # local and their calls are Cognee's ingest, not a caller's model use. Together about 1.8 GB of VRAM at their peak (S-264).
@@ -148,6 +176,7 @@ services:
   # chunk takes ~60 s. On a larger GPU, or without the decider, set EXTRACTOR_ARGS with -ngl 99.
   extractor:
     <<: *locked
+    profiles: [cognee]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EXTRACTOR_MODEL\" --host 0.0.0.0 --port 8080 $$EXTRACTOR_ARGS"]
     environment:
@@ -177,6 +206,7 @@ services:
   # with every layer there, and on the CPU it takes 4.5 s, a short query 0.02 s, with ~0.65 GB of VRAM.
   embedder:
     <<: *locked
+    profiles: [embedder, cognee]
     image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
     entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$EMBEDDER_MODEL\" --host 0.0.0.0 --port 8080 $$EMBEDDER_ARGS"]
     environment:
@@ -205,6 +235,7 @@ services:
   # may hold it. It calls only the two models above. Each dataset has its own stores and every call needs a key (S-250).
   cognee:
     <<: *locked
+    profiles: [cognee]
     image: ${COGNEE_IMAGE:-localhost/substrate-cognee:dev}
     build:
       context: ./cognee
@@ -266,6 +297,7 @@ services:
   # http://127.0.0.1:COGNEE_UI_PORT through the desktop's Caddy, which serves Cognee's API there too (desktop/apps.caddy).
   cognee-ui:
     <<: *locked
+    profiles: [cognee]
     image: ${COGNEE_UI_IMAGE:-docker.io/cognee/cognee-ui:main-21d8e0f@sha256:5153a94dc6e03681f8105def0a503249e4172b42850586db06bf1430fc73caf4}
     network_mode: host
     read_only: true
@@ -277,8 +309,8 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
 
   # The graph (S-341): Graphboard's server and its database, Postgres with pgvector and pgGraph, both built from Graphboard's
-  # own Containerfiles at the commit repos.yaml pins (scripts/up.sh passes it in). Beside Cognee, which stays the memory.
-  # Only with `scripts/up.sh graph`. The database has no port: it is reached on compose's network.
+  # own Containerfiles at the commit repos.yaml pins (scripts/up.sh passes it in). The assistant's memory when ASSISTANT_MEMORY=graph.
+  # With that, or `scripts/up.sh graph`. The database has no port: it is reached on compose's network.
   graph-db:
     <<: *locked
     profiles: [graph]
@@ -312,7 +344,7 @@ services:
     environment:
       GRAPHBOARD_DATABASE_URL: postgres://postgres:${GRAPH_DB_PASSWORD:-}@graph-db/postgres
       GRAPHBOARD_OWNER_KEY: ${GRAPH_OWNER_KEY:-}
-      # the embedder Cognee uses too; empty: none
+      # the embedder Cognee uses too; empty: none (scripts/up.sh empties it when no embedder runs)
       GRAPHBOARD_EMBEDDER_URL: ${GRAPHBOARD_EMBEDDER_URL-http://embedder:8080/v1}
       GRAPHBOARD_EMBEDDER_MODEL: ${GRAPHBOARD_EMBEDDER_MODEL-qwen3-embedding}
       GRAPHBOARD_EMBEDDER_WAIT: ${GRAPHBOARD_EMBEDDER_WAIT:-5000}
@@ -383,6 +415,8 @@ services:
       ASSISTANT_WEB: ${ASSISTANT_WEB:-}
       ASSISTANT_OUTSIDE: ${ASSISTANT_OUTSIDE:-}
       ASSISTANT_NIM_MODEL: ${ASSISTANT_NIM_MODEL:-}
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}   # set: there is no local-llm here to watch
+      COGNEE_ON: ${COGNEE_ON:-}
     networks: [default, web]
     volumes:
       - ${ASSISTANT_HOME:-/nonexistent}:${ASSISTANT_HOME:-/nonexistent}
@@ -520,6 +554,7 @@ services:
       GRAPH_PORT: ${GRAPH_PORT:-8120}
       DESKTOP_GRAPH_PORT: ${DESKTOP_GRAPH_PORT:-8121}
       ASSISTANT_MEMORY: ${ASSISTANT_MEMORY:-}
+      COGNEE_ON: ${COGNEE_ON:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${DESKTOP_SANDBOX_PORT:-8101}/"]
       interval: 2s
@@ -534,3 +569,4 @@ networks:
 volumes:
   gateway-logs:
   graph-data:
+  llm-relay:

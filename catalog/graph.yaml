@@ -4,14 +4,14 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: graph
-  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, which can be the assistant's memory in place of Cognee (S-345).
+  description: Graphboard's server and page, compose service and profile graph; our own graph of what is known, the assistant's memory with ASSISTANT_MEMORY=graph (S-345).
 spec:
   type: service
   lifecycle: experimental
   owner: group:default/openreplicant
   system: substrate
   providesApis: [graph-api]
-  dependsOn: [component:graph-db, component:embedder]
+  dependsOn: [component:graph-db, component:embedder, component:graphboard]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
