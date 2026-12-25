@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One dated, encrypted file with what cannot be made again: Cognee's data, the assistant's ledgers, the graph and .env
-# (S-330, S-341). Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is
+# One dated, encrypted file with what cannot be made again: Cognee's data, the assistant's ledgers, the graph, .env
+# (S-330, S-341) and your agents (agents/*.md). Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is
 # copied while it is being written. The graph is in it if its volume is there: its database alone is started for a
 # pg_dump, and stopped again.
 #
@@ -68,6 +68,11 @@ if [ "$1" = --restore ]; then
   mkdir -p "$COGNEE_HOME" "$ASSISTANT_HOME"
   cp -a "$tmp/cognee/." "$COGNEE_HOME/"
   cp -a "$tmp/assistant/." "$ASSISTANT_HOME/"
+  # an agent that is here stays as it is
+  for f in "$tmp"/agents/*.md; do
+    [ -e "$f" ] && [ ! -e "$ROOT/agents/${f##*/}" ] || continue
+    mkdir -p "$ROOT/agents"; cp "$f" "$ROOT/agents/"
+  done
   if [ ! -e "$mine" ]; then install -m 600 "$tmp/env" "$mine"
   elif ! cmp -s "$tmp/env" "$mine"; then
     echo "your .env was kept and is not the backup's: this data needs the COGNEE_PASSWORD and COGNEE_API_KEY it was made with" >&2
@@ -84,6 +89,10 @@ cp -a "$COGNEE_HOME/system" "$COGNEE_HOME/data" "$tmp/cognee/"
 cp -a "$ASSISTANT_HOME" "$tmp/assistant"
 cp "$ENV_FILE" "$tmp/env"
 echo "$COGNEE_HOME" > "$tmp/cognee-home"
+mkdir "$tmp/agents"
+for f in "$ROOT"/agents/*.md; do
+  [ ! -e "$f" ] || [ "${f##*/}" = README.md ] || cp "$f" "$tmp/agents/"
+done
 graph=()
 if "$ENGINE" volume inspect "$volume" >/dev/null 2>&1; then
   db_start
@@ -93,7 +102,7 @@ if "$ENGINE" volume inspect "$volume" >/dev/null 2>&1; then
   graph=(graph-roles.sql graph.dump)
 fi
 out="$(realpath "$1")/substrate-$(date +%Y-%m-%d-%H%M%S).tar.zst.gpg"
-tar --zstd -c -C "$tmp" cognee assistant env cognee-home "${graph[@]}" | locked --symmetric --cipher-algo AES256 --output "$out.part"
+tar --zstd -c -C "$tmp" cognee assistant env cognee-home agents "${graph[@]}" | locked --symmetric --cipher-algo AES256 --output "$out.part"
 # read back and compared with what went in, before it gets its name
 locked --decrypt "$out.part" | tar --zstd -d -C "$tmp" || die "the copy does not read back as it was written"
 mv "$out.part" "$out"

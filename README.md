@@ -80,7 +80,7 @@ Its decisions are in `office.jsonl` beside the assistant's ledger. Empty `OFFICE
     scripts/backup.sh /path/on/another/disk          # one dated file, encrypted; gpg asks for a passphrase
     scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
 
-It holds Cognee's data, the assistant's ledgers, the graph (a `pg_dump`) and `.env`, with every key in it. The graph is put
+It holds Cognee's data, the assistant's ledgers, the graph (a `pg_dump`), your `agents/` and `.env`, with every key in it. The graph is put
 back into a new volume only: `podman volume rm substrate_graph-data` first, if it is there. Without the passphrase the file cannot be
 read, so keep that somewhere else. Old copies are yours to delete.
 
@@ -165,6 +165,11 @@ can change that). The tools named in `ASSISTANT_ASK` wait there for your yes. In
   that model too. Only [open look-ups](#open-look-ups) change that, and only for a conversation you mark.
 - **The record:** the ledger in `ASSISTANT_HOME` (default `~/.local/share/substrate/assistant`) holds every message, each
   step, what it took and your word on it.
+
+## Yours
+
+`PERSON` in `.env` is your name, as the assistant and its memory have it (empty: "the user"). `PERSON_ABOUT` is an optional line that
+it is told after your name, such as `builds these projects`. For an agent of your own, write one file, [agents/NAME.md](agents/README.md), and run `scripts/up.sh`.
 
 ## Open look-ups
 

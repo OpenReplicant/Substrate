@@ -7,11 +7,11 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant
-  description: One conversation with Pete. It answers what it can and hands the rest to sub-agents. A Cascode loop that Morphogen runs as a cell.
+  description: One conversation with the person. It answers what it can and hands the rest to sub-agents. A Cascode loop that Morphogen runs as a cell.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "intent: "answer Pete's messages about his projects""
-      stated | deploy/assistant/assistant.exs | "kpis: %{"result" => "Pete's word on it", "cost" => "dollars a message", "ms" => "time to the answer"}"
+      stated | deploy/assistant/assistant.exs | "intent: "answer #{who}'s messages about their projects""
+      stated | deploy/assistant/assistant.exs | "kpis: %{"result" => "#{who}'s word on it", "cost" => "dollars a message", "ms" => "time to the answer"}"
 spec:
   type: agent
   lifecycle: experimental
@@ -28,7 +28,7 @@ metadata:
   description: What the assistant is told; it decides what it answers itself and what it hands over.
   annotations:
     morphogen.dev/evidence: |
-      stated | deploy/assistant/assistant.exs | "what the assistant is told is a file of words, for Pete to edit"
+      stated | deploy/assistant/assistant.exs | "what the assistant is told is a file of words, for the person to edit"
 spec:
   type: prompt
   lifecycle: experimental
@@ -241,7 +241,7 @@ apiVersion: backstage.io/v1alpha1
 kind: API
 metadata:
   name: coder-changes
-  description: The coder's patch in the assistant's ledger, which scripts/changes.sh puts on a branch after Pete's yes. The tests cover the side that takes the patch, not the coder.
+  description: The coder's patch in the assistant's ledger, which scripts/changes.sh puts on a branch after the person's yes. The tests cover the side that takes the patch, not the coder.
 spec:
   type: json
   lifecycle: experimental

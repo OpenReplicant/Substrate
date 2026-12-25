@@ -54,6 +54,25 @@ cmp "$d/before" "$d/.env" || { echo "FAIL a second run changed .env" >&2; exit 1
 printf 'A=1' > "$d/.env"; filled > /dev/null
 same "a last line without its newline stays whole" A=1 "$(head -1 "$d/.env")"
 
+# who the assistant works for, and agents of your own
+same "no name" User "$(SUBSTRATE_ENV_FILE="$tmp/none" lib person_name)"
+same "a name, with its space" "Ada Byron" "$(PERSON='Ada Byron' lib person_name)"
+mkdir -p "$tmp/own/agents"
+agents() { lib "ROOT='$tmp/own'; agent_files"; }
+echo how > "$tmp/own/agents/README.md"
+same "no agent, and the how-to is none" "" "$(agents)"
+printf 'one\n' > "$tmp/own/agents/a.md"; printf 'two\n' > "$tmp/own/agents/b.md"
+same "each agent with its name, so that a change is seen" "$(printf '%s\n' a.md one b.md two)" "$(agents)"
+# the files of words: no name of anybody, and only placeholders that assistant.exs fills. reader.md has a name until the trial that reads it ends
+words=$(cd "$here/.." && ls deploy/assistant/prompt.md deploy/assistant/notes.md deploy/assistant/office.md deploy/assistant/settings.json deploy/coder/prompt.md)
+for f in $words; do
+  ! grep -qw Pete "$here/../$f" || { echo "FAIL $f names Pete: write {person}" >&2; exit 1; }
+  for mark in $(grep -oE '\{[A-Za-z]+\}' "$here/../$f" | sort -u); do
+    case $mark in '{person}' | '{Person}' | '{built}') ;;
+      *) echo "FAIL $f: $mark is not filled" >&2; exit 1 ;; esac
+  done
+done
+
 # the folder that open look-ups read: never one that holds or is in what is private
 folder() { lib "public_folder '$1' '$tmp/kept'" 2>/dev/null; }
 mkdir -p "$tmp/public/repo" "$tmp/kept/inside" "$tmp/home/.hidden" "$tmp/home/code"
@@ -137,6 +156,7 @@ b="$tmp/b"; mkdir -p "$b/root/scripts" "$b/out" "$b/home/cognee/system" "$b/home
 cp "$here/lib.sh" "$here/backup.sh" "$b/root/scripts/"; cp "$here/../repos.yaml" "$b/root/"; mkdir -p "$b/root/deploy/graph"; cp "$here/../deploy/graph/restore.sql" "$b/root/deploy/graph/"; echo secret-word > "$b/pass"
 echo graph > "$b/home/cognee/system/db"; echo text > "$b/home/cognee/data/t"; echo row > "$b/home/assistant/assistant.jsonl"; echo no > "$b/home/cognee/.env"
 printf 'COGNEE_HOME=%s\nCOGNEE_PASSWORD=pw-in-env\n' "$b/home/cognee" > "$b/root/.env"
+mkdir "$b/root/agents"; echo one > "$b/root/agents/mine.md"; echo how > "$b/root/agents/README.md"
 # a stand-in for podman: $b/volume is the graph's volume and what is in it, $b/db says its database runs
 cat > "$b/bin/podman" <<STUB
 #!/bin/sh
@@ -163,7 +183,12 @@ same "one file, for you only" "600 1" "$(stat -c %a "$file") $(find "$b/out" -ty
 ! grep -qaF pw-in-env "$file" || { echo "FAIL the backup is not encrypted" >&2; exit 1; }
 ! backup --restore "$file" 2> /dev/null || { echo "FAIL data was written over" >&2; exit 1; }
 mv "$b/home" "$b/was"; mv "$b/root/.env" "$b/env"
+mv "$b/root/agents" "$b/agents-was"
 backup --restore "$file" > /dev/null
+same "your agents are back, and not the how-to" "mine.md one" "$(ls "$b/root/agents") $(cat "$b/root/agents/mine.md")"
+echo changed > "$b/root/agents/mine.md"; mv "$b/home" "$b/home-again"
+backup --restore "$file" > /dev/null
+same "an agent that is there is not written over" changed "$(cat "$b/root/agents/mine.md")"
 rm "$b/was/cognee/.env"   # not Cognee's data, so it is not in it
 diff -r "$b/was" "$b/home" && cmp "$b/env" "$b/root/.env" || { echo "FAIL not restored as it was" >&2; exit 1; }
 same "the folder for copies is gone" "" "$(ls -A "$b/root/.state")"

@@ -45,7 +45,9 @@ for what; do
       ledger=$(realpath -m "$(setting ASSISTANT_HOME "$(dirname "$cognee")/assistant")")/assistant.jsonl
       if [ -f "$ledger" ]; then
         mount "$ledger" /src/assistant.jsonl
-        call ledger /src/assistant.jsonl assistant Pete   # as assistant.exs names both
+        PERSON_NAME=$(person_name); export PERSON_NAME
+        # the name goes by the environment, as it may hold a space
+        calls="$calls Graphboard.Load.main(~w($url ledger /src/assistant.jsonl assistant) ++ [System.get_env(~s(PERSON_NAME))]);"
         boards="$boards conversations"
       else echo "no log yet: $ledger" >&2; fi ;;
   esac
@@ -65,5 +67,5 @@ MOUNTS
 GRAPHBOARD_KEY=$(env_value GRAPH_OWNER_KEY); export GRAPHBOARD_KEY   # by name: the key is on no command line
 [ -n "$GRAPHBOARD_KEY" ] || die "no GRAPH_OWNER_KEY in $ENV_FILE"
 "$ENGINE" run --rm --network "${PROJECT}_default" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-  -e HOME=/tmp -e GRAPHBOARD_KEY "$@" "$image" /app/bin/graphboard eval "$calls"
+  -e HOME=/tmp -e GRAPHBOARD_KEY -e PERSON_NAME "$@" "$image" /app/bin/graphboard eval "$calls"
 for b in $(printf '%s\n' $boards | sort -u); do graph_embed "$b"; done
