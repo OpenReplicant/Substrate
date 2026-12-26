@@ -149,6 +149,20 @@ there last (merged pull requests and decisions). Of a project written `OWNER/NAM
 may be ten minutes old, and thirty for what was merged. A private one needs a key, which there is no place for yet. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
 Its decisions are in `projects.jsonl` beside the assistant's ledger.
 
+## The graphics card
+
+The chat model keeps the graphics card while it runs, about 7 of 8 GB with the settings here. With `LOCAL_LLM_IDLE_MIN=30` in `.env` and `scripts/up.sh` it leaves the
+card when nobody has used it for 30 minutes, and the next question starts it again (S-393). Here that took 4 seconds with the answer; it takes longer when other
+programs have pushed the model's file out of memory. What it had read of a conversation is read again.
+
+    scripts/gpu.sh          # who has the card
+    scripts/gpu.sh take     # it is yours, for a game or a program of your own; the assistant says so when it is asked
+    scripts/gpu.sh give     # and back
+    scripts/gpu.sh free     # the model leaves now; the next question starts it
+
+It is off by default, as Morphogen needs a way to Podman for it. It gets the least: a filter (`engine`) that can look at, start and stop the model's container and nothing
+else. It needs Podman without root, and Morphogen in its container.
+
 ## A backup
 
     scripts/down.sh

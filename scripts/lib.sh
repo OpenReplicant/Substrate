@@ -167,6 +167,16 @@ gateway_config() {   # BASE MODEL KEYED(true|false) NAME...
     "$ROOT/deploy/gateway/config.json" --args -- "$@"
 }
 
+# The same when the model leaves the graphics card while nobody uses it (LOCAL_LLM_IDLE_MIN): it is asked through Morphogen, which starts it. The
+# models are named, since the gateway lists only those when the server does not answer
+gateway_turns() {   # NAME...: the models that are asked for beside those of the recipes
+  jq --slurpfile recipes "$ROOT/deploy/recipes.json" \
+    '.providers["local-llm"] |= (.network_config.base_url = "http://morphogen:4320/use/local-llm"
+      | .keys[0].models = ([($recipes[0].classes[].models[]), $ARGS.positional[]
+          | select(startswith("local-llm/")) | ltrimstr("local-llm/")] | unique))' \
+    "$ROOT/deploy/gateway/config.json" --args -- "$@"
+}
+
 # The graph's API, asked as its owner: PATH and a body in JSON. The key goes through a pipe, never on a command line.
 graph_api() {
   printf 'header = "Authorization: Bearer %s"\n' "$(env_value GRAPH_OWNER_KEY)" |

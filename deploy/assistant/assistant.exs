@@ -852,6 +852,41 @@ stack_to_graph = fn ->
   Task.start_link(fn -> look.(look, %{}, []) end)
 end
 
+# the graphics card (S-393): with LOCAL_LLM_IDLE_MIN the chat model leaves it when nobody has used it for so many minutes, and the next question starts
+# it again. scripts/up.sh lets the gateway ask it through the door here, by which Morphogen knows of each use. A person may take the card (scripts/gpu.sh)
+idle_min =
+  case Integer.parse(System.get_env("LOCAL_LLM_IDLE_MIN", "")) do
+    {min, ""} when min > 0 -> min
+    _ -> nil
+  end
+
+turns = if idle_min, do: at.local_llm, else: []
+
+chat_model =
+  for url <- turns do
+    {"local-llm",
+     %{
+       intent: "the chat model on this machine",
+       kpis: %{},
+       container: System.fetch_env!("LOCAL_LLM_CONTAINER"),
+       existing: true,
+       url: url,
+       needs: {"gpu", 1},
+       idle_s: idle_min * 60,
+       # a file that is no longer in memory is read from the disk
+       start_s: 300
+     }}
+  end
+
+if turns != [] do
+  config :morphogen,
+    engine: "/run/engine/engine.sock",
+    # on compose's network only: it has no login
+    door: [port: 4320, bind: {0, 0, 0, 0}],
+    resources: [{"gpu", %{intent: "the graphics card", kpis: %{}, size: 1, unit: "card", file: Path.join(state, "gpu.json")}}],
+    services: chat_model
+end
+
 config :morphogen,
   sessions: [assistant_session] ++ if(notes?, do: [notes_session], else: []) ++ if(office?, do: [office_session], else: []),
   # the pages: the conversation, each run step by step, and the decisions
@@ -881,7 +916,7 @@ config :morphogen,
         {"graph-db", Morphogen.Proxy.Templates.Postgres,
          %{intent: "the database of the graph", kpis: %{}, role: :health_check, endpoint: %{host: host}}}
       end ++
-      for url <- at.local_llm do
+      for url <- at.local_llm -- turns do
         {"local-llm", Morphogen.Proxy.Templates.ModelProvider,
          %{intent: "the chat model on this machine", kpis: %{}, role: :health_check, endpoint: %{url: url}}}
       end

@@ -1,0 +1,29 @@
+# Whoever has Podman's socket can do all that you can. This has it, and Morphogen has only the one made here: for the containers named in
+# CONTAINERS (a | between them) how each is, start and stop. After Morphogen's system/docs/engine.caddy.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+http:// {
+	bind unix//run/engine/engine.sock|0600
+	@look {
+		method GET
+		path_regexp c ^/containers/({$CONTAINERS})/(json)$
+	}
+	@act {
+		method POST
+		path_regexp c ^/containers/({$CONTAINERS})/(start|stop)$
+	}
+	# only what matched goes on, spelled anew: nothing else of the path, no query but the seconds
+	handle @look {
+		rewrite * /containers/{re.c.1}/{re.c.2}?
+		reverse_proxy unix//podman/podman.sock
+	}
+	handle @act {
+		rewrite * /containers/{re.c.1}/{re.c.2}?t={query.t}
+		reverse_proxy unix//podman/podman.sock
+	}
+	respond 403
+}
