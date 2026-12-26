@@ -10,15 +10,15 @@ cascode:
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: d704ff4c000797b46cf6215c591fef5e7c251b7c   # 2026-12-25, #180: programs beside containers, by trust; Cascode b3427c5 (#64: memory after two seconds)
+  system: c7da64854f49aa64c45d86a4ba653c83692b23c9   # 2026-12-25, #181: the page Papers; Cascode b3427c5 (#64: memory after two seconds)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: d704ff4c000797b46cf6215c591fef5e7c251b7c   # 2026-12-25, #180: maintain knows services
+  kit: c7da64854f49aa64c45d86a4ba653c83692b23c9   # 2026-12-25, #181: papers looked for by what can be tried, tests by worth, chance and hours
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: 83a00f109142bb3b2f609f0e34e9bdb0a97f66d7   # 2026-12-25, #44: links say what they are
+  checked: 878d7e9e4513bfc893cc712edab5dec2b4bfc8ef   # 2026-12-25, #45: a research graph, and a weight for each ranking
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace
