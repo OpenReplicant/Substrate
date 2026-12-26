@@ -214,6 +214,12 @@ setting that may change, what is in trial, what waits for your yes, what was tri
 `deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
 each setting may go is in `catalog/assistant.yaml`.
 
+## A small model for one decision
+
+`morphogen distill next . NAME` leads through handing one decision to something smaller and faster; `distill/` has those of this stack. The first one reads what memory
+brings back once more, beside the question. To have it, put a reranker as a GGUF file into `MEMORY_MODELS_DIR`, name it in `GRADER_MODEL` (`.env`), set
+`memory.graph.ranking.graded` to 30 in `deploy/assistant/settings.json`, and run `scripts/up.sh`. More of what is needed arrives, and each message is a little longer (S-396).
+
 ## Papers
 
 Morphogen can look through new papers each day for what this system still asks, and try here what they claim. It is off, since a model reads them; to turn it

@@ -309,12 +309,16 @@ ups
 same "the graph for its key, and the stack" 2 "$(grep -c ' up -d ' "$u/engine")"
 same "no up makes what runs anew" "" "$(grep ' up -d ' "$u/engine" | grep -vE -- ' --no-(recreate|deps)' || true)"
 for p in llama embedder; do started | grep -q -- "--profile $p " || { echo "FAIL profile $p is not started"; exit 1; }; done
+! started | grep -q -- '--profile grader ' || { echo "FAIL a grader is started that nobody named"; exit 1; }
+touch "$u/models/small.gguf"; echo GRADER_MODEL=small.gguf >> "$u/env"
+ups
+started | grep -q -- '--profile grader ' || { echo "FAIL the grader is not started"; exit 1; }
 
 # everything that is missing, at once, and nothing started
 rm "$u/dev/nvidia0"; echo 'LISTEN 0 1 127.0.0.1:8100 0.0.0.0:*' > "$u/listening"
-with MEMORY_MODELS_DIR=/nonexistent OFFICE_DIR=/nonexistent
+with MEMORY_MODELS_DIR=/nonexistent OFFICE_DIR=/nonexistent GRADER_MODEL=none.gguf
 ! up || { echo "FAIL a start with nothing set was taken"; exit 1; }
-for t in 'name a model' 'no embedder at' 'no NVIDIA GPU' 'OFFICE_DIR is not a folder' 'port 8100 is in use'; do
+for t in 'name a model' 'no embedder at' 'no grader at' 'no NVIDIA GPU' 'OFFICE_DIR is not a folder' 'port 8100 is in use'; do
   has said "$t" "not told: $t"
 done
 hasnt engine ' up -d \| rm ' "something was changed before all was checked"

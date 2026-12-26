@@ -162,6 +162,9 @@ spec:
     - "deploy/assistant/settings.json:memory.graph.ranking.words in 1..10"
     - "deploy/assistant/settings.json:memory.graph.ranking.names in 1..10"
     - "deploy/assistant/settings.json:memory.graph.ranking.alike in 1..10"
+    # how many of the first places a small reranker reads once more, where one runs (GRADER_MODEL), and how much its first places count above its later ones
+    - "deploy/assistant/settings.json:memory.graph.ranking.graded in 0..60"
+    - "deploy/assistant/settings.json:memory.graph.ranking.graded_k in 1..100"
     # of what comes with a message, what the model sees: 205 tokens, some 700 characters, are a second of each answer. 8,000 is as much as a tool's result
     - "deploy/recipes.json:classes.assistant.remind_chars in 500..8000"
 ---

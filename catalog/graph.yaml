@@ -11,7 +11,7 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   providesApis: [graph-api]
-  dependsOn: [component:graph-db, component:embedder, component:graphboard]
+  dependsOn: [component:graph-db, component:embedder, component:grader, component:graphboard]
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component

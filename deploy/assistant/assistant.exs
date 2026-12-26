@@ -96,6 +96,9 @@ number = fn path ->
   end
 end
 
+# one that may be 0, which is off
+number_or_none = fn path -> if get_in(settings, path) == 0, do: 0, else: number.(path) end
+
 words = fn path ->
   case get_in(settings, path) do
     text when is_binary(text) and text != "" -> fill.(text)
@@ -115,7 +118,7 @@ gateway = [
 store = Cascode.System2.Graphboard
 memory = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]
 # how it ranks is there too: Graphboard's own numbers, named so that a trial can change them (questions/trials/assistant-memory.yaml)
-ranking = Map.new(~w(rrf_k depth common words names alike), &{&1, number.(["memory", "graph", "ranking", &1])})
+ranking = Map.new(~w(rrf_k depth common words names alike graded graded_k), &{&1, number_or_none.(["memory", "graph", "ranking", &1])})
 found = fn what -> [top_k: number.(["memory", "graph", what]), per_document: number.(["memory", "graph", "per_document"]), ranking: ranking] end
 
 # an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
