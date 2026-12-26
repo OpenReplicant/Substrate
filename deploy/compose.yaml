@@ -37,12 +37,14 @@ services:
       APP_PORT: "8080"
       GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:-}
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      CLAUDE_SERVER_KEY: ${CLAUDE_SERVER_KEY:-}
       CASCODE_GATEWAY_KEY: ${CASCODE_GATEWAY_KEY:-}
       ASSISTANT_PRIVATE_KEY: ${ASSISTANT_PRIVATE_KEY:-}
       CODER_GATEWAY_KEY: ${CODER_GATEWAY_KEY:-}
       LOCAL_LLM_URL_KEY: ${LOCAL_LLM_URL_KEY:-}
     labels: {substrate.gateway: "${GATEWAY_SUM:-}"}   # a change to its configuration makes it anew
-    networks: [default, coder]
+    networks: [default, coder, claude]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 2s
@@ -53,6 +55,27 @@ services:
       - gateway-logs:/app/logs
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
+
+  # Claude through your own subscription, as the gateway's provider `claude`: only with CLAUDE_CODE_OAUTH_TOKEN in .env (S-385).
+  # It alone has that token, and only the gateway reaches it.
+  claude:
+    <<: *locked
+    profiles: [claude]
+    image: ${CLAUDE_IMAGE:-localhost/substrate-claude:dev}
+    build: {context: ./claude, dockerfile: Containerfile, args: {CASCODE_REF: "${CASCODE_REF:-}"}}
+    networks: [claude]
+    sysctls: *no-ipv6
+    read_only: true
+    tmpfs: ["/tmp:mode=1777", "/home/claude:uid=1000,gid=1000,mode=700"]
+    mem_limit: 3g   # two runs at once, and their files
+    pids_limit: 512
+    environment:
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      CLAUDE_SERVER_KEY: ${CLAUDE_SERVER_KEY:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8130/health"]
+      interval: 2s
+      retries: 30
 
   # The decision model (the dual-process harness's System 1): a GGUF on llama.cpp's /v1/systemone (upstream since
   # b11361), on the GPU. Reached only through the gateway, as its provider `decider`. Nothing here asks it
@@ -430,6 +453,7 @@ services:
     environment:
       DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
       GRAPH_OWNER_KEY: ${GRAPH_OWNER_KEY:-}
+      GATEWAY_ADMIN_PASSWORD: ${GATEWAY_ADMIN_PASSWORD:-}
       VIEWSPACE_PORT: ${DESKTOP_PORT:-8100}
       VIEWSPACE_SANDBOX_PORT: ${DESKTOP_SANDBOX_PORT:-8101}
       DESKTOP_CHAT_PORT: ${DESKTOP_CHAT_PORT:-8111}
@@ -438,6 +462,8 @@ services:
       ASSISTANT_PORT: ${ASSISTANT_PORT:-8092}
       GRAPH_PORT: ${GRAPH_PORT:-8120}
       DESKTOP_GRAPH_PORT: ${DESKTOP_GRAPH_PORT:-8121}
+      GATEWAY_PORT: ${GATEWAY_PORT:-8090}
+      DESKTOP_GATEWAY_PORT: ${DESKTOP_GATEWAY_PORT:-8122}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${DESKTOP_SANDBOX_PORT:-8101}/"]
       interval: 2s
@@ -448,6 +474,7 @@ networks:
   coder:
     internal: true
   web:
+  claude:
 
 volumes:
   gateway-logs:

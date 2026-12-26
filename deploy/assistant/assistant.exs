@@ -153,7 +153,9 @@ web_tool = fn name, as, description, properties, required, example, always ->
     example: example,
     always: always,
     for: [:private],
-    sends: true
+    sends: true,
+    # by strangers: from then on what acts, or leaves this machine, waits for a yes (Cascode's guard, S-383)
+    untrusted: true
   )
 end
 
@@ -254,11 +256,11 @@ delegates = %{
 
 delegates = if web?, do: Map.put(delegates, "researcher", researcher), else: delegates
 
-# open look-ups (ASSISTANT_OUTSIDE: claude, nvidia or both; empty: off). A conversation that the person marked as project work on the page may hand a
+# open look-ups (ASSISTANT_OUTSIDE: claude, nvidia, or models, which gives no helper and only lets the person choose one on the page; empty: off). A conversation that the person marked as project work on the page may hand a
 # question to a model outside this machine. Cascode holds what is private back from it by where it came from (`labels`), not a model: it
 # gets the brief and the folder of public repositories (ASSISTANT_PUBLIC_DIR, which scripts/up.sh checks), nothing else
 outside = "ASSISTANT_OUTSIDE" |> System.get_env("") |> String.split([",", " "], trim: true) |> Enum.uniq()
-outside -- ~w(claude nvidia) == [] || raise "ASSISTANT_OUTSIDE takes claude and nvidia"
+outside -- ~w(claude nvidia models) == [] || raise "ASSISTANT_OUTSIDE takes claude, nvidia and models"
 
 lookup = fn model, about, more ->
   [
@@ -305,7 +307,7 @@ delegates = if "nvidia" in outside, do: Map.put(delegates, "nvidia", nvidia.()),
 
 # agents of your own: a file each, agents/NAME.md, in the form of Claude Code's sub-agents (agents/README.md), with a part of its fields.
 # They have the limits of those above. What is not understood stops the start, so that nothing seems to work that does not
-built_in = ~w(reader coder researcher claude nvidia)
+built_in = ~w(reader coder researcher claude nvidia models)
 
 # the names a file may give a tool, ours and Claude Code's, and what each is here
 tool_names = %{
@@ -440,12 +442,14 @@ web_prompt =
     look it up here, and what you last knew, if that helps.\
     """
 
+helpers = outside -- ["models"]
+
 outside_prompt =
-  if outside == [],
+  if helpers == [],
     do: "",
     else:
       "\n\nWhen #{who} has marked the conversation as project work, give a question that the code or docs of the public repositories " <>
-        "answer to #{Enum.join(outside, " or ")}, before anything that reads memory or files: what you or a sub-agent read of those makes " <>
+        "answer to #{Enum.join(helpers, " or ")}, before anything that reads memory or files: what you or a sub-agent read of those makes " <>
         "the conversation private, and then nothing may go outside."
 
 # what the assistant is told is a file of words, for the person to edit; only what it may do on the web and outside depends on settings

@@ -12,7 +12,9 @@ them Bad (S-326). The assistant and `reader` think briefly before they answer (S
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
-page, with a window for each project, by its name: Cascode (the assistant), Morphogen (the lab) and Graphboard (the graph).
+page, with a window for each project, by its name: Cascode (the assistant), Morphogen (the lab), Graphboard (the graph), and
+Bifrost, the model gateway: which models there are, and every call with its time and tokens (never what was said). A change made there lasts until the
+gateway starts again; to keep one, change `deploy/gateway/config.json`.
 The windows are tabs in the bar on top, beside Start; drag one by its tab, or float it and drop it at an edge, to have
 several in sight. A first visit opens the assistant beside what holds its memory; "Default layout" in the Start menu goes back to that. You sign
 in once, as `owner`, with `DESKTOP_PASSWORD` from `.env`, and every window lets you in. Opened by its own address, the graph asks for `owner` and
@@ -59,9 +61,20 @@ its text.
 ## Which model answers
 
 **Settings** on the assistant's page lists the models that the gateway has. One outside this machine answers only in a conversation marked as
-**Project work**, which needs [open look-ups](#open-look-ups) to be on; everywhere else the model of this machine answers, whatever is chosen. A chosen
+**Project work**, which needs `ASSISTANT_OUTSIDE=models` in `.env` (or [open look-ups](#open-look-ups), which allow it too); everywhere else the model of this machine answers, whatever is chosen. A chosen
 model outside gets the whole of that conversation and the assistant's instructions, with your name in them (`PERSON`, `PERSON_ABOUT`), but
 neither your files nor its memory. The terms of NVIDIA's free models, below, hold for this too.
+**Claude, through your own subscription**, is listed once `.env` has `CLAUDE_CODE_OAUTH_TOKEN`: run `claude setup-token` on your machine, sign in,
+and put there what it prints. A container of its own then runs the real Claude Code for each request; nothing else here sees that token. It is
+for you alone (Anthropic does not let anyone offer their subscription to others), it counts towards your plan's limits, and a long conversation
+may cost more of them than in Claude Code itself.
+OpenRouter's free ones are listed by themselves once `OPENROUTER_API_KEY` is set; who serves one may keep what is sent and train on it.
+
+## What strangers wrote
+
+What the researcher finds on the web was written by strangers, and may hold orders meant for the assistant. So once it has read any, whatever acts or
+sends something out of this machine waits for your yes on the page, which says why, until you begin a new conversation. Its answers then have no
+pictures, and no address but those that you or a page gave.
 
 ## Open look-ups
 

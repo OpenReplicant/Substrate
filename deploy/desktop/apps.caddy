@@ -6,3 +6,30 @@ import app lab {$DESKTOP_LAB_PORT} 127.0.0.1:{$PAGE_PORT}
 # Graphboard as it is: Caddy keeps the Host header and passes the websocket at /live, which its page needs. It takes the
 # owner's key that start.sh gives and opens a session with it; without the desktop's sign-in it asks for its own (S-346)
 import app graph {$DESKTOP_GRAPH_PORT} 127.0.0.1:{$GRAPH_PORT}
+# The gateway's own pages (Bifrost): its API takes the admin's name and password with each request, which start.sh gives, but
+# its page asks first whether it has a session, which only its own sign-in makes. So for who comes with that credential, the
+# two questions about a session are answered here; everything else is the gateway's to allow or refuse.
+import app gateway {$DESKTOP_GATEWAY_PORT} unix//tmp/gateway.sock
+http:// {
+	bind unix//tmp/gateway.sock|0600
+	@session {
+		path /api/session/is-auth-enabled
+		header Authorization Basic*
+	}
+	handle @session {
+		header Content-Type application/json
+		respond `{"is_auth_enabled":true,"has_valid_token":true,"auth_type":"password","inference_auth_enforced":true,"setup_required":false,"setup_token_configured":false}`
+	}
+	# no ticket: the page then opens its websocket without one, and the credential goes with it
+	@ticket {
+		path /api/session/ws-ticket
+		header Authorization Basic*
+	}
+	handle @ticket {
+		header Content-Type application/json
+		respond `{}`
+	}
+	handle {
+		reverse_proxy 127.0.0.1:{$GATEWAY_PORT}
+	}
+}

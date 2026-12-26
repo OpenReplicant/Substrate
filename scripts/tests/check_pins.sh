@@ -21,6 +21,7 @@ morphogen|checked|.claude-plugin/plugin.json|morphogen|the plugin .claude/settin
 morphogen|system|system/mix.exs|cascode_web|the assistant's page and scripts/assistant.sh
 morphogen|system|Containerfile|(--target system)|deploy/compose.yaml builds that target
 morphogen|kit|morphogen/maintain.py|live_days|scripts/up.sh starts `morphogen maintain`, and scripts/live.sh answers it
+cascode|checked|lib/cascode/claude_server.ex|CLAUDE_SERVER_|deploy/claude is built from it
 viewspace|checked|Caddyfile|VIEWSPACE_LOGINS|deploy/desktop signs its windows in with it
 graphboard|checked|Containerfile|GRAPHBOARD_BIND|deploy/compose.yaml builds the graph's server from it
 graphboard|checked|db/Containerfile|shared_preload_libraries=graph|and its database from this
