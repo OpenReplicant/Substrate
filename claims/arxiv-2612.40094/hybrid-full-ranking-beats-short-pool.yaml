@@ -1,0 +1,68 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: EvidenceClaim
+metadata:
+  name: hybrid-full-ranking-beats-short-pool
+  description: At 2048 history tokens on LoCoMo, plain hybrid ranking that filled the budget answered more accurately
+    than a reranked top-50 pool that delivered only 1,572 tokens on average.
+spec:
+  about: component:default/fill-budget-from-full-ranking
+  role: component:default/memory
+  source:
+    kind: preprint
+    title: What Matters Under a Token Budget? An Empirical Study of Conversational Memory Retrieval
+    id: arXiv:2612.40094
+    url: https://arxiv.org/abs/2612.40094v1
+    version: v1
+    location: Section 5.2, RQ2
+    read: the text as arXiv gives it
+    quote: 'On LoCoMo the difference reverses: S1 achieves 60.0% against S0’s 65.5% at 2048'
+    quote_location: 'arXiv HTML #S5.SS2.SSS0.Px1.p1.1'
+    quote_status: checked
+    quote_note: matched against the paper's text (html, sha256 15687328bb29) by morphogen.research html_to_text
+      v1, after NFKC and with quotes, dashes and whitespace made plain
+  claim:
+    statement: At 2048 history tokens on LoCoMo, plain hybrid ranking that filled the budget answered more accurately
+      than a reranked top-50 pool that delivered only 1,572 tokens on average.
+    metric: Accuracy (%)
+    value: 65.5
+    finding: better
+    runs: 1
+    cases: 200
+    reporting: self
+    better: higher
+    baseline:
+      name: fine-tuned reranking of hybrid top-50
+      value: 60.0
+  conditions:
+    models:
+    - name: Claude Sonnet 4.6
+    - name: all-MiniLM-L6-v2
+    dataset:
+      name: LoCoMo, 200 questions from ten conversations
+    hardware:
+      name: unstated
+    method: Whole turns were packed greedily by hybrid RRF order into 2048 tokens, against the same packing of a
+      reranked 50-turn pool.
+    unstated:
+    - effect on a local 35B model
+    - effect on documents and code rather than chat turns
+  assessments:
+  - system: system:default/substrate
+    against:
+    - resource:default/qwen4-35b-a3b-iq3-s
+    - resource:default/llama-cpp-b12973
+    - resource:default/gtx-1070
+    status: predicted
+    prediction:
+      p_transfer: 0.4
+      reason: This bears on keeping enough candidates (memory.graph.recall, remind, remind_chars) to use the character
+        allowance. The limits here are counts and characters rather than the paper's token packing, and each extra
+        2,000 tokens costs about 10 seconds of reading on this machine.
+      by: sonnet; not reviewed by a person
+      date: '2026-12-25'
+      before_outcome: true
+    date: '2026-12-25'
+    serves:
+    - goal: remembers-what-matters
+      by: little
+      because: It helps only when recall is called and the answer lies below the tenth place.

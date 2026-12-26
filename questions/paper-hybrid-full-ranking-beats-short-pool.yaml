@@ -1,0 +1,46 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: paper-hybrid-full-ranking-beats-short-pool
+spec:
+  question: Does this make assistant-memory better here? In deploy/assistant/settings.json set memory.graph.recall
+    from 10 to 20. Leave memory.graph.remind, recipes.json and everything else as they are.
+  kind: improve
+  of: component:default/assistant-memory
+  asked:
+    at: '2026-12-26T03:58:04Z'
+    because: 'paper: arXiv:2612.40094, claim hybrid-full-ranking-beats-short-pool'
+    evidence:
+      paper: https://arxiv.org/abs/2612.40094v1
+      claim: claims/arxiv-2612.40094/hybrid-full-ranking-beats-short-pool.yaml
+  answers:
+  - name: longer-recall
+    says: Returning more of the fused ranking on recall brings the answer whole to the model in a larger share of
+      exchanges, without more than 200 extra characters coming with a message.
+    p: 0.85
+    because: 'Higher than the 0.4 given for transfer, because the trial asks only whether the answer arrives: a
+      longer list should not lower that, and recall does not count towards the characters that come with a message.
+      It could fail if the answers are already within the first 10 or a size limit cuts the list. The trial does
+      not see the extra reading a recall then costs, or whether the model answers better.'
+    by: sonnet
+    claim: hybrid-full-ranking-beats-short-pool
+    change:
+      file: questions/changes/paper-hybrid-full-ranking-beats-short-pool/longer-recall.patch
+      sha256: 7c9bc8163701489bfb2b8753427542520b01ffa4a0ac56f1d94a222139d76e35
+  trial:
+    measure: share of the exchanges with the answer that reach the model whole, the mean of with a message and by
+      `recall` (questions/trials/recall.sh)
+    better: higher
+    keeps:
+      measure: characters that come with a message (some 700 are a second of each answer)
+      better: lower
+      at_most_loss: 200
+    rounds: 1
+    timeout_s: 300
+    cost_hours: 0.05
+    now: sh questions/trials/recall.sh now
+    tries:
+      longer-recall: sh questions/trials/recall.sh questions/changes/paper-hybrid-full-ranking-beats-short-pool/longer-recall.patch
+  registered:
+    at: '2026-12-26T03:58:26Z'
+    sha256: ffdd77a264f15aa82a79f0466676785fc01220f25602e2d5857da4f03731ea53

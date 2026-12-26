@@ -1,0 +1,13 @@
+diff --git a/deploy/assistant/settings.json b/deploy/assistant/settings.json
+index ddeba30..00a739e 100644
+--- a/deploy/assistant/settings.json
++++ b/deploy/assistant/settings.json
+@@ -10,7 +10,7 @@
+   "memory": {
+     "graph": {
+       "remind": 4,
+-      "recall": 10,
++      "recall": 20,
+       "per_document": 1,
+       "ranking": {"rrf_k": 20, "depth": 60, "common": 60, "words": 1, "names": 1, "alike": 1}
+     }
