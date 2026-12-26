@@ -127,7 +127,8 @@ key =
     key -> key
   end
 
-kept = [person: name, idle: 300_000, said_chars: 3_000]
+# memory has an exchange two seconds after it (S-391); the notes about the person wait for five quiet minutes, since the local model reads them
+kept = [person: name, idle: 2_000, said_chars: 3_000]
 
 # what `read` may read, less what starts with these names: the folders compose mounts under /workspace, read-only, or, on
 # the host, this repository, where only these names keep it from .env. `cases` holds labels, which no decision may see
@@ -771,8 +772,8 @@ assistant_session =
        ledger: Path.join(state, "assistant.jsonl"),
        version: version,
        models: %{"assistant" => assistant},
-       # each answer is remembered once nothing was said for five minutes, unless it was marked bad by then
-       hooks: store.keep(kept ++ memory) ++ if(notes?, do: Cascode.System2.Keep.hooks(kept, tell_notes), else: []),
+       # each answer is remembered at once, and forgotten when it is marked bad
+       hooks: store.keep(kept ++ memory) ++ if(notes?, do: Cascode.System2.Keep.hooks(Keyword.put(kept, :idle, 300_000), tell_notes), else: []),
        # of the conversation, at the least so many of the last exchanges, and at the most one less than twice as many
        session: [ask: ask, exchanges: number.(["exchanges"])]
      )

@@ -7,8 +7,8 @@ What the parts do once [the first start](start.md) is done, and what can be swit
 Configuration only (`deploy/assistant/assistant.exs`, its words in `deploy/assistant/prompt.md`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
 talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
 `researcher` searches the web when that is on (S-331). Its only other tool, `file_gap`, notes something it was missing.
-What memory holds near a message comes with it, and answers are remembered after five idle minutes, unless you marked
-them Bad (S-326). The assistant and `reader` think briefly before they answer (S-334); `coder` and `researcher` think as
+What memory holds near a message comes with it, and each answer is remembered two seconds after it (S-391), and forgotten when you mark
+it Bad (S-326). The assistant and `reader` think briefly before they answer (S-334); `coder` and `researcher` think as
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
