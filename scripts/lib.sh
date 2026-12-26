@@ -205,6 +205,17 @@ graph_notes() {
     graph_api allow '{"board":"people","action":"note about them","ask":"agents","propose":"read"}' >/dev/null
 }
 
+# The projects of the project manager (S-387), NAMES with commas or spaces between: on the board `projects`, where scripts/graph-load.sh puts pull requests
+# and decisions too. The assistant's key reads it and may propose to-dos, which wait for a yes. One whose day is over is told as late
+graph_projects() {
+  graph_api add "$(jq -cn --arg names "$1" '{board: "projects", nodes: [$names | splits("[, ]+") | select(. != "") | {type: "Project", key: ascii_downcase, name: .}]}')" >/dev/null &&
+    graph_api access '{"board":"projects","principal":"assistant","level":"read"}' >/dev/null && graph_embed projects || return 1
+  for _a in "add a to-do" "say how it stands" "change its day" "assign it"; do
+    graph_api allow "{\"board\":\"projects\",\"action\":\"$_a\",\"ask\":\"agents\",\"propose\":\"read\"}" >/dev/null || return 1
+  done
+  graph_api expectations '{"board":"projects","expectation":{"name":"done by its day","of":{"type":"Todo"},"from":"Due","days":0,"until":{"property":"Status","is":["completed","cancelled"]}}}' >/dev/null
+}
+
 # The stack in the graph (S-368): the board `stack` has the parts of the map (the file that `morphogen maintain` writes for the lab) and what
 # needs what, less what has gone from it. The assistant's program tells it every 15 seconds which of them work (deploy/assistant/assistant.exs), and one
 # rule says what follows: what needs a part that stops does not work within a minute. How often that comes true the graph counts itself

@@ -256,9 +256,13 @@ compose_up "$@"
 if [ "$notes" = on ]; then
   graph_notes || { echo "$0: the graph did not take the board for notes" >&2; exit 1; }
 fi
+projects=$(env_value PROJECTS)
+if [ -n "$projects" ]; then
+  graph_projects "$projects" || { echo "$0: the graph did not take the projects" >&2; exit 1; }
+fi
 if [ "$MORPHOGEN_ON" = host ]; then
   settings="PERSON PERSON_ABOUT CASCODE_GATEWAY_KEY ASSISTANT_PRIVATE_KEY DESKTOP_PASSWORD ASSISTANT_ASK ASSISTANT_WEB WEB_PORT
-    ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR GRAPH_PORT GATEWAY_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
+    ASSISTANT_NOTES GRAPH_ASSISTANT_KEY OFFICE_DIR PROJECTS GRAPH_PORT GATEWAY_PORT COLLECTOR_PORT ASSISTANT_PORT PAGE_PORT OTLP_PORT"
   [ -z "$outside" ] || settings="$settings ASSISTANT_OUTSIDE ASSISTANT_PUBLIC_DIR ASSISTANT_NIM_MODEL"
   # both are node programs, which a unit of systemd does not find without PATH
   [ "$claude" != on ] || settings="$settings CLAUDE_ACP CLAUDE_CODE PATH"

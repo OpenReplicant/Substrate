@@ -320,6 +320,7 @@ services:
       DESKTOP_PASSWORD: ${DESKTOP_PASSWORD:-}
       ASSISTANT_NOTES: ${ASSISTANT_NOTES:-}
       OFFICE_DIR: ${OFFICE_DIR:-}
+      PROJECTS: ${PROJECTS:-}
       GRAPH_ASSISTANT_KEY: ${GRAPH_ASSISTANT_KEY:-}
       ASSISTANT_ASK: ${ASSISTANT_ASK:-}
       ASSISTANT_WEB: ${ASSISTANT_WEB:-}
@@ -345,6 +346,7 @@ services:
       # what the open look-ups read (ASSISTANT_OUTSIDE); an empty folder when off
       - ${ASSISTANT_PUBLIC_DIR:-../.state/public}:/public:ro
       - ../.state/maintain:/state/maintain:ro
+      - /etc/localtime:/etc/localtime:ro   # what time a morning is
     ports:
       - "127.0.0.1:${ASSISTANT_PORT:-8092}:8097"
       - "127.0.0.1:${PAGE_PORT:-4322}:4322"
