@@ -33,3 +33,31 @@ spec:
   registered:
     at: '2026-12-26T05:00:49Z'
     sha256: 5fc58d668318b79bb3cae347d4a5a923a99b0794c6146d1d02b726b3a96a374f
+  result:
+    at: '2026-12-26T05:02:49Z'
+    run: 2026-12-26T050057Z.json
+    rounds: 1
+    answers:
+      tuned-17m:
+        result: undecided
+        gain: 0.058167
+        from: 0.026083
+        to: 0.095
+        pairs: 100
+        loses:
+          mean: 159.41
+          from: 85.94
+          to: 240.03
+          leaves: 3693.83
+        why: it may lose 240 of characters that come with a message (some 700 are a second of each answer), which
+          is too much
+    same:
+      gain: 0.0
+      from: 0.0
+      to: 0.0
+      pairs: 100
+      loses:
+        mean: 0.0
+        from: 0.0
+        to: 0.0
+        leaves: 3534.42

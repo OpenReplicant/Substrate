@@ -96,6 +96,9 @@ number = fn path ->
   end
 end
 
+# one that may be 0, which is off
+number_or_none = fn path -> if get_in(settings, path) == 0, do: 0, else: number.(path) end
+
 words = fn path ->
   case get_in(settings, path) do
     text when is_binary(text) and text != "" -> fill.(text)
@@ -115,7 +118,7 @@ gateway = [
 store = Cascode.System2.Graphboard
 memory = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]
 # how it ranks is there too: Graphboard's own numbers, named so that a trial can change them (questions/trials/assistant-memory.yaml)
-ranking = Map.new(~w(rrf_k depth common words names alike graded graded_k), &{&1, number.(["memory", "graph", "ranking", &1])})
+ranking = Map.new(~w(rrf_k depth common words names alike graded graded_k), &{&1, number_or_none.(["memory", "graph", "ranking", &1])})
 found = fn what -> [top_k: number.(["memory", "graph", what]), per_document: number.(["memory", "graph", "per_document"]), ranking: ranking] end
 
 # an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
@@ -237,6 +240,8 @@ delegates = %{
       # the most it sees of a result, and the most places that a search shows
       result_chars: number.(["reader", "result_chars"]),
       find: [places: number.(["reader", "places"])],
+      # it works in place, so its effort is the assistant's; how many tokens it may think before each call is its own
+      think_tokens: number_or_none.(["reader", "think_tokens"]),
       # each of its turns counts the conversation again, read or not
       tokens: 1_000_000,
       context: [limit: 100_000]
@@ -473,6 +478,10 @@ assistant = fn ->
       recipes: recipe.("assistant"),
       prompt: assistant_prompt,
       request: %{"reasoning_effort" => words.(["thinking"])},
+      # the word above is the first line of Qwen4's prompt, so another one has everything read again; a limit is not in the prompt, and may differ by step
+      # (S-397). 2,000 is as good as none. Only llama.cpp takes it
+      think_tokens: Map.new(~w(first tools last), &{&1, number_or_none.(["think_tokens", &1])}),
+      think_models: ["local-llm"],
       delegates: delegates,
       remind: store.remind(found.("remind") ++ memory)
     ] ++ open_options

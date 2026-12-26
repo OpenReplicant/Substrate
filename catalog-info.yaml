@@ -81,6 +81,17 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: grader
+  description: A small reranker on llama.cpp, compose service grader; reads the first passages of a recall once more beside the question, when GRADER_MODEL names a file.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: graphboard
   description: Our graph on Postgres, pinned in repos.yaml; its services are graph and graph-db (catalog/graph.yaml).
 spec:
