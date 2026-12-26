@@ -40,7 +40,7 @@ sizes, updating and removing it. `scripts/down.sh` stops it; your data stays.
 - **You**: `PERSON` in `.env` is your name, and `PERSON_ABOUT` a line about you that the assistant is told.
 - **An agent**: write [`agents/NAME.md`](agents/README.md), in the form that Claude Code's sub-agents have, and run `scripts/up.sh`.
 - **What it answers by itself**: rules and skills that come before the model, on the page "Design" of the assistant's window, by hand or by asking.
-- **More**: web search, an office folder it looks after, notes about you, look-ups by a hosted model, and Morphogen's improvements are off until you
+- **More**: web search, a project manager, an office folder it looks after, notes about you, look-ups by a hosted model, and Morphogen's improvements are off until you
   switch them on: [docs/using.md](docs/using.md).
 - **How it fits together**, what is yours and what an update brings: [docs/starter.md](docs/starter.md).
 
@@ -60,7 +60,7 @@ there. Everything that sends more is off by default, and [docs/using.md](docs/us
 
 ## Read on
 
-[Using it](docs/using.md) · [the whole, and what is not built](docs/the-whole.md) · [every default and why](DECISIONS.md) · [where the build stands](docs/replan-handoff.md)
+[Using it](docs/using.md) · [the whole, and what is not built](docs/the-whole.md) · [every default and why](DECISIONS.md) · [where the build stands](docs/replan-handoff.md) · [what is new](CHANGELOG.md)
 
 - `deploy/`: the services, their images and the assistant's configuration. `repos.yaml`: every part, pinned to a commit. `catalog/`: the map.
 - `scripts/`: shell only. `scripts/test.sh` runs the offline tests.
