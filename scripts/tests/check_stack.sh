@@ -2,6 +2,8 @@
 # What scripts/lib.sh (graph_stack) tells the graph of the map, with a graph that only writes down what it is told; and what scripts/restart.sh starts. Offline.
 set -eu
 cd "$(dirname "$0")/../.."
+# Podman 4.9 refuses a container whose tmpfs names an owner, which Docker takes
+! grep -nE 'tmpfs:.*[:,](uid|gid)=' deploy/*.yaml || { echo "FAIL a tmpfs with uid= or gid= does not start with Podman" >&2; exit 1; }
 fail() { echo "FAIL $*" >&2; exit 1; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 export SUBSTRATE_ENV_FILE="$tmp/env"; echo GRAPH_OWNER_KEY=stand-in >"$tmp/env"

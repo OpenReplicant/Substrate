@@ -66,7 +66,7 @@ services:
     networks: [claude]
     sysctls: *no-ipv6
     read_only: true
-    tmpfs: ["/tmp:mode=1777", "/home/claude:uid=1000,gid=1000,mode=700"]
+    tmpfs: ["/tmp:mode=1777", "/home/claude:mode=1777"]   # Podman takes no owner for one; it is the only user in there
     mem_limit: 3g   # two runs at once, and their files
     pids_limit: 512
     environment:
