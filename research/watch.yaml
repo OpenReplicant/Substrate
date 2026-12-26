@@ -94,10 +94,20 @@ topics:
       The goal says replaced facts must not be told as true, and reader instructions can be tried for it. 'Knowledge editing' concerns changing weights
       and is left out.
   # wider than the open questions, for the hopper (S-364): each still has to bear on a role of the map
+  - name: memory-ranking
+    question: Which way of joining rankings (words, names, likeness), and how many passages, brings the exchange with the answer into a few thousand characters?
+    roles: [memory]
+    parts: [assistant-memory]
+    terms: [[reciprocal rank fusion], [hybrid retrieval, fusion, dense], [conversational memory, retrieval], [LongMemEval], [memory retrieval, agents, ranking]]
+    categories: [cs.IR, cs.CL, cs.AI]
+    because: >-
+      Its trial takes a minute, so it is the cheapest thing to try here (S-395). LongMemEval is what the trial asks, so a paper that measures on it is near.
+      What needs a trained ranker or a larger embedder cannot be tried yet.
   - name: what-to-remember
     question: Which way of keeping and recalling what was said and found brings back the right thing, without a model for each entry?
     roles: [memory]
-    terms: [agent memory, long-term memory for language model agents, graph retrieval, memory consolidation]
+    parts: [assistant-memory]
+    terms: [agent memory, graph retrieval, memory consolidation]
     categories: [cs.CL, cs.AI, cs.IR]
   - name: faster-serving
     question: What makes one large model on a small GPU, with its experts in RAM, read or write faster without worse answers?

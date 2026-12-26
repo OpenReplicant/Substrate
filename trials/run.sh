@@ -18,7 +18,7 @@ case $1 in
   status) if [ -d "$kept/$name" ]; then echo done; else echo none; fi ;;
   run)
     cd "$here"
-    uv tool run -q --python '>=3.11' --from "git+https://github.com/OpenReplicant/Morphogen@${MORPHOGEN:?a commit of Morphogen}" morphogen questions run "$name" </dev/null >&2
+    uv tool run -q --python '>=3.11' --from "git+https://github.com/OpenReplicant/Morphogen@${MORPHOGEN:?a commit of Morphogen}" morphogen questions run . "$name" </dev/null >&2
     mkdir -p "$kept"; rm -rf "$kept/$name.new"; cp -r "questions/runs/$name" "$kept/$name.new"; mv "$kept/$name.new" "$kept/$name" ;;
   get) mkdir -p "$here/questions/runs"; cp -r "$kept/$name" "$here/questions/runs/" ;;
   *) echo "$0: run, status or get, not $1" >&2; exit 2 ;;
