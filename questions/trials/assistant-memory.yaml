@@ -1,0 +1,15 @@
+# How a change to what memory brings back is tried: 100 questions about 1,651 remembered exchanges, here, in under a minute, without a language model
+# (S-394). As a question's `trial`, but `run` takes `now` or a patch.
+# It does not see: whether the model then answers right; a memory that is much larger, or in another language; what is a note and not an exchange. The
+# exchanges are LongMemEval's, not Pete's. The numbers in use were chosen on 50 other questions of it.
+measure: share of the exchanges with the answer that reach the model whole, the mean of with a message and by `recall` (questions/trials/recall.sh)
+better: higher
+run: sh questions/trials/recall.sh
+practice: RECALL_SET=practice sh questions/trials/recall.sh
+keeps:
+  measure: characters that come with a message (some 700 are a second of each answer)
+  better: lower
+  at_most_loss: 200
+rounds: 1
+timeout_s: 300
+cost_hours: 0.05

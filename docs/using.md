@@ -192,7 +192,7 @@ On the host it runs as you, with your files, so the container is the safer of th
 
 With `MORPHOGEN_MAINTAIN=on` in `.env`, `scripts/up.sh` also starts `morphogen maintain` (S-354), a unit of your own systemd,
 `substrate-maintain`. Every half hour it takes one question a step further: an answer that took too long becomes a question; Claude Code proposes
-changes to one part, within what the map (`catalog/`) lets change; that part's trial measures them (`questions/trials/`, on Kaggle);
+changes to one part, within what the map (`catalog/`) lets change; that part's trial measures them (`questions/trials/`: what asks a language model on Kaggle, what memory brings back here, in a minute);
 what is better twice comes as a pull request. **It merges nothing**: you merge it, or close it, which is a no. After the merge, pull and run
 `scripts/up.sh`; it then looks at how long look-ups take in use (`scripts/live.sh`), and offers to take the change back if they got slower.
 
@@ -204,13 +204,13 @@ maintain:
   work: ~/.local/share/substrate/assistant/work   # where Morphogen writes what missed its target
   author: claude                                  # asked once a day at most, on your subscription
   hide: [cases]                                   # what the author is not given
-  trials: sh trials/kaggle/push.sh
+  trials: sh trials/run.sh
   live: sh scripts/live.sh
   dir: .state/maintain
 ```
 
 **The lab** is the desktop's window "Morphogen", or http://127.0.0.1:4322 (`PAGE_PORT`; any name, and `DESKTOP_PASSWORD`): the system's map, what runs now and how it is, every
-setting that may change, what is in trial, what waits for your yes, what was tried and what came of it. It only shows. `scripts/logs.sh maintain` has the log. So far two parts can be improved this way: the reader (its words in
+setting that may change, what is in trial, what waits for your yes, what was tried and what came of it. It only shows. `scripts/logs.sh maintain` has the log. So far these parts can be improved this way: what memory brings back (how much, and how the graph ranks it); the reader (its words in
 `deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
 each setting may go is in `catalog/assistant.yaml`.
 

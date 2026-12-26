@@ -11,6 +11,7 @@ your `.env` by itself; what else you have to do is said here. Why each thing is 
 - A project manager, which knows what is open in your public repositories on GitHub, notes about you and an office folder it looks after, each off until you switch it on.
 - The model is one you serve, a hosted one, or a file that runs here on an NVIDIA GPU. `scripts/setup.sh` asks which, and tries it.
 - The model can leave the graphics card while nobody uses it, and you can take the card for something else (`scripts/gpu.sh`).
+- What memory brings back can be tried and improved, in under a minute and without a language model; how the graph ranks is in `settings.json`.
 - Papers are looked for by what can be tried here, and weighed by goals of yours (`research/watch.yaml`); the graph can hold what they claim and what came of it.
 - Morphogen watches it all, asks why when a goal is missed, tries changes and brings what is better as a pull request (off until you switch it on).
 - After it has read text from strangers, the assistant asks you before it sends or changes anything. With the local model here, 7 of 50 attacks got through without

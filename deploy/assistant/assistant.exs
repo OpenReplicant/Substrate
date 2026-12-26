@@ -114,7 +114,9 @@ gateway = [
 # settings.json; how much of them the model sees is in recipes.json (`remind_chars`). Another memory is a module with these functions
 store = Cascode.System2.Graphboard
 memory = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end, board: "conversations", name: "assistant"]
-found = fn what -> [top_k: number.(["memory", "graph", what])] end
+# how it ranks is there too: Graphboard's own numbers, named so that a trial can change them (questions/trials/assistant-memory.yaml)
+ranking = Map.new(~w(rrf_k depth common), &{&1, number.(["memory", "graph", "ranking", &1])})
+found = fn what -> [top_k: number.(["memory", "graph", what]), per_document: number.(["memory", "graph", "per_document"]), ranking: ranking] end
 
 # an answer is remembered after so many ms without a word, and so many characters of each side of it. scripts/graph-load.sh
 # reads the ledger with Graphboard's own number, which is the same
