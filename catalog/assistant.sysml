@@ -253,7 +253,7 @@ package Assistant {
     requirement coderShutIn { doc /* The coder reaches the gateway and nothing else. */ @Evidence { source = "S-327"; } }
     requirement patchNeedsYes { doc /* No change of the coder's reaches a branch before a person's yes. */ @Evidence { source = "S-327"; } }
     requirement waitingToolNeedsYes { doc /* A tool that waits does not run without a yes; no answer is a no. */ @Evidence { source = ".env.example:78"; } }
-    requirement badNotRemembered { doc /* An answer marked bad within five idle minutes is not kept as memory. */ @Evidence { source = "assistant.exs"; } }
+    requirement badNotRemembered { doc /* An answer marked bad does not stay in memory. */ @Evidence { source = "assistant.exs"; } }
     requirement survivesRestart { doc /* The conversation is the same after a restart. */ @Evidence { source = "S-332"; } }
     requirement breachIsFiled { doc /* A measure that stays out of bounds becomes a work item, with nothing private in it. */ @Evidence { source = "S-337"; } }
     requirement versionKept { doc /* Each decision keeps which version of the assistant made it. */ @Evidence { source = "S-337"; } }

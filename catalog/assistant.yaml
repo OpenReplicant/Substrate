@@ -24,7 +24,7 @@ spec:
     rule_of_two:      # morphogen security; the rest is in its parts
       private_data: 'yes | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"'
       # the memory is written without asking; with the web on, what the researcher reports can be in it
-      acts_outside: 'yes | deploy/assistant/assistant.exs | "each answer is remembered once nothing was said for five minutes, unless it was marked bad by then"'
+      acts_outside: 'yes | deploy/assistant/assistant.exs | "memory has an exchange two seconds after it"'
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -133,11 +133,11 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept after five idle minutes. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
+  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept two seconds after it. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"
-      stated | deploy/assistant/assistant.exs | "each answer is remembered once nothing was said for five minutes, unless it was marked bad by then"
+      stated | deploy/assistant/assistant.exs | "memory has an exchange two seconds after it"
       stated | docs/replan-handoff.md | "Recall gives no score, so something always comes back"
 spec:
   type: configuration
