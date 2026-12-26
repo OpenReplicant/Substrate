@@ -29,6 +29,7 @@ for s in "$@"; do
   case $s in decider) decider=on ;; esac
 done
 embedder=; [ "$(embedder_url)" != http://embedder:8080/v1 ] || embedder=on
+grader=$(env_value GRADER_MODEL)
 
 # the chat model: a server elsewhere, or llama.cpp here
 here=
@@ -75,6 +76,10 @@ if [ -n "$embedder" ]; then
   models=$(env_value MEMORY_MODELS_DIR)
   file=$(setting EMBEDDER_MODEL qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf)
   [ -f "$models/$file" ] || no "no embedder at $models/$file (EMBEDDER_MODEL); or empty MEMORY_MODELS_DIR and the graph finds by words"
+fi
+# the grader's
+if [ -n "$grader" ]; then
+  [ -f "$(env_value MEMORY_MODELS_DIR)/$grader" ] || no "no grader at $(env_value MEMORY_MODELS_DIR)/$grader (MEMORY_MODELS_DIR, GRADER_MODEL); or empty GRADER_MODEL and recall is not graded"
 fi
 # the model leaves the card when it is idle (S-393): only the one that runs here, and only where Morphogen reaches it
 idle=$(env_value LOCAL_LLM_IDLE_MIN)
@@ -186,6 +191,7 @@ export ASSISTANT_SUM GATEWAY_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 # compose is given an empty one when no embedder runs
 if [ "$(embedder_url)" != "$(env_value GRAPHBOARD_EMBEDDER_URL)" ]; then export GRAPHBOARD_EMBEDDER_URL=; fi
+[ -z "$grader" ] || export GRAPHBOARD_GRADER_URL=http://grader:8080/v1
 
 # the chat model elsewhere, or by turns: a gateway configuration of its own, named by what is in it, so that a change makes the gateway anew
 write_gateway_config() {
@@ -237,6 +243,8 @@ else compose --profile claude rm -sf claude >/dev/null 2>&1 || true; fi
 [ -n "$here" ] || compose --profile llm-here rm -sf llm-relay llm-relay-host >/dev/null 2>&1 || true
 [ -z "$embedder" ] || set -- "$@" embedder
 [ -n "$embedder" ] || compose --profile embedder rm -sf embedder >/dev/null 2>&1 || true
+[ -z "$grader" ] || set -- "$@" grader
+[ -n "$grader" ] || compose --profile grader rm -sf grader >/dev/null 2>&1 || true
 for s in "$@"; do set -- "$@" --profile "$s"; shift; done   # the services' profiles have their names
 
 # Podman 4.9 names a network where compose looks for its id, so compose would recreate every container each time. So only

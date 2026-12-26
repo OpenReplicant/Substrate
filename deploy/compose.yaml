@@ -3,7 +3,7 @@
 #
 #   scripts/up.sh                 # prepares what compose cannot (secrets, folders, the images' pins), then starts it
 #   scripts/up.sh decider         # and the services of a profile: decider
-# The profiles llama, llm-here and embedder are chosen by scripts/up.sh from .env.
+# The profiles llama, llm-here, embedder and grader are chosen by scripts/up.sh from .env.
 #   scripts/down.sh               # all of it stops
 #
 # Morphogen, with Cascode in it, runs here or, with MORPHOGEN_ON=host, as a process on this machine (compose.host.yaml).
@@ -242,6 +242,23 @@ services:
       interval: 5s
       retries: 60
 
+  # The grader (S-396): a small reranker that reads the first passages of a recall once more, each beside the question. On the CPU, some 50 MB and 0.2 s
+  # for 30 passages with the 17M model. Its GGUF file is in MEMORY_MODELS_DIR. No port, as the embedder
+  grader:
+    <<: *locked
+    profiles: [grader]
+    image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda12-b12627}
+    entrypoint: ["sh", "-c", "exec /app/llama-server -m \"/models/$$GRADER_MODEL\" --rerank --host 0.0.0.0 --port 8080 $$GRADER_ARGS"]
+    environment:
+      GRADER_MODEL: ${GRADER_MODEL:-}
+      GRADER_ARGS: ${GRADER_ARGS:---device none -ngl 0 -t 8 -tb 8 -c 16384 -b 16384 -ub 16384 -np 1}
+    volumes:
+      - ${MEMORY_MODELS_DIR:-/nonexistent}:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health"]
+      interval: 5s
+      retries: 60
+
   # The graph (S-341): Graphboard's server and its database, Postgres with pgvector and pgGraph, both built from Graphboard's
   # own Containerfiles at the commit repos.yaml pins (scripts/up.sh passes it in). The assistant's memory (S-345, S-366).
   # The database has no port: it is reached on compose's network.
@@ -280,6 +297,8 @@ services:
       GRAPHBOARD_EMBEDDER_URL: ${GRAPHBOARD_EMBEDDER_URL-http://embedder:8080/v1}
       GRAPHBOARD_EMBEDDER_MODEL: ${GRAPHBOARD_EMBEDDER_MODEL-qwen3-embedding}
       GRAPHBOARD_EMBEDDER_WAIT: ${GRAPHBOARD_EMBEDDER_WAIT:-5000}
+      # empty: none (scripts/up.sh sets it when the grader runs)
+      GRAPHBOARD_GRADER_URL: ${GRAPHBOARD_GRADER_URL:-}
       GRAPHBOARD_PASSAGE_CHARS: ${GRAPHBOARD_PASSAGE_CHARS:-1200}
       GRAPHBOARD_TIME_ZONE: ${GRAPHBOARD_TIME_ZONE:-UTC}
     ports:

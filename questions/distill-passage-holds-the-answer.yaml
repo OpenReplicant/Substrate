@@ -1,0 +1,35 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Question
+metadata:
+  name: distill-passage-holds-the-answer
+spec:
+  question: Does tuned-17m answer "Does this passage from saved conversations hold what is needed to answer the
+    question, or a part of it?" better than what answers now?
+  kind: improve
+  asked:
+    at: '2026-12-26T05:00:49Z'
+    because: it was the best of 2 on 50 practice cases (distill/passage-holds-the-answer.yaml)
+  answers:
+  - name: tuned-17m
+    says: 'a tuned-specialist can take over from: nothing'
+    p: 0.7
+    because: it gained 0.045 on the 50 practice cases, but the settings and the choice were made on those, and the
+      100 have been harder
+    by: Claude Opus 5.6
+  trial:
+    measure: share of the exchanges with the answer that reach the model whole, the mean of with a message and by
+      `recall` (questions/trials/recall.sh)
+    better: higher
+    keeps:
+      measure: characters that come with a message (some 700 are a second of each answer)
+      better: lower
+      at_most_loss: 200
+    now: RECALL_SET=cases sh questions/trials/recall.sh now
+    tries:
+      tuned-17m: RECALL_GRADER=http://embedder:8082/v1 RECALL_SET=cases sh questions/trials/recall.sh questions/changes/distill-passage-holds-the-answer/graded-30.patch
+    rounds: 1
+    timeout_s: 600
+    cost_hours: 0.1
+  registered:
+    at: '2026-12-26T05:00:49Z'
+    sha256: 5fc58d668318b79bb3cae347d4a5a923a99b0794c6146d1d02b726b3a96a374f

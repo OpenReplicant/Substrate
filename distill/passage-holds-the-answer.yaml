@@ -1,0 +1,81 @@
+apiVersion: morphogen.dev/v1alpha1
+kind: Distillation
+metadata:
+  name: passage-holds-the-answer
+spec:
+  decision:
+    question: Does this passage from saved conversations hold what is needed to answer the question, or a part of
+      it?
+    input:
+    - question
+    - passage
+    allowedAnswers:
+    - 'yes'
+    - 'no'
+    right_when: the passage is an exchange that the question's answer was written from
+    wrong_costs: a passage too many takes the place of one that is needed, and some 700 characters are a second
+      of each answer; one too few is an answer without what was said before
+    at_most_ms: 1000
+  measure:
+    what: share of the exchanges with the answer that reach the model whole, the mean of with a message and by `recall`
+      (questions/trials/recall.sh)
+    keeps:
+      measure: characters that come with a message (some 700 are a second of each answer)
+      better: lower
+      at_most_loss: 200
+  examples:
+    practice:
+      file: ~/.local/share/substrate-judge/memory-recall/practice.json
+    held_out:
+      file: ~/.local/share/substrate-judge/memory-recall/cases.json
+    labels_from: public
+    source: LongMemEval, MIT, with its own marks of which exchange holds the answer
+    answer: ev
+    whole_task: true
+  now:
+    kind: nothing
+    run: RECALL_SET={set} sh questions/trials/recall.sh now
+    measured:
+      at: '2026-12-26T04:57:53Z'
+      of: ce6944daab8d80d0619649a4ae5bc6321feea5224a1bfa379927f4f98c104b28
+      score: 0.711667
+      cases: 50
+      ms: 147.0
+      keeps: 3637.76
+  candidates:
+  - name: ready-17m
+    kind: specialist
+    make: sh ~/.local/share/substrate-judge/memory-recall/ladder/make.sh ready ready-f16.gguf
+    run: RECALL_GRADER=http://embedder:8081/v1 RECALL_SET={set} sh questions/trials/recall.sh questions/changes/distill-passage-holds-the-answer/graded-30.patch
+    measured:
+      at: '2026-12-26T04:58:29Z'
+      of: 107d85ccface7a32d040ff7cf7bb16316a8c4eddf65b767b1c7e6d9457c2e4ac
+      score: 0.735
+      cases: 50
+      ms: 399.0
+      keeps: 3819.34
+  - name: tuned-17m
+    kind: tuned-specialist
+    make: sh ~/.local/share/substrate-judge/memory-recall/ladder/make.sh tuned tuned-f16.gguf
+    run: RECALL_GRADER=http://embedder:8082/v1 RECALL_SET={set} sh questions/trials/recall.sh questions/changes/distill-passage-holds-the-answer/graded-30.patch
+    measured:
+      at: '2026-12-26T04:59:16Z'
+      of: 3c6aab8e7478dd247bc7360a8c0057f3f9d354660bec090ebdc8531a78bd6d8a
+      score: 0.756667
+      cases: 50
+      ms: 645.0
+      keeps: 3760.98
+  fixed:
+    at: '2026-12-26T04:57:35Z'
+    sha256: 0a6ab59b0f8832d43e77a90657b867c280fb458e715e69d000a965375a300ada
+    practice: 7f7acca9e367f8f7e29ca93abf0553b7a7875b11f4923c2b3604608ae46ea419
+    held_out: 862b16008b9dad3ecc88a3150d5d34dd3af76ad2a7d97da59fd23e5f3a5d0005
+  trial:
+    p: 0.7
+    because: it gained 0.045 on the 50 practice cases, but the settings and the choice were made on those, and the
+      100 have been harder
+    by: Claude Opus 5.6
+    cost_hours: 0.1
+    question: distill-passage-holds-the-answer
+    choice: tuned-17m
+    at: '2026-12-26T05:00:49Z'

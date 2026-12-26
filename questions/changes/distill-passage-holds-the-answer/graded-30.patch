@@ -1,0 +1,11 @@
+--- a/deploy/assistant/settings.json
++++ b/deploy/assistant/settings.json
+@@ -12,7 +12,7 @@
+       "remind": 4,
+       "recall": 10,
+       "per_document": 1,
+-      "ranking": {"rrf_k": 20, "depth": 60, "common": 60, "words": 1, "names": 1, "alike": 1, "graded": 0, "graded_k": 5}
++      "ranking": {"rrf_k": 20, "depth": 60, "common": 60, "words": 1, "names": 1, "alike": 1, "graded": 30, "graded_k": 5}
+     }
+   }
+ }
