@@ -1,0 +1,21 @@
+# Claude behind the gateway (S-385), for the one person whose subscription it is: Cascode's server, which runs the unmodified Claude Code
+# for each request. Claude Code is from Anthropic's own Alpine packages, signed with the key whose checksum is here. Its version is the one that
+# Cascode's docs/claude-server.md was checked with: move the two together, and try a conversation of three turns.
+FROM docker.io/library/elixir:1.18.4-otp-27-alpine@sha256:dcb48d7210897f6453584f050147459417276359fa9c366dae0fbc212e5a862b AS build
+ARG CASCODE_REF
+RUN apk add --no-cache git
+RUN git init -q /src && cd /src && git fetch -q --depth 1 https://github.com/OpenReplicant/Cascode.git "$CASCODE_REF" && git checkout -q FETCH_HEAD \
+ && MIX_ENV=prod mix compile --warnings-as-errors
+
+FROM docker.io/library/elixir:1.18.4-otp-27-alpine@sha256:dcb48d7210897f6453584f050147459417276359fa9c366dae0fbc212e5a862b
+ARG CLAUDE_CODE=2.1.358-r1
+ARG KEY_SHA256=395759c1f7449ef4cdef305a42e820f3c766d6090d142634ebdb049f113168b6
+RUN wget -qO /etc/apk/keys/claude-code.rsa.pub https://downloads.claude.ai/keys/claude-code.rsa.pub \
+ && echo "$KEY_SHA256  /etc/apk/keys/claude-code.rsa.pub" | sha256sum -c - \
+ && apk add --no-cache --repository https://downloads.claude.ai/claude-code/apk/latest "claude-code=$CLAUDE_CODE" \
+ && adduser -D -u 1000 claude
+COPY --from=build /src/_build/prod/lib/cascode/ebin /cascode/ebin
+COPY --from=build /src/examples/claude_server.exs /cascode/
+ENV LANG=C.UTF-8 CLAUDE_SERVER_IP=0.0.0.0
+USER claude
+CMD ["elixir", "-pa", "/cascode/ebin", "/cascode/claude_server.exs"]

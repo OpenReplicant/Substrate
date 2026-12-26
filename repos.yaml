@@ -5,18 +5,20 @@
 # Cascode at the core (S-312). Its pin is Morphogen's: the dependency in system/mix.exs.
 cascode:
   url: https://github.com/OpenReplicant/Cascode
+  # what deploy/claude is built from (S-385)
+  checked: 3bfbd7db816b090f8779e04ef5e13b4d58603acf   # 2026-12-25, #62: the guard, Claude through your own Claude Code
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: e6ed782157f6c1b590315f27cdc22bce12373c30   # 2026-12-25, #177: a conversation that a file describes, what is unsafe on the map; Cascode c4acb76 (#61: the page Design; #60)
+  system: 70067e96f96d568591a8b2df6851c88b4bfd147e   # 2026-12-25, #178: the lab explains itself and fits a phone; Cascode 3bfbd7d (#62: the guard, only models that can talk)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: e6ed782157f6c1b590315f27cdc22bce12373c30   # 2026-12-25, #177: `morphogen security`, and a change that brings a finding is refused
+  kit: 70067e96f96d568591a8b2df6851c88b4bfd147e   # 2026-12-25, #178: a judge that is harder to fool
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory
 graphboard:
   url: https://github.com/OpenReplicant/Graphboard
-  checked: a477b885fbb2c87a1c4537a30132af121debfc39   # 2026-12-25, #43 (0.1.0): what is to be done (Todo), proposed by an agent
+  checked: 83a00f109142bb3b2f609f0e34e9bdb0a97f66d7   # 2026-12-25, #44: links say what they are
 # Viewspace: its page, behind Caddy, is the desktop (S-329)
 viewspace:
   url: https://github.com/OpenReplicant/Viewspace

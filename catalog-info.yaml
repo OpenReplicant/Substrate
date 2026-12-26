@@ -19,7 +19,7 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   providesApis: [openai-chat]
-  dependsOn: [component:local-llm]   # it can reach the decider too, but nothing asks it
+  dependsOn: [component:local-llm, component:claude]   # it can reach the decider too, but nothing asks it
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
@@ -32,6 +32,17 @@ spec:
   owner: group:default/openreplicant
   system: substrate
   definition: https://github.com/openai/openai-openapi
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: claude
+  description: Claude through the owner's own subscription (S-385), compose service and profile claude; Cascode's server around the unmodified Claude Code. Only with CLAUDE_CODE_OAUTH_TOKEN; reached only through the gateway, for tasks that are not private.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component

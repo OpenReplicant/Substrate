@@ -165,8 +165,9 @@ graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
+CASCODE_REF=$(part_field cascode checked) CLAUDE_IMAGE=$(image claude "$(part_field cascode checked)")
 KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "")
-export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE KEEP_IMAGE RELAY_IMAGE
+export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE CASCODE_REF CLAUDE_IMAGE KEEP_IMAGE RELAY_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; find "$ROOT/deploy/environments" -type f | sort | xargs cat; agent_files; } | sha256sum | cut -c1-12)
 GATEWAY_SUM=$(sha256sum < "$ROOT/deploy/gateway/config.json" | cut -c1-12)   # and the gateway, which reads its file only as it starts
@@ -206,6 +207,8 @@ case "$(env_value ASSISTANT_WEB)" in
   on) set -- "$@" web ;;
   *) compose --profile web rm -sf web searxng >/dev/null 2>&1 || true ;;
 esac
+if [ -n "$(env_value CLAUDE_CODE_OAUTH_TOKEN)" ]; then set -- "$@" claude
+else compose --profile claude rm -sf claude >/dev/null 2>&1 || true; fi
 # what .env chose: the model here or the way to yours, and the memory's parts. What it no longer chooses is stopped
 [ -z "$llama" ] || set -- "$@" llama
 [ -n "$llama" ] || compose --profile llama rm -sf local-llm local-llm-keep >/dev/null 2>&1 || true

@@ -64,6 +64,10 @@ its text.
 **Project work**, which needs `ASSISTANT_OUTSIDE=models` in `.env` (or [open look-ups](#open-look-ups), which allow it too); everywhere else the model of this machine answers, whatever is chosen. A chosen
 model outside gets the whole of that conversation and the assistant's instructions, with your name in them (`PERSON`, `PERSON_ABOUT`), but
 neither your files nor its memory. The terms of NVIDIA's free models, below, hold for this too.
+**Claude, through your own subscription**, is listed once `.env` has `CLAUDE_CODE_OAUTH_TOKEN`: run `claude setup-token` on your machine, sign in,
+and put there what it prints. A container of its own then runs the real Claude Code for each request; nothing else here sees that token. It is
+for you alone (Anthropic does not let anyone offer their subscription to others), it counts towards your plan's limits, and a long conversation
+may cost more of them than in Claude Code itself.
 OpenRouter's free ones are listed by themselves once `OPENROUTER_API_KEY` is set; who serves one may keep what is sent and train on it.
 
 ## What strangers wrote
