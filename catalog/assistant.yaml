@@ -76,10 +76,6 @@ spec:
     change:
     # of the model server's levels these it takes; "none" took the reader 34 % longer (S-353), high and xhigh were never measured
     - "deploy/assistant/settings.json:thinking in [none, low, high, xhigh]"
-    # how many tokens it may think before its first call, before each one after a tool's result, and before the last that it is allowed. 0 is none, and 2,000 as good as no limit
-    - "deploy/assistant/settings.json:think_tokens.first in 0..2000"
-    - "deploy/assistant/settings.json:think_tokens.tools in 0..2000"
-    - "deploy/assistant/settings.json:think_tokens.last in 0..2000"
     # at the least so many, at the most one less than twice as many. 21 of some 4,000 characters are some 24,000 of the 65,536 tokens the model holds
     - "deploy/assistant/settings.json:exchanges in 1..11"
     # of what was looked up, what stays for the messages after. With nothing of it the model stopped looking (S-331), and 500 is a guess at the least; 8,000 is all
@@ -115,8 +111,6 @@ spec:
     # the most places a search shows, which decides how long its result is: with 14 some 4,800 characters, with 7 some 2,500, with 20 some 6,600, so
     # result_chars does not cut those at 8,000 (the 32 practice questions as searches, 2026-12-24)
     - "deploy/assistant/settings.json:reader.places in 4..20"
-    # what the reader may think before each of its calls, in tokens; 0 is none
-    - "deploy/assistant/settings.json:reader.think_tokens in 0..2000"
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component

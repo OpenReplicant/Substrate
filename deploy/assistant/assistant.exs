@@ -240,8 +240,6 @@ delegates = %{
       # the most it sees of a result, and the most places that a search shows
       result_chars: number.(["reader", "result_chars"]),
       find: [places: number.(["reader", "places"])],
-      # it works in place, so its effort is the assistant's; how many tokens it may think before each call is its own
-      think_tokens: number_or_none.(["reader", "think_tokens"]),
       # each of its turns counts the conversation again, read or not
       tokens: 1_000_000,
       context: [limit: 100_000]
@@ -478,10 +476,6 @@ assistant = fn ->
       recipes: recipe.("assistant"),
       prompt: assistant_prompt,
       request: %{"reasoning_effort" => words.(["thinking"])},
-      # the word above is the first line of Qwen4's prompt, so another one has everything read again; a limit is not in the prompt, and may differ by step
-      # (S-397). 2,000 is as good as none. Only llama.cpp takes it
-      think_tokens: Map.new(~w(first tools last), &{&1, number_or_none.(["think_tokens", &1])}),
-      think_models: ["local-llm"],
       delegates: delegates,
       remind: store.remind(found.("remind") ++ memory)
     ] ++ open_options
