@@ -82,9 +82,9 @@ sh scripts/up.sh
 [ "$(turns)" = "$said" ] || { echo "$0: $said turns went into the backup, and $(turns) came back" >&2; exit 1; }
 
 # an update to a newer version, which is this one with a line more, and the graph of its copy put back
-git clone -q . "$tmp/newer"; echo >> "$tmp/newer/README.md"
+git switch -q -C main; git clone -q . "$tmp/newer"; echo >> "$tmp/newer/README.md"
 git -C "$tmp/newer" -c user.name=t -c user.email=t@localhost commit -qam newer
-git remote set-url origin "$tmp/newer"; git fetch -q; git switch -q -C main; git branch -q -u "origin/$(git -C "$tmp/newer" branch --show-current)"
+git remote set-url origin "$tmp/newer"; git fetch -q; git branch -q -u origin/main
 XDG_DATA_HOME="$tmp/data" sh scripts/update.sh
 copy=$(ls -d "$tmp"/data/substrate/before-update/*)
 echo yes | sh scripts/update.sh --graph "$copy"
