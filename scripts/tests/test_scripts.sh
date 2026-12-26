@@ -64,11 +64,11 @@ same "no agent, and the how-to is none" "" "$(agents)"
 printf 'one\n' > "$tmp/own/agents/a.md"; printf 'two\n' > "$tmp/own/agents/b.md"
 same "each agent with its name, so that a change is seen" "$(printf '%s\n' a.md one b.md two)" "$(agents)"
 # the files of words: no name of anybody, and only placeholders that assistant.exs fills. reader.md has a name until the trial that reads it ends
-words=$(cd "$here/.." && ls deploy/assistant/prompt.md deploy/assistant/notes.md deploy/assistant/office.md deploy/assistant/settings.json deploy/coder/prompt.md)
+words=$(cd "$here/.." && ls deploy/assistant/prompt.md deploy/assistant/notes.md deploy/assistant/office.md deploy/assistant/projects.md deploy/assistant/settings.json deploy/coder/prompt.md)
 for f in $words; do
   ! grep -qw Pete "$here/../$f" || { echo "FAIL $f names Pete: write {person}" >&2; exit 1; }
   for mark in $(grep -oE '\{[A-Za-z]+\}' "$here/../$f" | sort -u); do
-    case $mark in '{person}' | '{Person}' | '{built}') ;;
+    case $mark in '{person}' | '{Person}' | '{built}' | '{projects}') ;;
       *) echo "FAIL $f: $mark is not filled" >&2; exit 1 ;; esac
   done
 done
@@ -122,6 +122,12 @@ grep -qF -e "$(lib 'env_value GRAPH_OWNER_KEY')" "$tmp/sent" || { echo "FAIL the
 : > "$tmp/args"; : > "$tmp/sent"; lib graph_notes
 same "the assistant only reads the board of notes" 1 "$(grep -c '"board":"people","principal":"assistant","level":"read"' "$tmp/args")"
 same "a note waits for a yes" 1 "$(grep -c '"action":"note about them","ask":"agents","propose":"read".*/allow$' "$tmp/args")"
+
+# the projects: the assistant only reads them, and each of the four things that it may propose waits
+: > "$tmp/args"; : > "$tmp/sent"; lib 'graph_projects "website, Shop"'
+same "the projects are named" 1 "$(grep -c '"key":"website","name":"website"},{"type":"Project","key":"shop","name":"Shop"' "$tmp/args")"
+same "the assistant only reads the projects" 1 "$(grep -c '"board":"projects","principal":"assistant","level":"read"' "$tmp/args")"
+same "a to-do waits for a yes" 4 "$(grep -c '"board":"projects","action":.*"ask":"agents","propose":"read".*/allow$' "$tmp/args")"
 
 # the office in the graph: only what reads the folder may write there, the assistant proposes, and the key is made once
 : > "$tmp/args"; : > "$tmp/sent"; lib graph_office

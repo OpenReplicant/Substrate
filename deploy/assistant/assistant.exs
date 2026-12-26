@@ -481,7 +481,7 @@ ask = "ASSISTANT_ASK" |> System.get_env("") |> String.split([",", " "], trim: tr
 # what the assistant is, as a short name every decision keeps, so that answers can be compared before and after a change:
 # this file, its settings, its words, the recipes and which memory it has. The model server's settings are in .env and not in it
 version =
-  for(name <- ["assistant/assistant.exs", "assistant/settings.json", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "assistant/notes.md", "recipes.json"],
+  for(name <- ["assistant/assistant.exs", "assistant/settings.json", "assistant/prompt.md", "assistant/reader.md", "assistant/office.md", "assistant/notes.md", "assistant/projects.md", "recipes.json"],
     do: File.read!(Path.join(at.deploy, name))
   )
   |> Kernel.++(Enum.map(agent_files, &File.read!/1))
@@ -493,6 +493,51 @@ version =
 
 # what is told of the graph: its address, and the assistant's key as a function
 graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
+
+# the project manager (S-387), when PROJECTS names some: an environment of its own, `deploy/environments/projects.json`, with a person, a timer each morning
+# and two tools of the graph. It reads the board `projects` and proposes to-dos there, which wait for a yes on the graph's page. Only the local model sees it.
+# Pull requests come from strangers too on a public repository, so what the graph tells is marked as theirs (S-383)
+projects = "PROJECTS" |> System.get_env("") |> String.split([",", " "], trim: true)
+
+about_things =
+  Cascode.System2.MCP.tool([url: at.graph <> "/mcp", headers: fn -> [{"authorization", "Bearer " <> env.("GRAPH_ASSISTANT_KEY")}] end],
+    name: "about",
+    description:
+      "What is known of a thing: what it is, how it stands, what may be done about it and, with hops, what is linked to it.",
+    parameters: %{
+      "type" => "object",
+      "properties" => %{
+        "things" => %{"type" => "array", "items" => %{"type" => "string"}, "description" => "names, ids or KIND/KEY, at most 5"},
+        "hops" => %{"type" => "integer", "description" => "1 also lists what is linked to it"}
+      },
+      "required" => ["things"]
+    },
+    example: %{"things" => ["Project/website"], "hops" => 1},
+    for: [:private],
+    untrusted: true
+  )
+
+project_manager = fn ->
+  gateway ++
+    [
+      model: local,
+      local: ["local-llm"],
+      prompt:
+        "assistant/projects.md"
+        |> read_words.()
+        |> String.replace("{projects}", Enum.map_join(projects, ", ", &"`Project/#{String.downcase(&1)}`")),
+      catalog: [about_things, Cascode.System2.Graphboard.act(graph)],
+      tools: ["about", "act"]
+    ]
+end
+
+projects_environment =
+  {Cascode.Environment,
+   from: Path.join(at.deploy, "environments/projects.json"),
+   design: true,
+   ledger: Path.join(state, "projects.jsonl"),
+   version: version,
+   models: %{"projects" => project_manager}}
 
 # notes about the person (S-351), when ASSISTANT_NOTES is on: once a conversation has been quiet, a loop of its own reads what they wrote
 # in it and may propose to remember something of them. Each waits for their yes on the graph's page. The one tool is `note about them` of the graph
@@ -679,12 +724,13 @@ config :morphogen,
      at.pages ++
        [
          session: Morphogen.Placement.via("assistant"),
-         environments: [{"assistant", Morphogen.Placement.via("assistant")}],
+         environments: [{"assistant", Morphogen.Placement.via("assistant")}] ++ if(projects == [], do: [], else: ["projects"]),
          title: "Assistant",
          password: fn -> env.("DESKTOP_PASSWORD") end
        ]},
     %{id: :stack_to_graph, start: {:erlang, :apply, [stack_to_graph, []]}}
-    | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: [])
+    | if(office?, do: [%{id: :office_source, start: {:erlang, :apply, [office_source, []]}}], else: []) ++
+        if(projects == [], do: [], else: [projects_environment])
   ],
   # what runs beside it: each is asked every five seconds how it is, which the lab shows, and is never restarted from here
   proxies: [

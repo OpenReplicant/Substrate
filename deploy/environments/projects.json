@@ -1,0 +1,20 @@
+{
+  "name": "projects",
+  "title": "Project manager",
+  "about": "Keeps the list of what is to be done in your projects. It wakes each morning of a working day, or when you write; what it proposes waits for a yes on the graph's page.",
+  "senses": {
+    "person": {"from": "person"},
+    "morning": {
+      "from": "timer",
+      "about": "The start of a working day.",
+      "at": "08:30",
+      "days": ["mon", "tue", "wed", "thu", "fri"],
+      "type": "morning",
+      "data": {"text": "Good morning. What do I need to know today?"}
+    }
+  },
+  "levels": [
+    {"level": "rules", "rules": []},
+    {"level": "model", "options": "projects", "thinking": "low", "steps": 12, "today": true}
+  ]
+}

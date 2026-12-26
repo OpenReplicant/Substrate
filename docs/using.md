@@ -134,6 +134,14 @@ What is expected is in `deploy/assistant/expectations.json`, written for the exa
 `OFFICE_EXPECTS`, and write it as [Graphboard has it](https://github.com/OpenReplicant/Graphboard/blob/main/docs/spec.md#what-should-be-so-and-is-not).
 Its decisions are in `office.jsonl` beside the assistant's ledger. Empty `OFFICE_DIR` and run `scripts/up.sh` to stop it; the board stays.
 
+## The project manager
+
+Name your projects in `.env`, such as `PROJECTS=website, shop`, and run `scripts/up.sh` (S-387). A second page of the assistant, "Project manager" under
+"All environments", then looks at them at 8:30 on working days and says what is late, what waits for you and what to begin with. Tell it what is to be done, and it
+proposes a to-do. Nothing is written before your yes on the graph's page. It knows what is on the graph's board `projects`: the to-dos, and what `scripts/graph-load.sh` read
+there last (merged pull requests and decisions), not what is open on GitHub now. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
+Its decisions are in `projects.jsonl` beside the assistant's ledger.
+
 ## A backup
 
     scripts/down.sh
