@@ -7,7 +7,8 @@
 #   questions/trials/recall.sh now|PATCH        # PATCH: a change to deploy/, such as questions/changes/QUESTION/ANSWER.patch
 #
 # RECALL_HOME: the exchanges with their vectors (graph.dump, roles.sql) and the questions (cases.json; practice.json has 50 others, for trying things),
-# from LongMemEval (public, MIT). RECALL_SET=practice asks those. It uses the images of the stack that runs, and its embedder.
+# from LongMemEval (public, MIT). RECALL_SET=practice asks those. It uses the images of the stack that runs, and its embedder;
+# RECALL_GRAPH: another image of the graph, to try a version of Graphboard.
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
 data=${RECALL_HOME:-$HOME/.local/share/substrate-judge/memory-recall}
@@ -37,7 +38,7 @@ if [ -z "${RECALL_URL:-}" ]; then
   n=0; until db pg_isready -q -h 127.0.0.1 -U postgres </dev/null; do n=$((n + 1)); [ "$n" -lt 120 ] || { echo "$0: the database does not start" >&2; exit 1; }; sleep 0.5; done
   db psql -q -h 127.0.0.1 -U postgres < "$data/roles.sql" >/dev/null 2>&1 || true      # postgres is there already, and it says so
   db pg_restore -h 127.0.0.1 -U postgres -d template1 --clean --create --exit-on-error < "$data/graph.dump" >&2
-  "$engine" run -d --name "$name" --stop-timeout 0 --network "${project}_default" -p 127.0.0.1::8120 --env-file "$tmp/graph" "$(image graph)" >/dev/null
+  "$engine" run -d --name "$name" --stop-timeout 0 --network "${project}_default" -p 127.0.0.1::8120 --env-file "$tmp/graph" "${RECALL_GRAPH:-$(image graph)}" >/dev/null
   RECALL_URL=http://$("$engine" port "$name" 8120 | head -1)
   printf 'header = "Authorization: Bearer %s"\n' "$key" > "$tmp/key"
   n=0; until curl -sf -o /dev/null "$RECALL_URL/health"; do n=$((n + 1)); [ "$n" -lt 120 ] || { echo "$0: the graph does not start" >&2; exit 1; }; sleep 0.5; done
