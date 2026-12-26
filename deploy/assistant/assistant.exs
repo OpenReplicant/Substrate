@@ -531,6 +531,46 @@ project_manager = fn ->
     ]
 end
 
+# the first page, Today (S-388): what waits for the person's yes in the graph and in the lab, and which part is down. Only told: the yes is given in the
+# window that each names, through the desktop, whose sign-in it needs. The assistant's key sees the boards that the assistant may read, no others
+desktop = fn name, default, path -> "http://127.0.0.1:#{port.(name, default)}#{path}" end
+
+today = [
+  {"Graphboard",
+   fn ->
+     with {:ok, 200, body} <-
+            Cascode.HTTP.fetch("GET", at.graph <> "/api/acts?state=proposed", [{"authorization", "Bearer " <> env.("GRAPH_ASSISTANT_KEY")}], "", 8_000),
+          {:ok, acts} when is_list(acts) <- JSON.decode(body) do
+       {:ok,
+        for a <- acts do
+          given = a["inputs"] |> Map.values() |> Enum.filter(&is_binary/1) |> Enum.join(", ") |> String.slice(0, 160)
+          %{text: "#{a["name"]}: #{a["action"]}#{if given != "", do: " (#{given})"}", at: a["at"], url: desktop.("DESKTOP_GRAPH_PORT", 8121, "/")}
+        end}
+     end
+   end},
+  # what `morphogen maintain` wrote; there is no such file while it was never on
+  {"Morphogen",
+   fn ->
+     with {:ok, text} <- File.read(Path.join(at.questions[:dir], "status.json")), {:ok, %{"questions" => all}} <- JSON.decode(text) do
+       {:ok,
+        for q <- all, (q["pr"] && !q["merged"] && !q["closed"]) || q["live_pr_open"] do
+          %{text: q["question"] || q["name"], url: desktop.("DESKTOP_LAB_PORT", 8112, "/questions/" <> q["name"])}
+        end}
+     else
+       {:error, :enoent} -> {:ok, []}
+       _ -> :error
+     end
+   end},
+  {"What runs",
+   fn ->
+     {:ok,
+      for %{"kind" => "proxy", "name" => name, "status" => "down"} <- Morphogen.LiveMap.read() do
+        part = Regex.replace(~r/\A\{:proxy, "(.+)"\}\z/, name, "\\1")
+        %{text: "#{part} does not answer", wrong: true, url: desktop.("DESKTOP_LAB_PORT", 8112, "/running")}
+      end}
+   end}
+]
+
 projects_environment =
   {Cascode.Environment,
    from: Path.join(at.deploy, "environments/projects.json"),
@@ -725,6 +765,7 @@ config :morphogen,
        [
          session: Morphogen.Placement.via("assistant"),
          environments: [{"assistant", Morphogen.Placement.via("assistant")}] ++ if(projects == [], do: [], else: ["projects"]),
+         today: today,
          title: "Assistant",
          password: fn -> env.("DESKTOP_PASSWORD") end
        ]},

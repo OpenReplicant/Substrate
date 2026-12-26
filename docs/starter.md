@@ -35,7 +35,7 @@ with one GPU and more than one model.
 
 ## What is yours, and what is Substrate's
 
-An update is `git pull`. So that it never meets your changes, yours are in places of their own:
+An update is `scripts/update.sh`, a `git pull` that goes back when the new version does not start. So that it never meets your changes, yours are in places of their own:
 
 | Yours | Substrate's |
 | --- | --- |

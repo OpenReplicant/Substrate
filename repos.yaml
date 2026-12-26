@@ -6,11 +6,11 @@
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   # what deploy/claude is built from (S-385)
-  checked: 3bfbd7db816b090f8779e04ef5e13b4d58603acf   # 2026-12-25, #62: the guard, Claude through your own Claude Code
+  checked: 03aaa47b909afc9993c602fc3ef00f0fa26ed013   # 2026-12-25, #63: the page Today
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: 70067e96f96d568591a8b2df6851c88b4bfd147e   # 2026-12-25, #178: the lab explains itself and fits a phone; Cascode 3bfbd7d (#62: the guard, only models that can talk)
+  system: 389f481a39c036e4cc9073416fb46dfd82f6f5f0   # 2026-12-25, #179: Cascode 03aaa47 (#63: the page Today)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
   kit: 70067e96f96d568591a8b2df6851c88b4bfd147e   # 2026-12-25, #178: a judge that is harder to fool
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)

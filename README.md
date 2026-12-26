@@ -29,7 +29,8 @@ You need Linux, Podman or Docker with Compose, git, curl and jq. The model can b
 that Substrate runs on an NVIDIA GPU.
 
     git clone https://github.com/OpenReplicant/Substrate && cd Substrate
-    scripts/up.sh          # the first time: makes .env and says what to set in it. Then run it again
+    scripts/setup.sh       # asks for your name and the model, and tries it
+    scripts/up.sh          # starts it all
 
 Then open http://127.0.0.1:8100/ and sign in as `owner`, with `DESKTOP_PASSWORD` from `.env`. [docs/start.md](docs/start.md) goes through it step by step, with
 sizes, updating and removing it. `scripts/down.sh` stops it; your data stays.
