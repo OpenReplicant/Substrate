@@ -67,10 +67,14 @@ printf 'user = "owner:%s"\n' "$(sed -n 's/^DESKTOP_PASSWORD=//p' .env)" |
 page=$(printf 'user = "owner:%s"\n' "$(sed -n 's/^DESKTOP_PASSWORD=//p' .env)" | curl -sfL -K - "http://127.0.0.1:${p}111/")
 case $page in *"Waiting for your yes"*) ;; *) echo "$0: the first page is not Today" >&2; exit 1 ;; esac
 
-# a backup, everything gone, and back (S-389): what was said is in the graph again
-turns() { "$engine" exec "$project-graph-db-1" psql -h 127.0.0.1 -U postgres -Atc "select count(*) from graphboard.node where type = 'Turn'" </dev/null; }
-i=0; until [ "$(turns)" -gt 0 ]; do i=$((i + 1)); [ "$i" -lt 30 ] || { echo "$0: what was said did not get into the graph" >&2; exit 1; }; sleep 1; done
-said=$(turns)
+# a backup, everything gone, and back (S-389): the graph and the ledger are what they were. A conversation gets into the graph after five quiet
+# minutes, so a project is put there
+sh -c '. scripts/lib.sh; graph_projects kept' scripts/up.sh || { echo "$0: the graph took no project" >&2; exit 1; }
+kept() {
+  [ "$("$engine" exec "$project-graph-db-1" psql -h 127.0.0.1 -U postgres -Atc "select name from graphboard.node where type = 'Project'" </dev/null)" = kept ] &&
+    grep -q 'Are you there?' "$tmp/assistant/assistant.jsonl" || { echo "$0: what was there is gone after $1" >&2; exit 1; }
+}
+kept nothing
 sh scripts/down.sh
 mkdir "$tmp/backup"; echo a-made-up-passphrase > "$tmp/passphrase"; export BACKUP_PASSPHRASE_FILE="$tmp/passphrase"
 bash scripts/backup.sh "$tmp/backup"
@@ -79,7 +83,7 @@ rm -rf "$tmp/assistant"; mv .env "$tmp/env-was"
 COMPOSE_PROJECT_NAME="$project" bash scripts/backup.sh --restore "$tmp"/backup/*.gpg
 cmp .env "$tmp/env-was" || { echo "$0: the settings came back changed" >&2; exit 1; }
 sh scripts/up.sh
-[ "$(turns)" = "$said" ] || { echo "$0: $said turns went into the backup, and $(turns) came back" >&2; exit 1; }
+kept "the backup was put back"
 
 # an update to a newer version, which is this one with a line more, and the graph of its copy put back
 git switch -q -C main; git clone -q . "$tmp/newer"; echo >> "$tmp/newer/README.md"
@@ -89,7 +93,7 @@ XDG_DATA_HOME="$tmp/data" sh scripts/update.sh
 copy=$(ls -d "$tmp"/data/substrate/before-update/*)
 echo yes | sh scripts/update.sh --graph "$copy"
 sh scripts/up.sh
-[ "$(turns)" = "$said" ] || { echo "$0: $said turns were in the graph before the update, and $(turns) after its copy was put back" >&2; exit 1; }
+kept "the update, and its copy put back"
 sh scripts/down.sh
 ok=1
 echo "installed, asked, answered, backed up, removed, restored and stopped with $engine"
