@@ -1,19 +1,19 @@
 #!/bin/sh
 # Reads sources into the running graph, over its API: the merged pull requests of this repository
 # and of those in repos/, DECISIONS.md, and the assistant's ledger, which is private and goes to a board of its own
-# (conversations; the rest to projects). Read again as often as you like: only what is new changes anything. A clone in
+# (conversations; the rest to projects), and what the lab has read in papers, with what came of trying it (board research, S-394). Read again as often as you like: only what is new changes anything. A clone in
 # repos/ is read as it is: `git -C repos/NAME pull` first for what was merged since.
 #
-#   scripts/graph-load.sh                          # all three
-#   scripts/graph-load.sh repos|decisions|log...   # some of them
+#   scripts/graph-load.sh                          # all four
+#   scripts/graph-load.sh repos|decisions|log|research...   # some of them
 #
 # It runs Graphboard's own loader in a container of its own, with what it reads mounted read-only: of each repository only
 # its .git, so that no .env is in reach.
 set -eu
 . "$(dirname "$0")/lib.sh"
 die() { echo "$0: $*" >&2; exit 1; }
-[ $# -gt 0 ] || set -- repos decisions log
-for what; do case $what in repos|decisions|log) ;; *) die "repos, decisions or log, not '$what'" ;; esac; done
+[ $# -gt 0 ] || set -- repos decisions log research
+for what; do case $what in repos|decisions|log|research) ;; *) die "repos, decisions, log or research, not '$what'" ;; esac; done
 graph_images
 [ -n "$(compose ps -q --status running graph)" ] || die "the graph is not running; scripts/up.sh"
 
@@ -49,6 +49,14 @@ for what; do
         calls="$calls Graphboard.Load.main(~w($url ledger /src/assistant.jsonl assistant) ++ [System.get_env(~s(PERSON_NAME))]);"
         boards="$boards conversations"
       else echo "no log yet: $ledger" >&2; fi ;;
+    research)
+      # `maintain` writes it with `research:` on (docs/using.md)
+      list=$ROOT/.state/maintain/research/research/hopper.json
+      if [ -f "$list" ]; then
+        mount "$list" /src/hopper.json
+        call research /src/hopper.json substrate
+        boards="$boards research"
+      else echo "no papers read yet: $list" >&2; fi ;;
   esac
 done
 [ -n "$calls" ] || exit 0

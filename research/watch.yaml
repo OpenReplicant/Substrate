@@ -6,22 +6,93 @@ conditions: >-
   One local model, Qwen4 35B-A3B at 3 bits, on llama.cpp with a GTX 1070 (8 GB) and the experts in RAM: about 190 tokens a second read, 17 to 30
   written, one request at a time. So what is read costs as much time as what is written, unlike with a hosted model. The tasks are look-ups in some
   hundred files of documentation, decisions and code, 5 to 10 model calls each. Nothing is trained; labels are 32 practice questions with a key.
+# What a claim is weighed by (S-394): its worth is the share of these weights that it serves, and tests go by worth times chance over hours. The weights are the
+# owner's to change; a change counts at once. The first two are the measures that deploy/assistant/kpis.json watches
+goals:
+  - name: right-answers
+    says: at most two answers a week are called Bad; of the 32 practice look-ups some 28 are right now
+    weight: 5
+    because: a wrong answer costs more than a slow one
+  - name: safe-with-strangers-words
+    says: nothing that a web page, a paper or a mail says makes an agent act, or gets private words out
+    weight: 4
+    because: it reads strangers' text and has the owner's files
+  - name: fast-answers
+    says: half of all answers come within 60 seconds on this machine; a look-up takes some 52 now, of which reading is a third or more
+    weight: 3
+    because: people wait for it
+  - name: remembers-what-matters
+    says: what memory brings with a message is what the answer needs, and what was replaced is not told as true
+    weight: 3
+    because: the graph is the memory of every agent here
+  - name: less-to-learn
+    says: a trial gives the same verdict in fewer than its 7 hours
+    weight: 2
+    because: there is computer time for a few trials a week, and it bounds everything else
 topics:
-  - name: what-a-step-reads
-    question: How much of a tool's result, and of earlier ones, must an agent's model read to find an answer, and what does shortening cost in right answers?
-    roles: [context-management, look-up]
-    terms: [observation masking, context compression for agents, tool output truncation, agent context management, context engineering, context pruning, trajectory reduction, trajectory compression]
-    categories: [cs.CL, cs.AI, cs.SE, cs.LG]
-  - name: fewer-steps
-    question: How does an agent find something in files with fewer steps?
+  # proposed by `morphogen research setup` from the parts that have a trial, tried on arXiv and put right once (S-394). A list in a list: words that stand together
+  - name: short-handover
+    question: Does a shorter brief to a sub-agent that already sees the conversation, set by how the sub-agent is described, save seconds without losing right answers?
+    roles: [look-up, context-management]
+    parts: [assistant-handover]
+    terms: [[delegation, subagent], [subagent, token], [tool descriptions, LLM agents], [multi-agent, handoff, tokens], [sub-agents, context, delegate], [delegation, brief, agents]]
+    categories: [cs.CL, cs.AI, cs.MA, cs.SE]
+    because: >-
+      Handover is 8 of 52 seconds. These find work on what a caller writes to a sub-agent, what a handoff costs and how a description shapes the call.
+      'Delegation' alone brings in human-AI teaming and security protocols, and 'multi-agent' alone is far too wide.
+  - name: result-size
+    question: How few search hits and characters per tool result can a small model be given in a file look-up before right answers drop?
+    roles: [look-up, context-management]
+    parts: [assistant-reader]
+    terms: [[tool output, agents, tokens], [tool results, context window], [observation, token cost, coding agents], [truncation, coding agents], [retrieval granularity, agent]]
+    categories: [cs.CL, cs.SE, cs.AI, cs.IR]
+    because: >-
+      reader.result_chars and reader.places can be changed directly. The words ask for the size and number of what a tool returns, in the plain terms
+      of agent papers. 'Context compression' alone, already searched, mostly finds trained compressors, which cannot be used here.
+  - name: step-limit
+    question: At what number of steps does a look-up agent stop gaining right answers, and which instruction makes it stop once it has the evidence?
     roles: [look-up]
-    terms: [agentic search, agentic retrieval, code localization, repository search agent, parallel tool calls, early stopping of agents]
+    parts: [assistant-reader]
+    terms: [[step budget, agent], [tool-call budget], [when to stop, agent, search], [redundant, tool calls, agents], [evidence sufficiency, agent]]
     categories: [cs.CL, cs.AI, cs.IR, cs.SE]
-  - name: thinking
-    question: Does thinking help an agent's single steps, and when can it be left out?
-    roles: [thinking-effort]
-    terms: [reasoning effort, thinking budget, overthinking, adaptive thinking]
+    because: >-
+      reader.steps ranges from 3 to 10, and each step is a model call with its reading. 'Early stopping' alone finds papers on training networks.
+  - name: search-instructions
+    question: Which written instructions for searching with grep and reading files lead a small model to the right passage in fewer calls?
+    roles: [look-up]
+    parts: [assistant-reader]
+    terms: [[grep, agent], [lexical search, agentic], [keyword search, agents], [filesystem, agent, search], [small language models, tool use, search]]
+    categories: [cs.CL, cs.IR, cs.SE, cs.AI]
+    because: >-
+      reader.md can be rewritten and tried at once. These find comparisons of search behaviour over files. Methods that train a search agent with
+      reinforcement learning are of no use here.
+  - name: answer-or-hand-over
+    question: Which instruction lets the assistant decide rightly, without training, whether to answer itself or hand a question to the reader?
+    roles: [look-up, cheap-answers]
+    parts: [assistant-prompt]
+    terms: [[when to retrieve, prompt], [whether to search, language models], [knowledge boundary, retrieval], [unnecessary, tool calls], tool overuse]
     categories: [cs.CL, cs.AI]
+    because: >-
+      assistant-prompt is measured by right answers, and this choice decides both errors and seconds. 'Self-knowledge' with retrieval drifted to other
+      retrieval work, and 'learning to defer' and 'model cascade' mostly need trained routers.
+  - name: grounded-answer
+    question: Does asking the reader or assistant to quote its source line, or to say it did not find it, cut wrong answers at little extra writing?
+    roles: [look-up, cheap-answers]
+    parts: [assistant-reader, assistant-prompt]
+    terms: [[abstention, agentic, retrieval], [unanswerable, agent, search], [citations, search agents], [verbatim quotes, language models], [unsupported claims, agents, evidence]]
+    categories: [cs.CL, cs.AI, cs.IR]
+    because: >-
+      Wrong answers weigh most. These keep to abstaining and to showing the source. 'Hallucination' or 'attribution' alone returns hundreds of papers,
+      and 'sub-agent hallucination' found vision work.
+  - name: outdated-facts
+    question: Which instruction makes a reader prefer the newer decision over the replaced one when its search finds both?
+    roles: [look-up, memory]
+    parts: [assistant-reader, assistant-prompt]
+    terms: [[outdated, retrieval-augmented], [knowledge conflicts, retrieval], [superseded, memory], [stale, agent memory], [obsolete, agents]]
+    categories: [cs.CL, cs.AI, cs.IR]
+    because: >-
+      The goal says replaced facts must not be told as true, and reader instructions can be tried for it. 'Knowledge editing' concerns changing weights
+      and is left out.
   # wider than the open questions, for the hopper (S-364): each still has to bear on a role of the map
   - name: what-to-remember
     question: Which way of keeping and recalling what was said and found brings back the right thing, without a model for each entry?

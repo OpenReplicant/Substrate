@@ -381,6 +381,7 @@ services:
       - "127.0.0.1:${PAGE_PORT:-4322}:4322"
     depends_on:
       gateway: {condition: service_healthy}
+      engine: {condition: service_healthy, required: false}   # else it looks for the chat model before there is a way to it
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8097/health"]
       interval: 2s

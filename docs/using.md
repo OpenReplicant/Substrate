@@ -102,7 +102,7 @@ conversation is private until a new one. The model outside gets the brief and re
 [Graphboard](https://github.com/OpenReplicant/Graphboard) is the assistant's memory, and a graph of whatever else you load into it. Its page is the
 desktop's window "Graphboard", or http://127.0.0.1:8120/ (`GRAPH_PORT`), with `GRAPH_OWNER_KEY` from `.env`.
 
-    scripts/graph-load.sh        # reads pull requests, DECISIONS.md and the assistant's log into it; again for what is new
+    scripts/graph-load.sh        # reads pull requests, DECISIONS.md, the assistant's log and what was read in papers into it; again for what is new
 
 The board `stack` is this stack itself (S-368): its parts and what needs what, from the map that `morphogen maintain` writes. The assistant's
 program tells it every 15 seconds which of them work, and the graph counts how often a stop really took the others with it.
@@ -152,7 +152,7 @@ Its decisions are in `projects.jsonl` beside the assistant's ledger.
 ## The graphics card
 
 The chat model keeps the graphics card while it runs, about 7 of 8 GB with the settings here. With `LOCAL_LLM_IDLE_MIN=30` in `.env` and `scripts/up.sh` it leaves the
-card when nobody has used it for 30 minutes, and the next question starts it again (S-393). Here that took 4 seconds with the answer; it takes longer when other
+card when nobody has used it for 30 minutes, and the next question starts it again (S-393). Here that took 4 to 14 seconds with the answer; it takes longer when other
 programs have pushed the model's file out of memory. What it had read of a conversation is read again.
 
     scripts/gpu.sh          # who has the card
@@ -213,6 +213,18 @@ maintain:
 setting that may change, what is in trial, what waits for your yes, what was tried and what came of it. It only shows. `scripts/logs.sh maintain` has the log. So far two parts can be improved this way: the reader (its words in
 `deploy/assistant/reader.md`, its settings in `deploy/assistant/settings.json`), and what the assistant is told of it, by which it hands over. How far
 each setting may go is in `catalog/assistant.yaml`.
+
+## Papers
+
+Morphogen can look through new papers each day for what this system still asks, and try here what they claim. It is off, since a model reads them; to turn it
+on, put `research: {papers: 3, usd: 2}` under `maintain:` in `morphogen.local.yaml`. The lab's page Papers shows what was read, what each claim would be worth
+and what came of it, and `scripts/graph-load.sh research` puts that into the graph.
+
+What it looks for, and what a claim is weighed by, is in `research/watch.yaml`: the goals with their weights are yours to change, and a change counts at once.
+Tests go by worth times chance over hours. Nothing is taken over untried.
+
+    morphogen research setup . --author claude    # proposes other questions and words from the map, for you to strike from
+    morphogen research terms .                    # what each word finds, and how many tests came of it
 
 ## Settings that change
 
