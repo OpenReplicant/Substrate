@@ -9,6 +9,8 @@ better as a pull request that you accept or not.
 It is for people who want agents on their own terms: with a model of their choice, private unless they say otherwise, and in parts that can be
 read, changed or replaced.
 
+![The desktop in a browser: on the left the page Today, with a to-do for a made-up project that waits for a yes, and the assistant and the project manager below it; on the right Morphogen's map of this system](docs/desktop.png)
+
 ## What it is made of
 
 Four projects that also work alone, and a compose file that joins them:

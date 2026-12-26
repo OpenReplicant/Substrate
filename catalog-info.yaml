@@ -117,6 +117,17 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: engine
+  description: The filter before Podman's socket (S-393), compose service and profile engine; stock Caddy. It lets Morphogen look at, start and stop the chat model's container and nothing else. Only with LOCAL_LLM_IDLE_MIN.
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/openreplicant
+  system: substrate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: collector
   description: The OpenTelemetry Collector, compose service collector; takes the gateway's traces to morphogen.
 spec:

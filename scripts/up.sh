@@ -76,6 +76,17 @@ if [ -n "$embedder" ]; then
   file=$(setting EMBEDDER_MODEL qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf)
   [ -f "$models/$file" ] || no "no embedder at $models/$file (EMBEDDER_MODEL); or empty MEMORY_MODELS_DIR and the graph finds by words"
 fi
+# the model leaves the card when it is idle (S-393): only the one that runs here, and only where Morphogen reaches it
+idle=$(env_value LOCAL_LLM_IDLE_MIN)
+if [ -n "$idle" ]; then
+  PODMAN_SOCKET_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman; export PODMAN_SOCKET_DIR
+  case $idle in *[!0-9]*|0*) no "LOCAL_LLM_IDLE_MIN is a number of minutes, or empty" ;; esac
+  if [ -z "$llama" ]; then idle=   # a server elsewhere is not ours to stop
+  elif [ "$ENGINE" != podman ]; then no "LOCAL_LLM_IDLE_MIN needs Podman: Docker's socket would give away root. Leave it empty"
+  elif [ "$MORPHOGEN_ON" = host ]; then no "LOCAL_LLM_IDLE_MIN needs Morphogen in its container: on the host it does not reach the model, which has no port there. Leave it empty"
+  elif [ ! -S "$PODMAN_SOCKET_DIR/podman.sock" ]; then no "LOCAL_LLM_IDLE_MIN needs Podman's socket: systemctl --user enable --now podman.socket"; fi
+fi
+
 # the GPU, only when a service that starts uses it
 if [ -n "$llama$decider$embedder" ]; then
   if [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia0" ] || [ ! -e "${SUBSTRATE_DEV:-/dev}/nvidia-uvm" ]; then
@@ -159,15 +170,15 @@ fi
 # what compose is given by name: the folders, and the images built here, each named by all that goes into it (a pin and the
 # files in deploy/, or for Morphogen's and the graph's, which are built from their own repositories, the pin)
 image() { echo "localhost/substrate-$1:$({ echo "$2"; cat "$ROOT/deploy/$1/"*; } | sha256sum | cut -c1-12)"; }
-mkdir -p "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public"
-chmod 700 "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain"
+mkdir -p "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/public" "$ROOT/.state/engine"
+chmod 700 "$ASSISTANT_HOME" "$ROOT/.state/traces" "$ROOT/.state/coder" "$ROOT/.state/maintain" "$ROOT/.state/engine"
 graph_images
 MORPHOGEN_REF=$(part_field morphogen system) VIEWSPACE_REF=$(part_field viewspace checked)
 MORPHOGEN_IMAGE=localhost/substrate-morphogen:$(echo "$MORPHOGEN_REF" | cut -c1-12)
 DESKTOP_IMAGE=$(image desktop "$VIEWSPACE_REF") CODER_IMAGE=$(image coder "")
 CASCODE_REF=$(part_field cascode checked) CLAUDE_IMAGE=$(image claude "$(part_field cascode checked)")
-KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "")
-export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE CASCODE_REF CLAUDE_IMAGE KEEP_IMAGE RELAY_IMAGE
+KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "") ENGINE_IMAGE=$(image engine "")
+export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE CASCODE_REF CLAUDE_IMAGE KEEP_IMAGE RELAY_IMAGE ENGINE_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
 ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; find "$ROOT/deploy/environments" -type f | sort | xargs cat; agent_files; } | sha256sum | cut -c1-12)
 GATEWAY_SUM=$(sha256sum < "$ROOT/deploy/gateway/config.json" | cut -c1-12)   # and the gateway, which reads its file only as it starts
@@ -176,7 +187,12 @@ if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
 # compose is given an empty one when no embedder runs
 if [ "$(embedder_url)" != "$(env_value GRAPHBOARD_EMBEDDER_URL)" ]; then export GRAPHBOARD_EMBEDDER_URL=; fi
 
-# the chat model elsewhere: a gateway configuration of its own, named by what is in it, so that a change makes the gateway anew
+# the chat model elsewhere, or by turns: a gateway configuration of its own, named by what is in it, so that a change makes the gateway anew
+write_gateway_config() {
+  GATEWAY_CONFIG=$ROOT/.state/gateway-$(printf %s "$1" | sha256sum | cut -c1-12).json
+  ( umask 022; rm -f "$ROOT"/.state/gateway-*.json; printf '%s\n' "$1" > "$GATEWAY_CONFIG" )
+  export GATEWAY_CONFIG
+}
 export LOCAL_LLM_URL="$llm"
 if [ -n "$llm" ]; then
   base=$llm
@@ -186,12 +202,15 @@ if [ -n "$llm" ]; then
   fi
   keyed=false; [ -z "$(env_value LOCAL_LLM_URL_KEY)" ] || keyed=true
   made=$(gateway_config "$base" "$model" "$keyed" "$(setting CODER_MODEL local-llm/qwen4-35b-a3b)")
-  GATEWAY_CONFIG=$ROOT/.state/gateway-$(printf %s "$made" | sha256sum | cut -c1-12).json
-  ( umask 022; rm -f "$ROOT"/.state/gateway-*.json; printf '%s\n' "$made" > "$GATEWAY_CONFIG" )
-  export GATEWAY_CONFIG
+  write_gateway_config "$made"
   if [ "$at" = trusted ]; then where="outside your network, as you said with LOCAL_LLM_URL_TRUST"
   elif [ -n "$here" ]; then where="on this machine"; else where="on your private network"; fi
   echo "the model is $model at $llm, $where: what you write to the assistant, and what it remembers and reads, is sent there"
+elif [ -n "$idle" ]; then
+  # the gateway asks the model through Morphogen, which starts it when it is off
+  export LOCAL_LLM_IDLE_MIN="$idle" LOCAL_LLM_RESTART=no LOCAL_LLM_CONTAINER="$PROJECT-local-llm-1"
+  made=$(gateway_turns "$(setting CODER_MODEL local-llm/qwen4-35b-a3b)" "local-llm/$(setting LOCAL_LLM_ALIAS qwen4-35b-a3b)")
+  write_gateway_config "$made"
 else
   unset GATEWAY_CONFIG
 fi
@@ -212,6 +231,8 @@ else compose --profile claude rm -sf claude >/dev/null 2>&1 || true; fi
 # what .env chose: the model here or the way to yours, and the memory's parts. What it no longer chooses is stopped
 [ -z "$llama" ] || set -- "$@" llama
 [ -n "$llama" ] || compose --profile llama rm -sf local-llm local-llm-keep >/dev/null 2>&1 || true
+[ -z "$idle" ] || set -- "$@" engine
+[ -n "$idle" ] || compose --profile engine rm -sf engine >/dev/null 2>&1 || true
 [ -z "$here" ] || set -- "$@" llm-here
 [ -n "$here" ] || compose --profile llm-here rm -sf llm-relay llm-relay-host >/dev/null 2>&1 || true
 [ -z "$embedder" ] || set -- "$@" embedder

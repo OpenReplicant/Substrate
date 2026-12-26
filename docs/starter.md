@@ -28,10 +28,9 @@ Two layers, and each does what it is good at:
   timer and watched service is a process of its own. One that fails is started again without the others noticing, and a conversation goes on where its ledger
   ends. It asks each service how it is, holds the measures against their limits, and turns one that stays beyond its limit into work for the lab.
 
-Morphogen can also run containers as such processes, and share a GPU between them by turns: a container that needs it starts when it is asked for, waits while
-another has it, and gives it back. **Substrate does not use that yet**, since it means giving Morphogen the container engine's socket, which is as good as
-your whole account ([what it gives away](https://github.com/OpenReplicant/Morphogen/blob/main/system/docs/actors.md)). It is the next step for a machine
-with one GPU and more than one model.
+Morphogen can also run programs and containers as such processes, and share a GPU between them by turns: one that needs it starts when it is asked for, waits while
+another has it, and gives it back. Here that is for the chat model, which can leave the card while nobody uses it ([using.md](using.md#the-graphics-card)). It is off
+until you want it, since it needs a way to Podman, whose socket is as good as your whole account; a filter passes on three calls for one container.
 
 ## What is yours, and what is Substrate's
 

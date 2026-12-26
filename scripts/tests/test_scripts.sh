@@ -126,6 +126,9 @@ same "a note waits for a yes" 1 "$(grep -c '"action":"note about them","ask":"ag
 # the projects: the assistant only reads them, and each of the four things that it may propose waits
 : > "$tmp/args"; : > "$tmp/sent"; lib 'graph_projects "website, Shop"'
 same "the projects are named" 1 "$(grep -c '"key":"website","name":"website"},{"type":"Project","key":"shop","name":"Shop"' "$tmp/args")"
+lib 'graph_projects "Ann/Web.site"'
+same "a repository is known by its name alone" 1 "$(grep -c '"key":"web.site","name":"Web.site"' "$tmp/args")"
+: > "$tmp/args"; lib 'graph_projects "website, Shop"'
 same "the assistant only reads the projects" 1 "$(grep -c '"board":"projects","principal":"assistant","level":"read"' "$tmp/args")"
 same "a to-do waits for a yes" 4 "$(grep -c '"board":"projects","action":.*"ask":"agents","propose":"read".*/allow$' "$tmp/args")"
 
@@ -316,6 +319,28 @@ for t in 'name a model' 'no embedder at' 'no NVIDIA GPU' 'OFFICE_DIR is not a fo
 done
 hasnt engine ' up -d \| rm ' "something was changed before all was checked"
 : > "$u/listening"
+
+# a model that leaves the card when nobody uses it: asked through Morphogen, and started again by nobody else
+touch "$u/dev/nvidia0"
+with LOCAL_LLM_MODELS_DIR="$u/models" LOCAL_LLM_MODEL=m LOCAL_LLM_IDLE_MIN=30 CODER_MODEL=local-llm/other
+! up || { echo "FAIL turns were taken without Podman's socket"; exit 1; }
+has said "needs Podman's socket" "the socket is not named"
+# any socket of this machine stands in for Podman's: it is only looked at
+mkdir -p "$u/podman"; ln -s "$(find /run -type s 2>/dev/null | head -1)" "$u/podman/podman.sock"
+ups
+started | grep -q -- '--profile engine ' || { echo "FAIL the filter before Podman is not started"; exit 1; }
+same "the gateway asks through Morphogen, and names the models" 'http://morphogen:4320/use/local-llm other,qwen4-35b-a3b' \
+  "$(jq -r '.providers["local-llm"] | [.network_config.base_url, (.keys[0].models | join(","))] | join(" ")' "$u"/root/.state/gateway-*.json)"
+echo MORPHOGEN_ON=host >> "$u/env"
+! up || { echo "FAIL turns were taken with Morphogen on the host"; exit 1; }
+has said 'needs Morphogen in its container' "not told what it needs"
+with LOCAL_LLM_MODELS_DIR="$u/models" LOCAL_LLM_MODEL=m LOCAL_LLM_IDLE_MIN=soon
+! up || { echo "FAIL a wrong number of minutes was taken"; exit 1; }
+with LOCAL_LLM_MODELS_DIR="$u/models" LOCAL_LLM_MODEL=m
+ups
+! started | grep -q -- '--profile engine ' || { echo "FAIL the filter is started when it is off"; exit 1; }
+has engine '--profile engine rm -sf engine' "off is not off"
+rm -rf "$u/podman" "$u/dev/nvidia0"
 
 # a model server that is there already: no GPU, no llama.cpp; the way to it, and the gateway told where
 with LOCAL_LLM_URL=http://127.0.0.1:11434/v1 LOCAL_LLM_URL_MODEL=small LOCAL_LLM_URL_KEY=very-secret

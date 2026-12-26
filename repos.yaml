@@ -6,13 +6,13 @@
 cascode:
   url: https://github.com/OpenReplicant/Cascode
   # what deploy/claude is built from (S-385)
-  checked: 03aaa47b909afc9993c602fc3ef00f0fa26ed013   # 2026-12-25, #63: the page Today
+  checked: b3427c5d74ccc3aa76619d50835f3eca50b56380   # 2026-12-25, #64
 morphogen:
   url: https://github.com/OpenReplicant/Morphogen
   # its system layer (system/, Elixir), which runs the assistant (S-321)
-  system: cc52e1c05ac340b7f6e91158602e944b57b8e392   # 2026-12-25, #179: Cascode 03aaa47 (#63: the page Today)
+  system: d704ff4c000797b46cf6215c591fef5e7c251b7c   # 2026-12-25, #180: programs beside containers, by trust; Cascode b3427c5 (#64: memory after two seconds)
   # its kit (morphogen/, Python): `morphogen maintain`, with MORPHOGEN_MAINTAIN=on (S-354)
-  kit: cc52e1c05ac340b7f6e91158602e944b57b8e392   # 2026-12-25, #179: the attack trial with a real agent
+  kit: d704ff4c000797b46cf6215c591fef5e7c251b7c   # 2026-12-25, #180: maintain knows services
   # the judge, as the plugin .claude/settings.json installs, until the new judge replaces it (re-plan step 9)
   checked: 2e886ae33f7db5d6ab145f8c66ff3a2f9bbd1887   # 2026-12-21 main after #161: the map's quotes checked, improve --archive; the judge's own code as before
 # graphboard: our graph on Postgres, the services graph and graph-db (S-341), and the assistant's memory

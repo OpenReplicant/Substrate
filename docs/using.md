@@ -7,8 +7,8 @@ What the parts do once [the first start](start.md) is done, and what can be swit
 Configuration only (`deploy/assistant/assistant.exs`, its words in `deploy/assistant/prompt.md`, `deploy/recipes.json`): a Cascode loop, `assistant`, that
 talks with you and hands everything else to sub-agents: `reader` looks things up in memory and files, `coder` changes code,
 `researcher` searches the web when that is on (S-331). Its only other tool, `file_gap`, notes something it was missing.
-What memory holds near a message comes with it, and answers are remembered after five idle minutes, unless you marked
-them Bad (S-326). The assistant and `reader` think briefly before they answer (S-334); `coder` and `researcher` think as
+What memory holds near a message comes with it, and each answer is remembered two seconds after it (S-391), and forgotten when you mark
+it Bad (S-326). The assistant and `reader` think briefly before they answer (S-334); `coder` and `researcher` think as
 they otherwise would (S-325).
 
 **The desktop** (S-329) is at http://127.0.0.1:8100/ (`DESKTOP_PORT`): [Viewspace](https://github.com/OpenReplicant/Viewspace)'s
@@ -141,11 +141,27 @@ the project manager or the office last said by itself; and below, each environme
 
 ## The project manager
 
-Name your projects in `.env`, such as `PROJECTS=website, shop`, and run `scripts/up.sh` (S-387). A second page of the assistant, "Project manager" under "Today",
+Name your projects in `.env`, such as `PROJECTS=website, ann/shop`, and run `scripts/up.sh` (S-387). A second page of the assistant, "Project manager" under "Today",
 then looks at them at 8:30 on working days and says what is late, what waits for you and what to begin with. Tell it what is to be done, and it
 proposes a to-do. Nothing is written before your yes on the graph's page. It knows what is on the graph's board `projects`: the to-dos, and what `scripts/graph-load.sh` read
-there last (merged pull requests and decisions), not what is open on GitHub now. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
+there last (merged pull requests and decisions). Of a project written `OWNER/NAME` it also asks GitHub what is open now and what was merged in the last seven days
+(S-392), and a pull request that is ready is on the page Today. That is for public repositories, without a key: GitHub then answers 60 questions an hour, so what you see
+may be ten minutes old, and thirty for what was merged. A private one needs a key, which there is no place for yet. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
 Its decisions are in `projects.jsonl` beside the assistant's ledger.
+
+## The graphics card
+
+The chat model keeps the graphics card while it runs, about 7 of 8 GB with the settings here. With `LOCAL_LLM_IDLE_MIN=30` in `.env` and `scripts/up.sh` it leaves the
+card when nobody has used it for 30 minutes, and the next question starts it again (S-393). Here that took 4 seconds with the answer; it takes longer when other
+programs have pushed the model's file out of memory. What it had read of a conversation is read again.
+
+    scripts/gpu.sh          # who has the card
+    scripts/gpu.sh take     # it is yours, for a game or a program of your own; the assistant says so when it is asked
+    scripts/gpu.sh give     # and back
+    scripts/gpu.sh free     # the model leaves now; the next question starts it
+
+It is off by default, as Morphogen needs a way to Podman for it. It gets the least: a filter (`engine`) that can look at, start and stop the model's container and nothing
+else. It needs Podman without root, and Morphogen in its container.
 
 ## A backup
 
