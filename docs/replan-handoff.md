@@ -17,6 +17,10 @@ S-313 to S-334, each with Pete's words.
 - **Since S-368 the stack knows itself:** the graph's board `stack` has the map and is told which parts work; Good and Bad are the target `wrong-answers`.
   Next, asked by Pete on 2026-12-25: catalogs of options with a researcher in Morphogen, and vocabularies to choose from standard ontologies in Graphboard.
 
+- **Toward the first edition (2026-12-25, S-387 to S-390):** a project manager, the page Today, `scripts/setup.sh` and `scripts/update.sh`; [../CHANGELOG.md](../CHANGELOG.md) says
+  what the edition is. What is left is Pete's: the tags, the announcement, GitHub's security settings before that, and using it for real work, which is what gives Morphogen
+  something to improve. Left for later: voice, more connectors, OpenBao (until the first private service or a second person), anything new in Viewspace.
+
 - **What is built and not used, and what is there twice:** [unused-2026-12-25.md](unused-2026-12-25.md), with advice for each.
 
 ## Build steps

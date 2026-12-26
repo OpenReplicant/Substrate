@@ -213,6 +213,68 @@ mv "$b/broken" "$b/mended"; backup --restore "$file2" > /dev/null
 same "the graph is back, its roles first, its database stopped" "graph-rows CREATE ROLE theirs; no" \
   "$(cat "$b/volume") $(cat "$b/roles") $([ -e "$b/db" ] && echo yes || echo no)"
 gpgconf --homedir "$b/gnupg" --kill all 2> /dev/null || true
+# setup.sh: asks, tries the model, and writes only what answered. The key is neither shown nor an argument
+q="$tmp/setup"; mkdir -p "$q/scripts" "$q/bin" "$q/deploy" "$q/models"; cp "$here/lib.sh" "$here/setup.sh" "$here/settings.sh" "$q/scripts/"; cp "$here/../.env.example" "$q/"; : > "$q/deploy/secrets.txt"
+cat > "$q/bin/curl" <<'STUB'
+#!/bin/sh
+for a; do url=$a; done
+echo "$*" >> "$SETUP/args"; sent=$(cat); printf '%s\n' "$sent" >> "$SETUP/sent"
+case $url in
+  *:11434/v1/models | https://api.example.com/v1/models) printf '{"data":[{"id":"m-one"},{"id":"m-two"}]}\n200' ;;
+  */chat/completions) case $sent in *m-two*) printf '{"choices":[{"message":{"content":"mild"}}]}\n200' ;; *no-such*) printf '{"error":{"message":"no model"}}\n404' ;;
+    *) printf '{"choices":[{"message":{"tool_calls":[{"function":{"name":"weather"}}]}}]}\n200' ;; esac ;;
+  *) exit 7 ;;
+esac
+STUB
+chmod +x "$q/bin/curl"
+setup() { printf '%s\n' "$@" | SETUP="$q" SUBSTRATE_ENV_FILE="$q/env" PATH="$q/bin:$PATH" sh "$q/scripts/setup.sh" > "$q/said" 2>&1; }
+in_env() { SUBSTRATE_ENV_FILE="$q/env" sh -c '. "$0"; env_value "$1"' "$q/scripts/lib.sh" "$1"; }
+setup Ann 1 "" "" m-one || { cat "$q/said"; exit 1; }
+same "the server that runs here is found" http://127.0.0.1:11434 "$(in_env LOCAL_LLM_URL)"
+same "the model and the name are kept" "m-one Ann" "$(in_env LOCAL_LLM_URL_MODEL) $(in_env PERSON)"
+same ".env is yours alone" 600 "$(stat -c %a "$q/env")"
+cp "$q/env" "$q/before"
+! setup Ann 1 "" "" no-such || { echo "FAIL a model that does not answer was taken" >&2; exit 1; }
+! setup Ann 1 "" "" m-two no || { echo "FAIL a model that calls no tool was taken unasked" >&2; exit 1; }
+! setup Ann 2 http://api.example.com k m-one || { echo "FAIL a key would go out without https" >&2; exit 1; }
+! setup Ann 3 "$q/models" none.gguf || { echo "FAIL a file that is not there was taken" >&2; exit 1; }
+cmp "$q/before" "$q/env" || { echo "FAIL what did not work was written" >&2; exit 1; }
+setup Ann 2 https://api.example.com/v1 sk-made-up m-one || { cat "$q/said"; exit 1; }
+same "a hosted one, with your word for it" "https://api.example.com sk-made-up api.example.com" "$(in_env LOCAL_LLM_URL) $(in_env LOCAL_LLM_URL_KEY) $(in_env LOCAL_LLM_URL_TRUST)"
+grep -q sk-made-up "$q/sent" && ! grep -q sk-made-up "$q/args" "$q/said" || { echo "FAIL the key was shown, or not sent" >&2; exit 1; }
+touch "$q/models/a.gguf"; setup "" 3 "$q/models" a.gguf || { cat "$q/said"; exit 1; }
+same "a file takes the place of the server, and its key goes" "a.gguf||" "$(in_env LOCAL_LLM_MODEL)|$(in_env LOCAL_LLM_URL)|$(in_env LOCAL_LLM_URL_KEY)"
+
+# update.sh: the new version, a copy of what is yours first, and back again when it does not start
+n="$tmp/new"; mkdir -p "$n/from/scripts" "$n/from/deploy/gateway" "$n/bin" "$n/data/assistant"
+cp "$here/lib.sh" "$here/update.sh" "$n/from/scripts/"
+# up.sh notes the version and changes .env, as a new setting does; one that is broken fails
+printf '#!/bin/sh\necho "up $(cat version) $*" >> "%s/ran"\necho NEW=1 >> "$SUBSTRATE_ENV_FILE"\n[ "$(cat version)" != broken ]\n' "$n" > "$n/from/scripts/up.sh"
+printf '#!/bin/sh\necho down >> "%s/ran"\n' "$n" > "$n/from/scripts/down.sh"
+printf '#!/bin/sh\ncase "$*" in *" ps "*) echo 1 ;; *pg_dumpall*) echo ROLES ;; *pg_dump*) echo DUMP ;; esac\n' > "$n/bin/podman"; chmod +x "$n/bin/podman"
+made() { echo "$1" > "$n/from/version"; command git -C "$n/from" add -A; command git -C "$n/from" -c user.name=t -c user.email=t@t commit -qm "version $1"; }
+command git -C "$n/from" init -q -b main; made one; command git clone -q "$n/from" "$n/root"
+echo l1 > "$n/data/assistant/assistant.jsonl"; printf '%s\n' "ASSISTANT_HOME=$n/data/assistant" CONTAINER_ENGINE=podman > "$n/env"; cp "$n/env" "$n/env-one"
+update() { ( unset ASSISTANT_HOME; : > "$n/ran"; SUBSTRATE_ENV_FILE="$n/env" XDG_DATA_HOME="$n/data" PATH="$n/bin:$PATH" sh "$n/root/scripts/update.sh" "$@" ) > "$n/said" 2>&1; }
+update; same "nothing new, nothing done" "nothing is new" "$(cat "$n/said" "$n/ran")"
+made two; update graph || { cat "$n/said"; exit 1; }
+same "the new version is started, with the same services" "up two graph" "$(cat "$n/ran")"
+grep -q '^- version two$' "$n/said" || { echo "FAIL what is new is not told" >&2; exit 1; }
+copy=$(ls -d "$n"/data/substrate/before-update/*)
+same "a copy of the graph, the ledger and .env first" "DUMP l1 " "$(cat "$copy/graph.dump" "$copy/assistant.jsonl" | tr '\n' ' ')"
+cmp "$copy/env" "$n/env-one"
+same "the copy is yours alone" 700 "$(stat -c %a "$copy")"
+cp "$n/env" "$n/env-two"; echo x > "$n/from/deploy/gateway/config.json"; made broken
+! update || { echo "FAIL a version that does not start was called up to date" >&2; exit 1; }
+same "a version that does not start is taken back" "down up broken  down up two  " "$(tr '\n' ' ' < "$n/ran")"
+same "with its files" two "$(cat "$n/root/version")"
+same "and what it did to .env" "$(cat "$n/env-two"; echo NEW=1)" "$(cat "$n/env")"
+made three; echo mine > "$n/root/version"
+! update || { echo "FAIL a file of yours was written over" >&2; exit 1; }
+same "a file that you changed is kept, and nothing is started" mine "$(cat "$n/root/version" "$n/ran")"
+command git -C "$n/root" checkout -q version; command git -C "$n/root" -c user.name=t -c user.email=t@t commit -q --allow-empty -m mine
+! update || { echo "FAIL commits of your own were passed over" >&2; exit 1; }
+
 # up.sh against stand-ins: Podman 4.9 makes compose take every running container for changed, so an `up` that neither says
 # --no-recreate nor names what changed makes the graph anew at every start
 u="$tmp/up"; mkdir -p "$u/root/repos" "$u/bin" "$u/models"

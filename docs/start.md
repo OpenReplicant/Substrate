@@ -16,17 +16,18 @@ was run without the GPU, against a stand-in model ([what differs](#with-docker))
 Then:
 
     git clone https://github.com/OpenReplicant/Substrate && cd Substrate
+    scripts/setup.sh       # asks for your name and the model, and tries it
     scripts/up.sh
 
-The first run makes `.env` (your settings and the secrets, readable by you only), starts nothing, and lists in one message what
-is missing, each with what to do. Set those in `.env` and run `scripts/up.sh` again, until it says that the stack is up.
+`setup.sh` makes `.env` (your settings and the secrets, readable by you only) and finds a model server that runs here by itself. You can also write
+`.env` by hand, as below: `scripts/up.sh` starts nothing while something is missing, and lists it all in one message, each with what to do.
 
-Then open http://127.0.0.1:8100/, sign in as `owner` with the `DESKTOP_PASSWORD` in `.env`, and write in the window
-"Cascode". Or in a terminal: `scripts/assistant.sh "hello"`.
+Then open http://127.0.0.1:8100/ and sign in as `owner` with the `DESKTOP_PASSWORD` in `.env`. The window "Cascode" opens on **Today**: what waits
+for your yes, and what went wrong. "Chat" there is where you write to the assistant. Or in a terminal: `scripts/assistant.sh "hello"`.
 
 Everything listens on 127.0.0.1 only. If a port is taken, the message names the setting that moves it.
 
-Pick one of the three cases below.
+The model is one of the three cases below.
 
 ## 1. A model you already have: Ollama, LM Studio, vLLM
 
@@ -117,12 +118,19 @@ and the desktop. With those images already built, a new copy with a model server
 
 ## Updating
 
-    git pull
-    scripts/up.sh
+    scripts/update.sh
+
+It says what is new, copies your data (the graph, the ledgers, `.env`) to `~/.local/share/substrate/before-update`, takes the new version and starts it. If that
+does not start, it goes back to the version you had and says so. It gives `scripts/up.sh` what you give it. By hand it is `git pull` and `scripts/up.sh`.
 
 New settings are added to your `.env`, each named as it is added. A value you set is not changed. If Cognee was the
 memory until now, it says how what was said gets into the graph. After a change to
-`deploy/gateway/config.json`, `deploy/searxng/` or a collector's file, run `scripts/down.sh` first.
+`deploy/gateway/config.json`, `deploy/searxng/` or a collector's file, run `scripts/down.sh` first; `update.sh` does.
+
+**When it went back and still does not start**, a newer version may have changed the graph's tables, which going back leaves. This puts the graph of the copy in
+its place. It asks first, since what was added after the copy goes, and keeps the graph that it replaces beside it:
+
+    scripts/update.sh --graph ~/.local/share/substrate/before-update/THE-COPY
 
 ## Stopping
 

@@ -17,7 +17,7 @@ cat > "$VIEWSPACE_GEN/config.json" <<JSON
 JSON
 cat > "$VIEWSPACE_GEN/apps.json" <<JSON
 [{"name": "chat", "title": "Cascode", "window": "Cascode", "url": "$at:$DESKTOP_CHAT_PORT/",
-  "about": "Write to the assistant, watch each step it takes, and say how it did."},
+  "about": "What waits for you today; write to the assistant, watch each step it takes, and say how it did."},
  {"name": "lab", "title": "Morphogen", "window": "Morphogen", "url": "$at:$DESKTOP_LAB_PORT/",
   "about": "The lab: what is being tried, what waits for your yes, and the system's map and settings."},
  {"name": "graph", "title": "Graphboard", "window": "Graphboard", "url": "$at:$DESKTOP_GRAPH_PORT/",

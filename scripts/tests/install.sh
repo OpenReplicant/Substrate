@@ -1,6 +1,6 @@
 #!/bin/sh
-# The shortest true install (S-373): a fresh clone of what is committed here, scripts/up.sh, one question answered, and
-# scripts/down.sh. The model is a stand-in (stand_in.sh), in a container. It downloads and builds every image, so it is
+# The shortest true install (S-373): a fresh clone of what is committed here, scripts/up.sh, one question answered, a backup,
+# everything removed, the backup put back, and scripts/down.sh. The model is a stand-in (stand_in.sh), in a container. It downloads and builds every image, so it is
 # not part of scripts/test.sh; .github/workflows/install.yml runs it. It has a compose project, ports and folders of its
 # own, and removes its containers and volumes at the end; the images stay. Needs git, curl, jq and Docker or Podman.
 #
@@ -64,6 +64,36 @@ answer=$(scripts/assistant.sh "Are you there?")
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${p}100/")" = 401 ] || { echo "$0: the desktop does not ask who you are" >&2; exit 1; }
 printf 'user = "owner:%s"\n' "$(sed -n 's/^DESKTOP_PASSWORD=//p' .env)" |
   curl -sf -o /dev/null -K - "http://127.0.0.1:${p}100/" || { echo "$0: the desktop does not take the password in .env" >&2; exit 1; }
+page=$(printf 'user = "owner:%s"\n' "$(sed -n 's/^DESKTOP_PASSWORD=//p' .env)" | curl -sfL -K - "http://127.0.0.1:${p}111/")
+case $page in *"Waiting for your yes"*) ;; *) echo "$0: the first page is not Today" >&2; exit 1 ;; esac
+
+# a backup, everything gone, and back (S-389): the graph and the ledger are what they were. A conversation gets into the graph after five quiet
+# minutes, so a project is put there
+sh -c '. scripts/lib.sh; graph_projects kept' scripts/up.sh || { echo "$0: the graph took no project" >&2; exit 1; }
+kept() {
+  [ "$("$engine" exec "$project-graph-db-1" psql -h 127.0.0.1 -U postgres -Atc "select name from graphboard.node where type = 'Project'" </dev/null)" = kept ] &&
+    grep -q 'Are you there?' "$tmp/assistant/assistant.jsonl" || { echo "$0: what was there is gone after $1" >&2; exit 1; }
+}
+kept nothing
+sh scripts/down.sh
+mkdir "$tmp/backup"; echo a-made-up-passphrase > "$tmp/passphrase"; export BACKUP_PASSPHRASE_FILE="$tmp/passphrase"
+bash scripts/backup.sh "$tmp/backup"
+echo yes | sh scripts/down.sh --volumes >/dev/null
+rm -rf "$tmp/assistant"; mv .env "$tmp/env-was"
+COMPOSE_PROJECT_NAME="$project" bash scripts/backup.sh --restore "$tmp"/backup/*.gpg
+cmp .env "$tmp/env-was" || { echo "$0: the settings came back changed" >&2; exit 1; }
+sh scripts/up.sh
+kept "the backup was put back"
+
+# an update to a newer version, which is this one with a line more, and the graph of its copy put back
+git switch -q -C main; git clone -q . "$tmp/newer"; echo >> "$tmp/newer/README.md"
+git -C "$tmp/newer" -c user.name=t -c user.email=t@localhost commit -qam newer
+git remote set-url origin "$tmp/newer"; git fetch -q; git branch -q -u origin/main
+XDG_DATA_HOME="$tmp/data" sh scripts/update.sh
+copy=$(ls -d "$tmp"/data/substrate/before-update/*)
+echo yes | sh scripts/update.sh --graph "$copy"
+sh scripts/up.sh
+kept "the update, and its copy put back"
 sh scripts/down.sh
 ok=1
-echo "installed, asked, answered and stopped with $engine"
+echo "installed, asked, answered, backed up, removed, restored and stopped with $engine"
