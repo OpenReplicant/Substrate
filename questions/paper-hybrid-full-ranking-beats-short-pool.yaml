@@ -44,3 +44,29 @@ spec:
   registered:
     at: '2026-12-26T03:58:26Z'
     sha256: ffdd77a264f15aa82a79f0466676785fc01220f25602e2d5857da4f03731ea53
+  result:
+    at: '2026-12-26T04:30:18Z'
+    run: 2026-12-26T035829Z.json
+    rounds: 1
+    answers:
+      longer-recall:
+        result: undecided
+        gain: 0.001
+        from: 0.0
+        to: 0.003
+        pairs: 100
+        loses:
+          mean: 0.0
+          from: 0.0
+          to: 0.0
+          leaves: 3534.42
+    same:
+      gain: 0.0
+      from: 0.0
+      to: 0.0
+      pairs: 100
+      loses:
+        mean: 0.0
+        from: 0.0
+        to: 0.0
+        leaves: 3534.42

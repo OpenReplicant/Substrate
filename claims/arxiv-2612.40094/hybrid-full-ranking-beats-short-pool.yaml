@@ -66,3 +66,22 @@ spec:
     - goal: remembers-what-matters
       by: little
       because: It helps only when recall is called and the answer lies below the tenth place.
+    outcome:
+      trial:
+        id: paper-hybrid-full-ranking-beats-short-pool
+        path: questions/paper-hybrid-full-ranking-beats-short-pool.yaml
+      comparison: our-setup
+      date: '2026-12-25'
+      result:
+        gain: 0.001
+        from: 0.0
+        to: 0.003
+        pairs: 100
+        measure: share of the exchanges with the answer that reach the model whole, the mean of with a message and
+          by `recall` (questions/trials/recall.sh)
+        better: higher
+      summary: 'assistant-memory: gain 0.001 (0 to 0.003); higher is better'
+      verdict:
+        by: falsifier
+        decision: not settled
+        ref: questions/paper-hybrid-full-ranking-beats-short-pool.yaml
