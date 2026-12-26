@@ -8,7 +8,7 @@ your `.env` by itself; what else you have to do is said here. Why each thing is 
 - An assistant with a memory, helpers that read, write code and search the web, and a page where you see each step it took and say how it did. What it answers by
   itself, and what it may do, is on its page Design.
 - **Today**, the page to look at first: what waits for your yes, and what went wrong.
-- A project manager, notes about you and an office folder it looks after, each off until you switch it on.
+- A project manager, which knows what is open in your public repositories on GitHub, notes about you and an office folder it looks after, each off until you switch it on.
 - The model is one you serve, a hosted one, or a file that runs here on an NVIDIA GPU. `scripts/setup.sh` asks which, and tries it.
 - Morphogen watches it all, asks why when a goal is missed, tries changes and brings what is better as a pull request (off until you switch it on).
 - After it has read text from strangers, the assistant asks you before it sends or changes anything. With the local model here, 7 of 50 attacks got through without

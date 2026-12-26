@@ -126,6 +126,9 @@ same "a note waits for a yes" 1 "$(grep -c '"action":"note about them","ask":"ag
 # the projects: the assistant only reads them, and each of the four things that it may propose waits
 : > "$tmp/args"; : > "$tmp/sent"; lib 'graph_projects "website, Shop"'
 same "the projects are named" 1 "$(grep -c '"key":"website","name":"website"},{"type":"Project","key":"shop","name":"Shop"' "$tmp/args")"
+lib 'graph_projects "Ann/Web.site"'
+same "a repository is known by its name alone" 1 "$(grep -c '"key":"web.site","name":"Web.site"' "$tmp/args")"
+: > "$tmp/args"; lib 'graph_projects "website, Shop"'
 same "the assistant only reads the projects" 1 "$(grep -c '"board":"projects","principal":"assistant","level":"read"' "$tmp/args")"
 same "a to-do waits for a yes" 4 "$(grep -c '"board":"projects","action":.*"ask":"agents","propose":"read".*/allow$' "$tmp/args")"
 

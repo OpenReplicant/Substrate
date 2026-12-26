@@ -495,9 +495,84 @@ version =
 graph = [url: at.graph, key: fn -> env.("GRAPH_ASSISTANT_KEY") end]
 
 # the project manager (S-387), when PROJECTS names some: an environment of its own, `deploy/environments/projects.json`, with a person, a timer each morning
-# and two tools of the graph. It reads the board `projects` and proposes to-dos there, which wait for a yes on the graph's page. Only the local model sees it.
+# two tools of the graph and one that asks GitHub. It reads the board `projects` and proposes to-dos there, which wait for a yes on the graph's page. Only the local model sees it.
 # Pull requests come from strangers too on a public repository, so what the graph tells is marked as theirs (S-383)
-projects = "PROJECTS" |> System.get_env("") |> String.split([",", " "], trim: true)
+listed = "PROJECTS" |> System.get_env("") |> String.split([",", " "], trim: true)
+projects = Enum.map(listed, &(&1 |> String.split("/") |> List.last()))
+
+# those written as OWNER/NAME are public repositories on GitHub (S-392). It is asked without a key, for what is open and what was merged of late: the graph has
+# only what was merged when scripts/graph-load.sh last ran. Without a key it answers 60 questions an hour, so an answer is kept for ten minutes, or thirty
+repositories = Enum.filter(listed, &(&1 =~ ~r{\A[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+\z}))
+
+ask_github = fn path, keep_s ->
+  key = {:substrate_github, path}
+  now = System.monotonic_time(:second)
+
+  case :persistent_term.get(key, nil) do
+    {at, rows} when now - at < keep_s ->
+      {:ok, rows}
+
+    _ ->
+      headers = [{"accept", "application/vnd.github+json"}, {"user-agent", "substrate"}]
+
+      with {:ok, 200, body} <- Cascode.HTTP.fetch("GET", "https://api.github.com/repos/" <> path, headers, "", 8_000),
+           {:ok, rows} when is_list(rows) <- JSON.decode(body) do
+        :persistent_term.put(key, {now, rows})
+        {:ok, rows}
+      else
+        {:ok, status, _} when status in [403, 429] -> {:error, "GitHub answers no more questions for now; again within the hour"}
+        {:ok, 404, _} -> {:error, "GitHub has no public repository of that name"}
+        _ -> {:error, "GitHub did not answer"}
+      end
+  end
+end
+
+open_on_github = fn repository -> ask_github.(repository <> "/issues?state=open&per_page=50", 600) end
+
+# the day here, not in Greenwich
+day = fn at ->
+  {:ok, at, _} = DateTime.from_iso8601(at)
+  at |> DateTime.to_naive() |> NaiveDateTime.to_erl() |> :calendar.universal_time_to_local_time() |> elem(0) |> Date.from_erl!() |> Date.to_iso8601()
+end
+
+title = fn row -> row["title"] |> to_string() |> String.slice(0, 100) end
+
+on_github = %{
+  name: "github",
+  description:
+    "What is open on GitHub now for each project (pull requests and issues), and which pull requests were merged in the last seven days.",
+  parameters: %{"type" => "object", "properties" => %{}},
+  example: %{},
+  for: [:private],
+  untrusted: true,
+  run: fn _ ->
+    week = DateTime.utc_now() |> DateTime.add(-7 * 86_400) |> DateTime.to_iso8601()
+    some = fn lines, most -> Enum.take(lines, most) ++ if(length(lines) > most, do: ["- and #{length(lines) - most} more"], else: []) end
+
+    {:ok,
+     Enum.map_join(repositories, "\n\n", fn repository ->
+       with {:ok, rows} <- open_on_github.(repository),
+            {:ok, closed} <- ask_github.(repository <> "/pulls?state=closed&sort=updated&direction=desc&per_page=30", 1_800) do
+         open =
+           for r <- rows do
+             kind = if r["pull_request"], do: if(r["draft"], do: "draft pull request, not ready", else: "pull request, waits for a yes or no"), else: "issue"
+             "- ##{r["number"]} (#{kind}, since #{day.(r["created_at"])}): #{title.(r)}"
+           end
+
+         merged = for r <- closed, r["merged_at"], r["merged_at"] > week, do: "- ##{r["number"]} (#{day.(r["merged_at"])}): #{title.(r)}"
+
+         Enum.join(
+           ["#{repository}", "Open now:"] ++
+             if(open == [], do: ["- nothing"], else: some.(open, 15)) ++
+             ["Merged in the last seven days, so done:"] ++ if(merged == [], do: ["- nothing"], else: some.(merged, 6)),
+           "\n"
+         )
+       else
+         {:error, why} -> "#{repository}\n#{why}."
+       end
+     end)}
+  end
+}
 
 about_things =
   Cascode.System2.MCP.tool([url: at.graph <> "/mcp", headers: fn -> [{"authorization", "Bearer " <> env.("GRAPH_ASSISTANT_KEY")}] end],
@@ -526,8 +601,8 @@ project_manager = fn ->
         "assistant/projects.md"
         |> read_words.()
         |> String.replace("{projects}", Enum.map_join(projects, ", ", &"`Project/#{String.downcase(&1)}`")),
-      catalog: [about_things, Cascode.System2.Graphboard.act(graph)],
-      tools: ["about", "act"]
+      catalog: [about_things, Cascode.System2.Graphboard.act(graph)] ++ if(repositories == [], do: [], else: [on_github]),
+      tools: ["about", "act"] ++ if(repositories == [], do: [], else: ["github"])
     ]
 end
 
@@ -569,7 +644,27 @@ today = [
         %{text: "#{part} does not answer", wrong: true, url: desktop.("DESKTOP_LAB_PORT", 8112, "/running")}
       end}
    end}
-]
+] ++
+  if(repositories == [],
+    do: [],
+    else: [
+      {"GitHub",
+       fn ->
+         {:ok,
+          Enum.flat_map(repositories, fn repository ->
+            case open_on_github.(repository) do
+              {:ok, rows} ->
+                for r <- rows, r["pull_request"], !r["draft"] do
+                  %{text: "#{repository |> String.split("/") |> List.last()} ##{r["number"]}: #{title.(r)}", url: r["html_url"], at: r["created_at"]}
+                end
+
+              {:error, why} ->
+                [%{text: "#{repository}: #{why}", wrong: true}]
+            end
+          end)}
+       end}
+    ]
+  )
 
 projects_environment =
   {Cascode.Environment,

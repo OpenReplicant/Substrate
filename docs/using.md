@@ -141,10 +141,12 @@ the project manager or the office last said by itself; and below, each environme
 
 ## The project manager
 
-Name your projects in `.env`, such as `PROJECTS=website, shop`, and run `scripts/up.sh` (S-387). A second page of the assistant, "Project manager" under "Today",
+Name your projects in `.env`, such as `PROJECTS=website, ann/shop`, and run `scripts/up.sh` (S-387). A second page of the assistant, "Project manager" under "Today",
 then looks at them at 8:30 on working days and says what is late, what waits for you and what to begin with. Tell it what is to be done, and it
 proposes a to-do. Nothing is written before your yes on the graph's page. It knows what is on the graph's board `projects`: the to-dos, and what `scripts/graph-load.sh` read
-there last (merged pull requests and decisions), not what is open on GitHub now. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
+there last (merged pull requests and decisions). Of a project written `OWNER/NAME` it also asks GitHub what is open now and what was merged in the last seven days
+(S-392), and a pull request that is ready is on the page Today. That is for public repositories, without a key: GitHub then answers 60 questions an hour, so what you see
+may be ten minutes old, and thirty for what was merged. A private one needs a key, which there is no place for yet. Its time, its days and its words are on its page `Design` and in `deploy/assistant/projects.md`.
 Its decisions are in `projects.jsonl` beside the assistant's ledger.
 
 ## A backup
