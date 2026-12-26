@@ -133,7 +133,7 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: assistant-memory
-  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept two seconds after it. How much comes is in settings.json and recipes.json. No trial, since in one the memory is empty.
+  description: Memory without asking. What the graph holds near a message comes with it, and each answer is kept two seconds after it. How much comes, and how the graph ranks it, is in settings.json and recipes.json. Its trial asks a copy of the graph about 1,651 exchanges, and no model.
   annotations:
     morphogen.dev/evidence: |
       stated | deploy/assistant/assistant.exs | "remind: store.remind(found.("remind") ++ memory)"
@@ -151,6 +151,17 @@ spec:
     - "deploy/assistant/settings.json:memory.graph.remind in 1..10"
     # passages that the reader's `recall` gives. Ten fill 8,000 characters (S-345), and more than twenty would not fit into the most of reader.result_chars
     - "deploy/assistant/settings.json:memory.graph.recall in 1..20"
+    # the most passages of one exchange. With 1 the answer was there more often than without a bound (S-345)
+    - "deploy/assistant/settings.json:memory.graph.per_document in 1..5"
+    # how the graph joins its rankings (by words, by names, by likeness): how little the first places count above later ones, how many places of each
+    # count, and in how many passages a name may be and still tell which are meant. The ranges are within what Graphboard takes
+    - "deploy/assistant/settings.json:memory.graph.ranking.rrf_k in 1..200"
+    - "deploy/assistant/settings.json:memory.graph.ranking.depth in 10..300"
+    - "deploy/assistant/settings.json:memory.graph.ranking.common in 5..1000"
+    # how much each of the three rankings counts beside the others: arXiv 2612.30095 weighs words and likeness, and finds that it matters
+    - "deploy/assistant/settings.json:memory.graph.ranking.words in 1..10"
+    - "deploy/assistant/settings.json:memory.graph.ranking.names in 1..10"
+    - "deploy/assistant/settings.json:memory.graph.ranking.alike in 1..10"
     # of what comes with a message, what the model sees: 205 tokens, some 700 characters, are a second of each answer. 8,000 is as much as a tool's result
     - "deploy/recipes.json:classes.assistant.remind_chars in 500..8000"
 ---

@@ -39,6 +39,40 @@ same "from tokens: two calls of 0.39 s, 10 s read and 10 s written" 20.78 "$(TOK
 
 same "for right answers, the time is what is kept" '{"cases":{"a":1,"b":0},"keeps":{"a":3,"b":3}}' "$(LOOKUP_FOR=right trial "$tmp/eight.patch")"
 
+# what memory brings back: the settings are what the graph is asked with, and an exchange counts when it arrives whole. The stand-in gives long passages,
+# two for each question, the second of them the one with the answer
+cp questions/trials/recall.sh "$t/questions/trials/"; mkdir -p "$tmp/recall" "$tmp/away"
+jq -nc '[{id: "a", q: "one", ev: ["u:2"]}, {id: "b", q: "two", ev: ["u:1", "u:2"]}]' > "$tmp/recall/cases.json"
+cat > "$tmp/away/curl" <<'STUB'
+#!/bin/sh
+for a; do case $a in '{'*) echo "$a" >> "$ASKED" ;; esac; done
+jq -nc '{passages: [{uri: "u:1", title: "t", said_at: "2026-01-01T00:00:00Z", text: ("x" * 1000)}, {uri: "u:2", title: "t", said_at: null, text: ("y" * 4000)}]}'
+STUB
+chmod +x "$tmp/away/curl"
+recall() { ASKED="$tmp/asked" PATH="$tmp/away:$PATH" RECALL_URL=http://none RECALL_HOME="$tmp/recall" sh "$t/questions/trials/recall.sh" "$@"; }
+same "with a message the second does not fit, by recall it does" '{"cases":{"a":0.5,"b":0.75},"keeps":{"a":4000,"b":4000}}' "$(recall now)"
+same "it asks with the settings" "$(jq -c '.memory.graph | [([.remind, .recall] | max), .per_document, .ranking]' "$settings")" \
+  "$(head -1 "$tmp/asked" | jq -c '[.limit, .per_document, .ranking]')"
+sed 's/"rrf_k": [0-9]*/"rrf_k": 77/; s/"remind": [0-9]*/"remind": 1/' "$settings" > "$tmp/changed"
+diff -u --label "a/$settings" --label "b/$settings" "$settings" "$tmp/changed" > "$tmp/rank.patch" || true
+same "one passage with a message" '{"cases":{"a":0.5,"b":0.75},"keeps":{"a":1016,"b":1016}}' "$(recall "$tmp/rank.patch")"
+same "and the change reaches the graph" 77 "$(tail -1 "$tmp/asked" | jq .ranking.rrf_k)"
+
+# where a trial runs: this one here, any other on Kaggle
+mkdir -p "$tmp/where/trials/kaggle" "$tmp/where/questions/runs"; cp trials/run.sh "$tmp/where/trials/"
+echo 'echo "kaggle $*"' > "$tmp/where/trials/kaggle/push.sh"
+printf 'spec:\n  trial:\n    now: sh questions/trials/recall.sh now\n' > "$tmp/where/questions/near.yaml"
+printf 'spec:\n  trial:\n    now: sh questions/trials/look-up.sh now\n' > "$tmp/where/questions/far.yaml"
+printf 'spec:\n  trial:\n    now: sh questions/trials/recall.sh now\n    tries: {x: sh other.sh}\n' > "$tmp/where/questions/mixed.yaml"
+printf '#!/bin/sh\nmkdir -p questions/runs/near; echo "$*" > questions/runs/near/one.json\n' > "$tmp/away/uv"; chmod +x "$tmp/away/uv"
+where() { MORPHOGEN=abc TRIALS_KEPT="$tmp/kept" PATH="$tmp/away:$PATH" sh "$tmp/where/trials/run.sh" "$@"; }
+same "far away" "kaggle status far" "$(where status far)"
+same "one that also runs something else is not for here" "kaggle status mixed" "$(where status mixed)"
+same "not yet" none "$(where status near)"
+where run near; rm -r "$tmp/where/questions/runs/near"
+same "then done" done "$(where status near)"
+where get near; [ -s "$tmp/where/questions/runs/near/one.json" ] || fail "the run is not brought back"
+
 # the notebook of a trial has a name that Kaggle takes, the same one each time it is asked for. The stand-in says the names it is given
 mkdir "$tmp/bin"; printf '#!/bin/sh\necho "$3" >> "%s/names"; echo RUNNING\n' "$tmp" > "$tmp/bin/kaggle"; chmod +x "$tmp/bin/kaggle"
 long=what-can-the-assistant-be-told-assistant-prompt-so

@@ -8,6 +8,11 @@
     "places": 14
   },
   "memory": {
-    "graph": {"remind": 4, "recall": 10}
+    "graph": {
+      "remind": 4,
+      "recall": 10,
+      "per_document": 1,
+      "ranking": {"rrf_k": 20, "depth": 60, "common": 60, "words": 1, "names": 1, "alike": 1}
+    }
   }
 }
