@@ -158,7 +158,7 @@ spec:
     - "deploy/assistant/settings.json:memory.graph.ranking.rrf_k in 1..200"
     - "deploy/assistant/settings.json:memory.graph.ranking.depth in 10..300"
     - "deploy/assistant/settings.json:memory.graph.ranking.common in 5..1000"
-    # how much each of the three rankings counts beside the others: two papers of 2026-12 weigh words and likeness, and find that it matters
+    # how much each of the three rankings counts beside the others: arXiv 2612.30095 weighs words and likeness, and finds that it matters
     - "deploy/assistant/settings.json:memory.graph.ranking.words in 1..10"
     - "deploy/assistant/settings.json:memory.graph.ranking.names in 1..10"
     - "deploy/assistant/settings.json:memory.graph.ranking.alike in 1..10"
