@@ -204,6 +204,23 @@ agent_files() {
   done
 }
 
+# Your own services (services/README.md): their files, and the containers they name, with a | between them
+service_files() {
+  for _f in "$ROOT"/services/*.json; do
+    [ ! -e "$_f" ] || { printf '%s\n' "$_f"; cat "$_f"; }
+  done
+}
+service_containers() {
+  _all=
+  for _f in "$ROOT"/services/*.json; do
+    [ -e "$_f" ] || continue
+    _one=$(jq -er '.container | strings | select(test("^[A-Za-z0-9_-]+$"))' "$_f") ||
+      { echo "$_f: it needs the name of a container (services/README.md)" >&2; return 1; }
+    _all="${_all:+$_all|}$_one"
+  done
+  printf %s "$_all"
+}
+
 # Who the assistant works for, as a record has it (PERSON; empty: User), and as deploy/assistant/assistant.exs does
 person_name() { setting PERSON User; }
 

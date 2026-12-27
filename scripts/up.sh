@@ -185,7 +185,7 @@ CASCODE_REF=$(part_field cascode checked) CLAUDE_IMAGE=$(image claude "$(part_fi
 KEEP_IMAGE=$(image local-llm "") RELAY_IMAGE=$(image relay "") ENGINE_IMAGE=$(image engine "")
 export ASSISTANT_HOME MORPHOGEN_REF MORPHOGEN_IMAGE VIEWSPACE_REF DESKTOP_IMAGE CODER_IMAGE CASCODE_REF CLAUDE_IMAGE KEEP_IMAGE RELAY_IMAGE ENGINE_IMAGE
 # what the assistant is made of, so that a change to it starts Morphogen again; compose labels the container with it
-ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; find "$ROOT/deploy/environments" -type f | sort | xargs cat; agent_files; } | sha256sum | cut -c1-12)
+ASSISTANT_SUM=$({ cat "$ROOT"/deploy/assistant/* "$ROOT/deploy/recipes.json"; find "$ROOT/deploy/environments" -type f | sort | xargs cat; agent_files; service_files; } | sha256sum | cut -c1-12)
 GATEWAY_SUM=$(sha256sum < "$ROOT/deploy/gateway/config.json" | cut -c1-12)   # and the gateway, which reads its file only as it starts
 export ASSISTANT_SUM GATEWAY_SUM
 if [ "$MORPHOGEN_ON" = host ]; then MORPHOGEN_SYSTEM=$(morphogen_system); fi
@@ -215,6 +215,8 @@ if [ -n "$llm" ]; then
 elif [ -n "$idle" ]; then
   # the gateway asks the model through Morphogen, which starts it when it is off
   export LOCAL_LLM_IDLE_MIN="$idle" LOCAL_LLM_RESTART=no LOCAL_LLM_CONTAINER="$PROJECT-local-llm-1"
+  own=$(service_containers) || exit 1
+  export ENGINE_CONTAINERS="$LOCAL_LLM_CONTAINER${own:+|$own}"
   made=$(gateway_turns "$(setting CODER_MODEL local-llm/qwen4-35b-a3b)" "local-llm/$(setting LOCAL_LLM_ALIAS qwen4-35b-a3b)")
   write_gateway_config "$made"
 else
@@ -325,7 +327,7 @@ fi
 # since when the assistant runs as it is now, for scripts/live.sh: whether a change that was merged helps in use
 started="$ROOT/.state/started.jsonl"
 if [ "$(tail -n 1 "$started" 2>/dev/null | jq -r .sum)" != "$ASSISTANT_SUM" ]; then
-  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/environments deploy/recipes.json agents)" ] || as_committed=false
+  as_committed=true; [ -z "$(git -C "$ROOT" status --porcelain -- deploy/assistant deploy/environments deploy/recipes.json agents services)" ] || as_committed=false
   jq -cn --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg sum "$ASSISTANT_SUM" --arg commit "$(git -C "$ROOT" rev-parse HEAD)" \
     --argjson as_committed "$as_committed" '{at: $at, sum: $sum, commit: $commit, as_committed: $as_committed}' >> "$started"
 fi

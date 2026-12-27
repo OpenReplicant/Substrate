@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One dated, encrypted file with what cannot be made again: the assistant's ledgers, the graph, .env
-# (S-330, S-341) and your agents (agents/*.md). Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is
+# (S-330, S-341) your agents (agents/*.md) and your services (services/*.json). Models, images, repositories and the gateway's call log are not in it. Stop the stack first: nothing is
 # copied while it is being written. The graph is in it if its volume is there: its database alone is started for a
 # pg_dump, and stopped again.
 #
@@ -65,6 +65,10 @@ if [ "$1" = --restore ]; then
     [ -e "$f" ] && [ ! -e "$ROOT/agents/${f##*/}" ] || continue
     mkdir -p "$ROOT/agents"; cp "$f" "$ROOT/agents/"
   done
+  for f in "$tmp"/services/*.json; do
+    [ -e "$f" ] && [ ! -e "$ROOT/services/${f##*/}" ] || continue
+    mkdir -p "$ROOT/services"; cp "$f" "$ROOT/services/"
+  done
   if [ ! -e "$mine" ]; then install -m 600 "$tmp/env" "$mine"
   elif ! cmp -s "$tmp/env" "$mine"; then
     echo "your .env was kept and is not the backup's: the graph needs the GRAPH_DB_PASSWORD, GRAPH_OWNER_KEY and GRAPH_ASSISTANT_KEY it was made with" >&2
@@ -79,9 +83,12 @@ home
 for at in "$ASSISTANT_HOME" "$ENV_FILE"; do [ -e "$at" ] || die "nothing to back up: no $at"; done
 cp -a "$ASSISTANT_HOME" "$tmp/assistant"
 cp "$ENV_FILE" "$tmp/env"
-mkdir "$tmp/agents"
+mkdir "$tmp/agents" "$tmp/services"
 for f in "$ROOT"/agents/*.md; do
   [ ! -e "$f" ] || [ "${f##*/}" = README.md ] || cp "$f" "$tmp/agents/"
+done
+for f in "$ROOT"/services/*.json; do
+  [ ! -e "$f" ] || cp "$f" "$tmp/services/"
 done
 graph=()
 if "$ENGINE" volume inspect "$volume" >/dev/null 2>&1; then
@@ -92,7 +99,7 @@ if "$ENGINE" volume inspect "$volume" >/dev/null 2>&1; then
   graph=(graph-roles.sql graph.dump)
 fi
 out="$(realpath "$1")/substrate-$(date +%Y-%m-%d-%H%M%S).tar.zst.gpg"
-tar --zstd -c -C "$tmp" assistant env agents "${graph[@]}" | locked --symmetric --cipher-algo AES256 --output "$out.part"
+tar --zstd -c -C "$tmp" assistant env agents services "${graph[@]}" | locked --symmetric --cipher-algo AES256 --output "$out.part"
 # read back and compared with what went in, before it gets its name
 locked --decrypt "$out.part" | tar --zstd -d -C "$tmp" || die "the copy does not read back as it was written"
 mv "$out.part" "$out"

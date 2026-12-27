@@ -19,7 +19,7 @@ esac
 [ -z "${no:-}" ] && all=$(door "$at") && [ -n "$all" ] && [ "$all" != '{}' ] || {
   echo "$0: nobody shares the card out: LOCAL_LLM_IDLE_MIN is empty, or Morphogen does not run (docs/using.md, \"The graphics card\")" >&2; exit 1; }
 printf '%s\n' "$all" | jq -r '.gpu
-  | if .held != [] then "you have the card, since \(.held[0].since); the model stays off until scripts/gpu.sh give"
-    else .services[0] | if .status == "up" and .users > 0 then "the model has the card and is answering"
-      elif .status == "off" then "the card is free; the next question starts the model" + (if .error then " (the last time: \(.error))" else "" end)
-      else "the model has the card (\(.status))" end end'
+  | if .held != [] then "you have the card, since \(.held[0].since); no model starts until scripts/gpu.sh give"
+    else ([.services[] | select(.status != "off")] as $on
+      | if $on == [] then "the card is free; the next question starts a model" else $on[] | "\(.name) has the card" + (if .status != "up" then " (\(.status))" elif .users > 0 then " and is answering" else "" end) end),
+      (.services[] | select(.status == "off" and .error) | "\(.name), the last time: \(.error)") end'

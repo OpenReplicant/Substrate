@@ -41,6 +41,7 @@ sizes, updating and removing it. `scripts/down.sh` stops it; your data stays.
 
 - **You**: `PERSON` in `.env` is your name, and `PERSON_ABOUT` a line about you that the assistant is told.
 - **An agent**: write [`agents/NAME.md`](agents/README.md), in the form that Claude Code's sub-agents have, and run `scripts/up.sh`.
+- **A program of your own that needs the graphics card**: write [`services/NAME.json`](services/README.md), and it takes turns with the chat model.
 - **What it answers by itself**: rules and skills that come before the model, on the page "Design" of the assistant's window, by hand or by asking.
 - **More**: web search, a project manager, an office folder it looks after, notes about you, look-ups by a hosted model, and Morphogen's improvements are off until you
   switch them on: [docs/using.md](docs/using.md).
