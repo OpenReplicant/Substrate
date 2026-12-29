@@ -39,6 +39,7 @@ at =
         local_llm: if(System.get_env("LOCAL_LLM_URL", "") == "", do: ["http://local-llm:8080"], else: []),
         public: "/public",
         agents: "/substrate/agents",
+        services: "/substrate/services",
         pages: [port: 8097, bind: {0, 0, 0, 0}],
         questions: [port: 4322, bind: {0, 0, 0, 0}, dir: "/state/maintain"],
         otlp: [port: 4318, bind: {0, 0, 0, 0}]
@@ -57,6 +58,7 @@ at =
         local_llm: [],
         public: System.get_env("ASSISTANT_PUBLIC_DIR", ""),
         agents: Path.join(root, "agents"),
+        services: Path.join(root, "services"),
         pages: [port: port.("ASSISTANT_PORT", 8092), bind: {127, 0, 0, 1}],
         questions: [port: port.("PAGE_PORT", 4322), bind: {127, 0, 0, 1}, dir: Path.join(root, ".state/maintain")],
         otlp: [port: port.("OTLP_PORT", 4318), bind: {127, 0, 0, 1}]
@@ -883,13 +885,43 @@ chat_model =
      }}
   end
 
+# containers of your own that share the card with it: a file each, services/NAME.json (services/README.md)
+own_services =
+  for file <- if(turns == [], do: [], else: at.services |> Path.join("*.json") |> Path.wildcard() |> Enum.sort()) do
+    name = Path.basename(file, ".json")
+    wrong = fn what -> raise "services/#{name}.json: #{what} (see services/README.md)" end
+
+    with {:ok, %{} = given} <- JSON.decode(File.read!(file)),
+         [] <- Map.keys(given) -- ~w(about container url card idle_min start_s),
+         %{"container" => "" <> container, "url" => "http://" <> _ = url, "card" => card} when is_number(card) and card > 0 and card <= 1 <- given,
+         true <- container =~ ~r/\A[A-Za-z0-9_-]+\z/,
+         idle when is_number(idle) and idle > 0 <- Map.get(given, "idle_min", idle_min),
+         start when is_integer(start) and start > 0 <- Map.get(given, "start_s", 300) do
+      name == "local-llm" && wrong.("the name is taken")
+
+      {name,
+       %{
+         intent: Map.get(given, "about", name),
+         kpis: %{},
+         container: container,
+         existing: true,
+         url: url,
+         needs: {"gpu", card},
+         idle_s: round(idle * 60),
+         start_s: start
+       }}
+    else
+      _ -> wrong.("it takes container, url (http://...) and card (above 0, up to 1), and may have about, idle_min and start_s")
+    end
+  end
+
 if turns != [] do
   config :morphogen,
     engine: "/run/engine/engine.sock",
     # on compose's network only: it has no login
     door: [port: 4320, bind: {0, 0, 0, 0}],
     resources: [{"gpu", %{intent: "the graphics card", kpis: %{}, size: 1, unit: "card", file: Path.join(state, "gpu.json")}}],
-    services: chat_model
+    services: chat_model ++ own_services
 end
 
 config :morphogen,

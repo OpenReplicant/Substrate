@@ -151,7 +151,7 @@ services:
       retries: 120
 
   # With LOCAL_LLM_IDLE_MIN (S-393) Morphogen stops the chat model when nobody has used it for so long, and starts it for the next question. It
-  # reaches the container engine only through this filter, which lets it look at, start and stop that one container
+  # reaches the container engine only through this filter, which lets it look at, start and stop that one container, and those of services/
   engine:
     <<: *locked
     profiles: [engine]
@@ -161,7 +161,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     environment:
-      CONTAINERS: ${LOCAL_LLM_CONTAINER:-substrate-local-llm-1}
+      CONTAINERS: ${ENGINE_CONTAINERS:-substrate-local-llm-1}
       HOME: /tmp
     volumes:
       # the folder, not the socket: Podman makes that anew when it starts again
@@ -380,6 +380,7 @@ services:
       - .:/substrate/deploy:ro
       - ./environments:/substrate/deploy/environments   # the page `Design` writes here (S-379)
       - ../agents:/substrate/agents:ro   # agents of your own (agents/README.md)
+      - ../services:/substrate/services:ro   # containers of your own that share the graphics card (services/README.md)
       - ../docs:/workspace/docs:ro
       - ../scripts:/workspace/scripts:ro
       - .:/workspace/deploy:ro

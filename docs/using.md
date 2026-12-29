@@ -163,13 +163,15 @@ programs have pushed the model's file out of memory. What it had read of a conve
 It is off by default, as Morphogen needs a way to Podman for it. It gets the least: a filter (`engine`) that can look at, start and stop the model's container and nothing
 else. It needs Podman without root, and Morphogen in its container.
 
+A container of your own can take turns with the chat model: a file in `services/`, see [there](../services/README.md) (S-398).
+
 ## A backup
 
     scripts/down.sh
     scripts/backup.sh /path/on/another/disk          # one dated file, encrypted; gpg asks for a passphrase
     scripts/backup.sh --restore FILE                 # puts it back, only where there is nothing yet
 
-It holds the assistant's ledgers, the graph (a `pg_dump`), your `agents/` and `.env`, with every key in it. The graph is put
+It holds the assistant's ledgers, the graph (a `pg_dump`), your `agents/`, `services/` and `.env`, with every key in it. The graph is put
 back into a new volume only: `podman volume rm substrate_graph-data` (or `docker volume rm ...`) first, if it is there. Without the passphrase the file cannot be
 read, so keep that somewhere else. Old copies are yours to delete.
 

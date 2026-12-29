@@ -335,6 +335,13 @@ ups
 started | grep -q -- '--profile engine ' || { echo "FAIL the filter before Podman is not started"; exit 1; }
 same "the gateway asks through Morphogen, and names the models" 'http://morphogen:4320/use/local-llm other,qwen4-35b-a3b' \
   "$(jq -r '.providers["local-llm"] | [.network_config.base_url, (.keys[0].models | join(","))] | join(" ")' "$u"/root/.state/gateway-*.json)"
+# containers of your own that share the card: the filter lets those through too, and no name that is a pattern
+mkdir -p "$u/services"
+echo '{"container": "pictures-1", "url": "http://pictures-1:8080", "card": 0.6}' > "$u/services/pictures.json"
+same "the filter lets the containers of services/ through" pictures-1 "$(ROOT=$u; . scripts/lib.sh >/dev/null 2>&1; ROOT=$u service_containers)"
+echo '{"container": ".*"}' > "$u/services/all.json"
+! (ROOT=$u; . scripts/lib.sh; ROOT=$u service_containers) >/dev/null 2>&1 || { echo "FAIL a pattern was taken for a container's name"; exit 1; }
+rm -r "$u/services"
 echo MORPHOGEN_ON=host >> "$u/env"
 ! up || { echo "FAIL turns were taken with Morphogen on the host"; exit 1; }
 has said 'needs Morphogen in its container' "not told what it needs"
